@@ -26,7 +26,7 @@ const CONTRACTS = {
 /* a helicopter is bought for a free bay of a helipad or a hangar (the command platform's own comes with the game):
    what it costs, the level its platform must have, how long it is made ready */
 const HELI_COST = { light: { money: 1200, mat: 30 }, medium: { money: 3000, mat: 60 }, heavy: { money: 12000, mat: 200 }, attack: { money: 16000, mat: 250 } };
-const HELI_LVL = { light: 1, medium: 1, heavy: 2, attack: 3 }, HELI_PREP = 60;
+const HELI_LVL = { light: 1, medium: 1, heavy: 2, attack: 3 }, HELI_PREP = 60, SELL_BACK = 0.5;
 const UNLOAD = 20, SERVICE = 30, REPAIR = 240, OPS_BEAT = 5, BOARD_LIFE = [600, 1500];
 const PRIOS = ['balanced', 'money', 'mat', 'people'];
 
@@ -53,6 +53,21 @@ Object.assign(SIM, {
     if (this.based(S, c).length >= this.bays(c)) return { ok: false, why: 'full' };
     const cost = this.heliCost(S, type); if (!this.afford(S, cost)) return { ok: false, why: 'cost', cost };
     return { ok: true, cost };
+  },
+  /* a helicopter that is at home and idle can be sold for SELL_BACK of today's price (not the command platform's own) */
+  canSellHeli(S, id) {
+    const h = S.helis.find(h => h.id === id); if (!h) return { ok: false, why: 'unknown' };
+    const c = this.at(S, h.i, h.j); if (c && c.key === 'command') return { ok: false, why: 'own' };
+    if (h.st !== 'ready') return { ok: false, why: 'busy' };
+    return { ok: true, heli: h, money: Math.round(this.heliCost(S, h.type).money * SELL_BACK) };
+  },
+  sellHeli(S, id, ev) {
+    const r = this.canSellHeli(S, id); if (!r.ok) return r;
+    const cost = this.heliCost(S, r.heli.type);
+    S.helis.splice(S.helis.indexOf(r.heli), 1); S.res.money += r.money;
+    S.stats.spent = Math.max(0, S.stats.spent - cost.money - cost.mat * PRICE.mat);   // it no longer counts in the base's worth
+    if (ev) ev.push({ type: 'sold', id, heli: r.heli.type, money: r.money });
+    return { ok: true, money: r.money };
   },
   /* a new helicopter for a free bay: paid at once, ready once it has been prepared */
   buyHeli(S, i, j, type, ev) {

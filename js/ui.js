@@ -29,10 +29,11 @@ function raidHtml(S) {
 const HELI_ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'being made ready', repair: 'under repair' };
 const HELI_NOTE = { light: 'fast, light loads, crew pickups', medium: 'the all-rounder', heavy: 'big loads, thirsty', attack: 'escorts; defends the base in a raid' };
 /* a platform's helicopters on its card: who is based there, and what can be bought for a free bay */
-function fleetHtml(S, cell) {
+function fleetHtml(S, cell, sure) {
   const nb = SIM.bays(cell); if (!nb) return '';
   const hs = SIM.based(S, cell); let h = `<div class="sub">HELICOPTERS<span class="pg">${hs.length} / ${nb}</span></div><div class="list">`;
-  for (const x of hs) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${x.hit ? 'hit, ' : ''}${HELI_ST[x.st]}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
+  for (const x of hs) { const s = SIM.canSellHeli(S, x.id);   // SELL asks once more: the second click sells
+    h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${x.hit ? 'hit, ' : ''}${HELI_ST[x.st]}</span><span class="cost">${x.st === 'ready' ? (s.ok ? `<button class="mini${sure === x.id ? ' on' : ''}" data-act="sell" data-id="${x.id}">${sure === x.id ? 'SURE? ' : 'SELL '}$${fmt(s.money)}</button>` : '') : fmtTime(x.t)}</span></div>`; }
   if (cell.key !== 'command') for (const t in HELI) {
     const r = SIM.canBuyHeli(S, cell.i, cell.j, t), cost = SIM.heliCost(S, t), locked = !r.ok && r.why !== 'cost';
     h += `<button class="row${r.ok ? '' : locked ? ' locked' : ' poor'}" data-act="heli" data-type="${t}"${r.ok ? '' : ' disabled'}><b>+ ${HELI[t].name}</b>` +
@@ -198,7 +199,7 @@ const UI = {
           `<button class="act${r.ok ? '' : ' poor'}" data-act="upgrade"${r.ok ? '' : ' disabled'}>UPGRADE <span class="cost">${costHtml(S, cost)} · ${fmtTime(SIM.time(S, cell.key, cell.lvl + 1, false))}</span></button>` +
           (r.why === 'need' ? `<div class="note">${needText(r.miss)}</div>` : '');
       } else h += '<div class="note">Top level</div>';
-      h += fleetHtml(S, cell);
+      h += fleetHtml(S, cell, c.sure);
       if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>` + raidHtml(S);
     } else if (c.type === 'market') {
       const room = Math.max(0, Math.floor(SIM.cap(S).mat - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat));
@@ -251,6 +252,7 @@ const UI = {
     else if (d.act === 'page') { c.page += +d.p; this.draw(); }
     else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }
     else if (d.act === 'prio') { GAME.cmd('setPrio', PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length]); this.draw(); }
+    else if (d.act === 'sell') { if (c.sure === +d.id) { GAME.cmd('sellHeli', +d.id); c.sure = 0; } else c.sure = +d.id; this.draw(); }
     else if (d.act === 'heli') { GAME.cmd('buyHeli', c.i, c.j, d.type); this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }
     else if (d.act === 'raids') { GAME.cmd('setRaids', RAID_MODES[(RAID_MODES.indexOf(GAME.S.raid.mode) + 1) % RAID_MODES.length]); this.draw(); }

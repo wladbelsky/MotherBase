@@ -272,7 +272,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/platform.js` | **the kit**: `PAL`, `DECK_HALF` / `MAIN_Y` / `CELLAR_Y` / `GRID`, `KIT` (the lights, flares and pads of the platform being built: `flood()`, `redLight()`), `WIN_LIT`; parts `lattice`, `jacket`, `deckSlab`, `railing`, `stairs`, `block`, `roofPlant`, `tower`, `helideck`, `padMarks`, `crossMark`, `crane`, `gantry`, `derrick`, `flareBoom`, `stack`, `mast`, `radar`, `radome`, `dishBig`, `lifeboat`, `container`, `stackYard`, `vessel`, `tankV`, `sphereTank`, `column`, `shed`, `hangar`, `windsock`, `turret`, `launcher`, `boat`, `pier`; `buildBridge`, `platformBase` |
 | `js/modules.js` | `MODULES[key] = { name, build(g, deck, lvl, o) }` (command, rig, refinery, storage, hangar, helipad, quarters, workshop, comms, medbay, defence, dock), `buildPlatform(key, lvl, o)` → `{ group, key, lvl, legs, flares, pads, cranes, radars, dishes, turrets, navMats }`, `disposePlatform` |
 | `js/sim.js` | **the economy, pure** (no THREE / DOM / Date / Math.random): `SIM_V`, `PROGRESSION`, `PRICE`, `REFINE`, `DEFS` (every module's numbers per level), `BASE` (a platform's base), `SIM`: `create`, reading (`at`, `level`, `count`, `sum`, `best`, `cap`, `rates`, `limit`, `offlineCap`), **`cost` / `time` / `need` / `missing`** (the only place the difficulty is applied), actions (`canBuild` / `build`, `canUpgrade` / `upgrade`, `buy`, `setProgression`, `setSell`), `tick`, `produce`, `resume`, `seen`, `valid`, `random` |
-| `js/ops.js` | **flight operations, part of `SIM`** (pure): `HELI` (the four types' factors), `HELI_COST` / `HELI_LVL` / `HELI_PREP` (buying one), `CONTRACTS` (kinds), `UNLOAD` / `SERVICE` / `REPAIR` / `OPS_BEAT`, `PRIOS`; `SIM.opsInit`, `fleetSync`, `bays` / `based` / `allBays`, `heliCost` / `canBuyHeli` / **`buyHeli`**, `offer` / `fillBoard`, `fits`, **`sortie`** (what a contract comes to for a helicopter: the difficulty scales time and fuel, never the pay), `canDispatch` / `dispatch`, `setAuto` / `setPrio`, `opsNext` / `opsStep`, `credit`, `score` / `autoDispatch`, `staffCap`, `MIGRATE` |
+| `js/ops.js` | **flight operations, part of `SIM`** (pure): `HELI` (the four types' factors), `HELI_COST` / `HELI_LVL` / `HELI_PREP` (buying one), `CONTRACTS` (kinds), `UNLOAD` / `SERVICE` / `REPAIR` / `OPS_BEAT`, `PRIOS`; `SIM.opsInit`, `fleetSync`, `bays` / `based` / `allBays`, `heliCost` / `canBuyHeli` / **`buyHeli`**, `canSellHeli` / `sellHeli`, `offer` / `fillBoard`, `fits`, **`sortie`** (what a contract comes to for a helicopter: the difficulty scales time and fuel, never the pay), `canDispatch` / `dispatch`, `setAuto` / `setPrio`, `opsNext` / `opsStep`, `credit`, `score` / `autoDispatch`, `staffCap`, `MIGRATE` |
 | `js/staff.js` | **the people, part of `SIM`** (pure): `DEPTS` (the six departments and what each one's level pays), `DEPT_OF` (a module's department), `GRADES`, `NAMES` / `CALLS` (the name pools: append-only), `CREW` (seats by helicopter), `WOUND`; `SIM.staffInit`, `enlist` / `assign` / `hire` / `intake`, `deptPts` / `deptLevel` / `deptMul` / `deptCheck`, `person` (a name from the seed), `status`, `promote`, `crewFor` / `crewBack`, `staffJob`, `staffBeat`, `MIGRATE[2]` |
 | `js/xo.js` | **the autopilot, part of `SIM`** (pure): `PILOTS` (off / assist / full), `DOCTRINES` (a weight per module), `XO_BEAT`, `XO_JOBS`; `SIM.pilotInit`, `setPilot`, `setDoctrine`, `xoSites`, `xoPlan` (what the XO would do next), `xoStep`, `MIGRATE[3]` |
 | `js/threat.js` | **raids as the game counts them, part of `SIM`** (pure): `RAID_MODES`, `RAID_DAY`, `RAID_SHARE`, `RAID_MAX`, `REPAIR_K`, `HELI_PRICE`; `SIM.raidInit`, `setRaids` / `setRaidMax`, `raidAlert`, `threat` / `defence` / `repelChance`, `raidBudget`, **`raidWave`** (a wave decided), `raidLoss`, `repairCost` / `canRepair` / `repair`, `fixStep` (damage control), `MIGRATE[4]` |
@@ -333,7 +333,11 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   platform's card: who is based there and a row per type for a free bay (`SIM.buyHeli`: `HELI_COST` × the difficulty,
   counted into the base's worth; the platform's level opens the types — `HELI_LVL`: light and medium 1, heavy 2,
   attack 3; ready after `HELI_PREP` 60 s). An upgrade brings bays, not helicopters. With `autopilot: full` the XO
-  fills a free bay once it has twice the price (`xoHeli`). A save from before keeps the helicopters it had. The classes
+  fills a free bay once it has twice the price (`xoHeli`). **Selling** (`SIM.sellHeli`): at home and idle only, half
+  of today's price back (`SELL_BACK`), never the command platform's own; SELL on the card asks once more.
+  **The hangar's model is two storeys** (the user's wish: the pads on top stay): flat-roofed sheds on the deck, a
+  quadrant each, and the flight deck on their roofs bridged over the walkways — a shed and a roof pad a level, a
+  pad on the main deck besides (2 / 3 / 4 pads). A save from before keeps the helicopters it had. The classes
   are the keys in code and saves; the player reads their names — **Blackhawk** (light), **Puma** (medium),
   **Chinook** (heavy), **Viper** (attack): the user's, 2026-12-02.
 - Contracts: supply (materials), charter (money), crew pickup (people), survey (intel: charters pay more), escort
@@ -545,7 +549,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=18`.
+  (WE's CEF caches aggressively). Current: `v=19`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

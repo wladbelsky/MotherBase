@@ -128,18 +128,28 @@ const MODULES = {
     }
   } },
 
-  /* hangar: sheds for up to six helicopters (two a level), a pad or a raised helideck to fly them from */
+  /* hangar: two storeys — the sheds stand on the deck, a quadrant each (their doors to the walkways), and the
+     flight deck lies on their flat roofs, bridged over the walkways: one shed and one roof pad a level, a pad on
+     the deck besides. Up to six helicopters (two a level). */
   hangar: { name: 'Hangar', build(g, d, lvl) {
+    const top = Y + 7.5, A = 3.2, B = 18.6;
+    /* a flat-roofed shed from (x0, z0) to (x1, z1), its door on the side `door` ('-z' / '-x'), the flight deck's slab and net over it, a pad on top */
+    const shed = (x0, z0, x1, z1, door) => {
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, dd = z1 - z0;
+      box(d, w, 7, dd, PAL.white, cx, Y + 3.5, cz); box(d, w + 0.3, 0.5, dd + 0.3, PAL.steel, cx, Y + 6.1, cz);
+      if (door === '-z') { box(d, w * 0.78, 5.6, 0.16, PAL.black, cx, Y + 2.8, z0 - 0.05); box(d, w * 0.84, 0.35, 0.3, PAL.yellow, cx, Y + 5.8, z0 - 0.1); flood(cx - w * 0.3, Y + 6.6, z0 - 0.5); flood(cx + w * 0.3, Y + 6.6, z0 - 0.5); }
+      else { box(d, 0.16, 5.6, dd * 0.78, PAL.black, x0 - 0.05, Y + 2.8, cz); box(d, 0.3, 0.35, dd * 0.84, PAL.yellow, x0 - 0.1, Y + 5.8, cz); flood(x0 - 0.5, Y + 6.6, cz - dd * 0.3); flood(x0 - 0.5, Y + 6.6, cz + dd * 0.3); }
+      box(d, w + 1.2, 0.5, dd + 1.2, PAL.deck, cx, top - 0.25, cz); box(d, w + 3.4, 0.08, dd + 3.4, PAL.dark, cx, top - 0.6, cz);   // the flight deck over it, its safety net
+      padMarks(d, cx, top + 0.03, cz, 6.6, false);
+    };
+    stg(() => { shed(A, A, B, B, '-z'); stairs(d, 19.25, Y, -8, top - 0.2, 3.4, 1.1); box(d, 2.6, 2.4, 2.6, PAL.white, B - 1.7, top + 1.2, B - 1.7); box(d, 2.7, 0.7, 2.7, WIN_LIT, B - 1.7, top + 2.0, B - 1.7); });   // the first shed, the way up, the flight deck's cab
+    if (lvl >= 2) stg(() => { shed(-B, A, -A, B, '-z'); box(d, 2 * A + 1.4, 0.5, B - A + 1.2, PAL.deck, 0, top - 0.25, (A + B) / 2); box(d, 2 * A, 0.08, B - A + 3.4, PAL.dark, 0, top - 0.6, (A + B) / 2); });   // the second, the deck bridged over the walkway
+    if (lvl === 3) stg(() => { shed(A, -B, B, -A, '-x'); box(d, B - A + 1.2, 0.5, 2 * A + 1.4, PAL.deck, (A + B) / 2, top - 0.25, 0); box(d, B - A + 3.4, 0.08, 2 * A, PAL.dark, (A + B) / 2, top - 0.6, 0); });
     stg(() => {
-      if (lvl === 1) padMarks(d, -10.5, Y + 0.03, -10.5, 8.4, false);
-      else { helideck(node(g, 'helideck'), -9, Y + 7.5, -9, 11, [[-16, Y, -16], [-3, Y, -16], [-16, Y, -3], [-3, Y, -3]]); stairs(d, -5, Y, 9.5, Y + 7.1, 1.5, 1.3); }
-    }, true);
-    stg(() => { hangar(d, 10.6, Y, 10.2, 15.5, 14.5, 7); deckLine(d, 10.6, 2.6, 10.6, -3, 0.3, 0xd8b020, Y + 0.02); });
-    if (lvl >= 2) stg(() => hangar(d, -13, Y, 11.5, 10, 12.5, 6.4));
-    if (lvl === 3) stg(() => { const y = Y + 7 + 15.5 * 0.15 + 2.6; helideck(node(g, 'helideck2'), 10.6, y, 10.2, 8, [[4.2, Y + 7, 4.5], [17, Y + 7, 4.5], [4.2, Y + 7, 16], [17, Y + 7, 16]]); }, true);
-    stg(() => {
-      padMarks(d, 10.8, Y + 0.03, -10.8, 8.4, false);
-      tankV(d, 17.6, Y, -3.6, 1.3, 4, PAL.white); box(d, 3, 2.2, 2.4, PAL.red, -16.5, Y + 1.1, 3.6); windsock(d, 3.2, Y, -17.8);
+      padMarks(d, -10.8, Y + 0.03, -10.8, 8.2, false);
+      if (lvl < 3) { tankV(d, 15.5, Y, -15.5, 1.5, 4, PAL.white); tankV(d, 11.5, Y, -16.2, 1.5, 4, PAL.white); box(d, 3, 2.2, 2.4, PAL.red, 6, Y + 1.1, -16.5); }   // fuel, the fire station
+      else { tankV(d, -4.2, Y, -17.6, 1.2, 3.6, PAL.white); box(d, 2.4, 2.2, 2.4, PAL.red, -17.6, Y + 1.1, -3.6); }
+      windsock(d, lvl < 3 ? 4 : -3.4, Y, lvl < 3 ? -5 : -3.6);
     });
   } },
   /* helipad: a pad on the deck or a raised helideck, the hangar, fuel, a control cab */

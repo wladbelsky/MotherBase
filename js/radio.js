@@ -40,6 +40,7 @@ const RADIO = {
   },
   rest(S, e) {
     switch (e.type) {
+      case 'sold': return `The ${HELI[e.heli].name} is sold: $${fmt(e.money)}.`;
       case 'bought': return `A new ${HELI[e.heli].name} joins the fleet.`;
       case 'flak': return `The ${HELI[e.heli].name} took fire crossing the raid — coming back damaged.`;
       case 'repaired': return `${DEFS[e.key].name} is back in action.`;

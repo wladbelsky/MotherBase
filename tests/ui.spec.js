@@ -205,7 +205,15 @@ test('a helipad\'s card: its helicopters and what can be bought for a free bay; 
   expect(c.txt).toContain('HELICOPTERS 1 / 1'); expect(c.txt).toContain('Puma medium · being made ready'); expect(c.txt).toContain('no free bay — upgrade'); expect(c.rows).toBe(true);
   await wp.sim(62);
   expect(await wp.run(() => [GAME.S.helis[1].st, HELIS.list.length, HELIS.list[1].g.visible, RADIO.q.concat(RADIO.lines.map(l => l.s)).some(s => /A new Puma joins the fleet/.test(s)) || GAME.events.some(e => e.type === 'bought')])).toEqual(['ready', 2, true, true]);
+  // selling asks once more
+  await click(wp, 1, 0);
+  expect(await wp.run(() => document.querySelector('#card [data-act="sell"]').textContent)).toBe('SELL $1500');
+  await wp.page.click('#card [data-act="sell"]');
+  expect(await wp.run(() => [document.querySelector('#card [data-act="sell"]').textContent, GAME.S.helis.length])).toEqual(['SURE? $1500', 2]);
+  await wp.page.click('#card [data-act="sell"]');
+  expect(await wp.run(() => [GAME.S.helis.length, GAME.S.res.money, document.getElementById('card').innerText.replace(/\s+/g, ' ').includes('HELICOPTERS 0 / 1'), HELIS.list.length])).toEqual([1, 2500, true, 2]);
+  await wp.sim(0.2); expect(await wp.run(() => HELIS.list.length), 'its model is gone').toBe(1);
   // the command platform's own is listed, nothing to buy there
   await click(wp, 0, 0);
-  expect(await wp.run(() => [document.getElementById('card').innerText.replace(/\s+/g, ' ').includes('HELICOPTERS 1 / 1 Blackhawk light'), document.querySelectorAll('#card [data-act="heli"]').length])).toEqual([true, 0]);
+  expect(await wp.run(() => [document.getElementById('card').innerText.replace(/\s+/g, ' ').includes('HELICOPTERS 1 / 1 Blackhawk light'), document.querySelectorAll('#card [data-act="heli"]').length, document.querySelectorAll('#card [data-act="sell"]').length])).toEqual([true, 0, 0]);
 });

@@ -332,6 +332,13 @@ test('the fleet follows what stands; recruits fill the quarters, the rest wait i
   expect(SIM.buyHeli(S, 2, 0, 'light').why).toBe('full'); expect(S.helis.length).toBe(10); expect(SIM.based(S, SIM.at(S, 2, 0)).map(h => h.slot)).toEqual([0, 1, 2, 3, 4, 5]);
   expect(SIM.canBuild(quiet(SIM, 2), 1, 0, 'hangar').miss).toEqual([{ what: 'helipad', need: 1 }]);
   SIM.at(S, 2, 0).down = true; expect(SIM.based(S, SIM.at(S, 2, 0)).length, 'knocked out: its helicopters stay').toBe(6); delete SIM.at(S, 2, 0).down;
+  // selling: at home and idle only, half of today's price back, the bay is free again; never the command platform's own
+  const hv = SIM.based(S, SIM.at(S, 2, 0)).find(h => h.type === 'heavy'); expect(SIM.canSellHeli(S, hv.id).why).toBe('busy'); SIM.tick(S, 70);
+  S.res.money = 0; const sp = S.stats.spent, sev = [], sold = SIM.sellHeli(S, hv.id, sev);
+  expect(sold).toEqual({ ok: true, money: 6000 }); expect(S.res.money).toBe(6000); expect(sp - S.stats.spent).toBe(12000 + 200 * 12); expect(sev).toEqual([{ type: 'sold', id: hv.id, heli: 'heavy', money: 6000 }]);
+  expect(S.helis.length).toBe(9); expect(SIM.sellHeli(S, hv.id).why).toBe('unknown'); expect(SIM.canSellHeli(S, S.helis.find(h => h.i === 0 && h.j === 0).id).why).toBe('own');
+  rich(S); const again = SIM.buyHeli(S, 2, 0, 'attack'); expect(again.ok).toBe(true); expect(S.helis[S.helis.length - 1].slot, 'the freed bay is taken').toBe(hv.slot);
+  const out = S.helis.find(h => h.i === 1 && h.type === 'medium'); out.st = 'out'; expect(SIM.sellHeli(S, out.id).why, 'not while it is out').toBe('busy'); out.st = 'ready';
   // an escort contract can come up once an attack helicopter is based
   let kinds = new Set(); for (let k = 0; k < 200; k++) kinds.add(SIM.offer(S).kind);
   expect([...kinds].sort()).toEqual(['cash', 'combat', 'recon', 'recruit', 'supply']);

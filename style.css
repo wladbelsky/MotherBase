@@ -118,3 +118,5 @@ body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
 #bar .res.alert { background: #a8261c; animation: raidBlink 1s steps(2) infinite; } #bar .res.alert b { letter-spacing: .2em; }
 @keyframes raidBlink { 50% { background: rgba(8,14,20,.84); } }
 #card .note.hit { color: #ff8a70; opacity: 1; }
+#card .row.heli .mini { font: inherit; font-size: .92em; padding: .1em .6em; color: rgb(var(--ui)); background: none; border: 1px solid rgba(var(--ui), .5); border-radius: 3px; cursor: pointer; }
+#card .row.heli .mini:hover, #card .row.heli .mini.on { background: rgb(var(--ui)); color: #0a1220; }

@@ -48,6 +48,7 @@ const GAME = {
   build(i, j, key) { return this.act(SIM.build(this.S, i, j, key)); },
   upgrade(i, j) { return this.act(SIM.upgrade(this.S, i, j)); },
   buy(n) { return this.act(SIM.buy(this.S, n)); },
+  dispatch(hid, cid) { const ev = [], r = SIM.dispatch(this.S, hid, cid, ev); this.events.push(...ev); return this.act(r); },
   setProgression(name) { return this.act(SIM.setProgression(this.S, name)); },
   /* a snapshot or an imported code becomes the game */
   adopt(state, now) { this.S = state; SIM.seen(state, now); this.sync(); this.save(now, true); },

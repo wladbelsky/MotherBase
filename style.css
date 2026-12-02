@@ -71,3 +71,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #card .act:not([disabled]):hover { background: rgb(var(--ui)); color: #0a1220; } #card .act:not([disabled]):hover .cost { color: #0a1220; }
 #card .act.poor { opacity: .55; cursor: default; }
 #card .btns { display: grid; grid-template-columns: 1fr 1fr; } #card .btns .act { width: auto; margin: .3em .8em; flex-direction: column; align-items: center; gap: 0; }
+/* the FLIGHTS button and the flight operations card */
+#opsBtn { position: absolute; left: 138px; bottom: 58px; font: inherit; font-weight: bold; letter-spacing: .2em; color: inherit; padding: .7em 1.4em; cursor: pointer;
+  background: rgba(8,14,20,.84); border: 1px solid rgba(var(--ui), .55); border-radius: 4px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
+#opsBtn:hover, #opsBtn.on { background: rgb(var(--ui)); color: #0a1220; }
+#bar .res[data-res="fleet"] { cursor: pointer; }
+#card .row.heli { cursor: default; }
+#card .sub { display: flex; align-items: center; gap: .5em; padding: .5em .8em .35em; color: rgb(var(--ui)); font-size: .85em; letter-spacing: .12em; border-top: 1px solid rgba(var(--ui), .3); background: rgba(var(--ui), .06); }
+#card .sub .mini { margin-left: auto; padding: .15em .7em; font-size: 1em; letter-spacing: .08em; color: rgb(var(--ui)); background: none; border: 1px solid rgba(var(--ui), .5); border-radius: 3px; }
+#card .sub .mini + .mini { margin-left: 0; }
+#card .sub .mini.on, #card .sub .mini:hover { background: rgb(var(--ui)); color: #0a1220; }

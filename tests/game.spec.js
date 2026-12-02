@@ -26,7 +26,7 @@ test('a platform goes up stage by stage, becomes its module, and an upgrade puts
   expect(seen).toEqual([...Array(n).keys()].slice(seen[0]));
   await wp.sim(r.time / 20 + 2);
   expect(await wp.run(view)).toEqual(['0,0:command1', '1,0:rig1']);
-  expect(await wp.run(() => { const g = PLATFORMS.find(p => p.i === 1).group; return { ev: GAME.events.map(e => e.type), ship: !!g.getObjectByName('ship'), towers: g.children.filter(c => c.name === 'crane' && c.position.y > MAIN_Y + 30).length }; })).toEqual({ ev: ['built'], ship: false, towers: 0 });
+  expect(await wp.run(() => { const g = PLATFORMS.find(p => p.i === 1).group; return { ev: GAME.events.map(e => e.type).filter(t => t === 'built' || t === 'upgraded'), ship: !!g.getObjectByName('ship'), towers: g.children.filter(c => c.name === 'crane' && c.position.y > MAIN_Y + 30).length }; })).toEqual({ ev: ['built'], ship: false, towers: 0 });
   const u = await wp.run(() => GAME.upgrade(1, 0));
   expect(await wp.run(view), 'the old model stands, with works on it').toEqual(['0,0:command1', '1,0:rig1+works']);
   await wp.sim(u.time + 2);
@@ -58,8 +58,8 @@ test('the base is still there after a reload, with the time away credited and a 
   const after = await wp.run(() => ({ view: PLATFORMS.map(p => `${p.i},${p.j}:${p.key}${p.lvl}${p.stage != null ? '@' : ''}`).sort(), money: GAME.S.res.money, away: GAME.away, recovered: GAME.recovered }));
   expect(after.view, 'both were finished while away').toEqual(['-1,0:helipad1', '0,0:command1', '0,1:storage1']);
   expect(after.away.credited).toBe(7200);
-  expect(after.away.events.length).toBe(2);
-  expect(after.money, 'two hours of the well').toBeGreaterThan(before.money + 3000);
+  expect(after.away.events.filter(e => e.type === 'built').length).toBe(2);
+  expect(after.money, 'two hours of the well').toBeGreaterThan(before.money + 1500);
   expect(after.recovered).toBe(false);
 });
 

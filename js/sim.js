@@ -7,7 +7,7 @@
    **Every cost, duration and requirement goes through SIM.cost / SIM.time / SIM.need**, which apply the progression
    difficulty (PROGRESSION) — never a bare number where it is used. */
 
-const SIM_V = 1;                      // the state's schema version (SAVE migrates older ones, js/save.js)
+const SIM_V = 2;                      // the state's schema version (SAVE migrates older ones, js/save.js)
 
 /* Progression difficulty: multipliers on what is asked for — costs, durations, thresholds. Never on income. */
 const PROGRESSION = {
@@ -23,19 +23,20 @@ const REFINE = 2;                     // oil per unit of fuel
 
 /* Modules: per level [1, 2, 3] — money, mat (materials), time (s to build / upgrade), and what the level gives:
    oil (per min), refine (oil per min turned into fuel), cap (storage added: oil, fuel, mat), mat (materials per min),
-   and numbers the later stages read (helis, staff, speed / discount, offline hours, tier, heal, guard).
+   fleet (the helicopters it bases, by type: js/ops.js), staff (people housed), and numbers the later stages read
+   (speed / discount, offline hours, tier, heal, guard).
    need: what must stand first — { platforms, <module key>: level }. */
 const DEFS = {
   command:  { name: 'Command', unique: true,
     money: [0, 3000, 40000], mat: [0, 150, 1200], time: [0, 900, 7200],
-    oil: [10, 14, 20], cap: [{ oil: 400, fuel: 100, mat: 150 }, { oil: 900, fuel: 250, mat: 400 }, { oil: 2000, fuel: 600, mat: 1000 }],
-    limit: [6, 12, 20], slots: [3, 4, 6], helis: [1, 1, 2],
+    oil: [10, 14, 20], refine: [4, 6, 10], staff: [6, 10, 16], cap: [{ oil: 400, fuel: 100, mat: 150 }, { oil: 900, fuel: 250, mat: 400 }, { oil: 2000, fuel: 600, mat: 1000 }],
+    limit: [6, 12, 20], slots: [3, 4, 6], fleet: [['light'], ['light'], ['light']],
     need: [null, { platforms: 4 }, { platforms: 9 }] },
   rig:      { name: 'Drilling rig', money: [250, 1500, 7000], mat: [20, 80, 300], time: [150, 900, 4800], oil: [30, 80, 200] },
   refinery: { name: 'Refinery', money: [900, 4500, 20000], mat: [60, 200, 700], time: [300, 1500, 7200], refine: [20, 60, 160], need: [{ rig: 1 }, null, null] },
   storage:  { name: 'Storage', money: [400, 2200, 11000], mat: [40, 160, 600], time: [180, 1200, 5400],
     cap: [{ oil: 1500, fuel: 400, mat: 300 }, { oil: 4500, fuel: 1200, mat: 900 }, { oil: 12000, fuel: 3200, mat: 2400 }] },
-  helipad:  { name: 'Helipad', money: [700, 3500, 16000], mat: [50, 180, 650], time: [240, 1200, 6000], helis: [1, 2, 3] },
+  helipad:  { name: 'Helipad', money: [700, 3500, 16000], mat: [50, 180, 650], time: [240, 1200, 6000], fleet: [['medium'], ['medium', 'light'], ['heavy', 'medium', 'attack']] },
   quarters: { name: 'Quarters', money: [500, 2800, 13000], mat: [50, 200, 700], time: [240, 1500, 6600], staff: [12, 30, 70] },
   workshop: { name: 'Workshop', money: [1200, 6000, 26000], mat: [80, 280, 900], time: [360, 1800, 7800], speed: [1.15, 1.3, 1.5], discount: [0.05, 0.1, 0.15], need: [{ command: 2 }, null, null] },
   comms:    { name: 'Comms', money: [1000, 5200, 24000], mat: [60, 220, 800], time: [300, 1800, 7200], offline: [24, 48, 72], tier: [1, 2, 3], need: [{ command: 2 }, null, null] },
@@ -51,12 +52,13 @@ const SIM_STEP = 30;                  // a long stretch is simulated in steps of
 const SIM = {
   /* ---- a new game ---- */
   create(now, seed) {
-    return { v: SIM_V, created: now, lastSeen: now, t: 0, rng: (seed >>> 0) || 1, prog: 'standard',
-      res: { money: 300, oil: 0, fuel: 0, mat: 40 },
+    const S = { v: SIM_V, created: now, lastSeen: now, t: 0, rng: (seed >>> 0) || 1, prog: 'standard',
+      res: { money: 300, oil: 0, fuel: 20, mat: 40 },
       sell: { oil: 0.1, fuel: 0.5 },                       // the share of the capacity kept in stock; what is over it is sold as it comes
       cells: [{ i: 0, j: 0, key: 'command', lvl: 1, job: null }],   // job: { to (level), left, total } while it is built / upgraded
       stats: { earned: 0, spent: 0, sold: { oil: 0, fuel: 0 }, built: 1, played: 0, offline: 0 },
-      ext: {} };                                           // room for what later stages add (helicopters, staff, cosmetics, prestige)
+      ext: {} };                                           // room for what later stages add (cosmetics, prestige)
+    this.opsInit(S); return S;                             // helicopters, contracts, people (js/ops.js)
   },
   /* deterministic random numbers kept in the state (mulberry32) */
   random(S) { let s = S.rng = (S.rng + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; },
@@ -152,20 +154,22 @@ const SIM = {
 
   /* ---- time ---- */
   /* advance by dt seconds; events (what the view and the radio feed show) are appended to `ev` and returned:
-     { type: 'built' | 'upgraded', i, j, key, lvl } */
-  tick(S, dt, ev) {
+     { type: 'built' | 'upgraded', i, j, key, lvl }, and the helicopters' (js/ops.js) */
+  tick(S, dt, ev, offline) {
     ev = ev || [];
     while (dt > 1e-9) {
       let h = Math.min(dt, SIM_STEP);
       const speed = this.best(S, 'speed', 1);
       for (const c of S.cells) if (c.job && c.job.left / speed < h) h = Math.max(c.job.left / speed, 1e-6);   // stop at the next job's end: rates change there
+      h = Math.min(h, this.opsNext(S));                    // and at the next helicopter's timer / the dispatcher's beat
       this.produce(S, h);
       for (const c of S.cells) {
         if (!c.job) continue;
         c.job.left -= h * speed;
-        if (c.job.left <= 1e-6) { const was = c.lvl; c.lvl = c.job.to; c.job = null; if (!was) S.stats.built++; ev.push({ type: was ? 'upgraded' : 'built', i: c.i, j: c.j, key: c.key, lvl: c.lvl }); }
+        if (c.job.left <= 1e-6) { const was = c.lvl; c.lvl = c.job.to; c.job = null; if (!was) S.stats.built++; this.fleetSync(S); ev.push({ type: was ? 'upgraded' : 'built', i: c.i, j: c.j, key: c.key, lvl: c.lvl }); }
       }
       S.t += h; S.stats.played += h; dt -= h;
+      this.opsStep(S, h, ev, !!offline);
     }
     return ev;
   },
@@ -186,7 +190,7 @@ const SIM = {
   resume(S, now) {
     const away = Math.max(0, (now - S.lastSeen) / 1000), dt = Math.min(away, this.offlineCap(S));
     const before = { money: S.res.money, oil: S.res.oil, fuel: S.res.fuel, mat: S.res.mat };
-    const ev = dt > 0 ? this.tick(S, dt, []) : [];
+    const ev = dt > 0 ? this.tick(S, dt, [], true) : [];    // offline: what is in the air comes home, nothing new takes off
     S.stats.played -= dt; S.stats.offline += dt;            // time away is counted apart
     S.lastSeen = Math.max(S.lastSeen, now);
     const gain = {}; for (const k in before) gain[k] = S.res[k] - before[k];
@@ -199,6 +203,7 @@ const SIM = {
   valid(S) {
     return !!S && typeof S === 'object' && Number.isInteger(S.v) && S.res && ['money', 'oil', 'fuel', 'mat'].every(k => Number.isFinite(S.res[k]) && S.res[k] >= 0)
       && Array.isArray(S.cells) && S.cells.length > 0 && S.cells.every(c => DEFS[c.key] && Number.isInteger(c.i) && Number.isInteger(c.j) && c.lvl >= 0 && c.lvl <= 3)
-      && S.cells.some(c => c.key === 'command') && Number.isFinite(S.lastSeen) && !!PROGRESSION[S.prog] && !!S.stats && !!S.sell;
+      && S.cells.some(c => c.key === 'command') && Number.isFinite(S.lastSeen) && !!PROGRESSION[S.prog] && !!S.stats && !!S.sell
+      && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people));
   }
 };

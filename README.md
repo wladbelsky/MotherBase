@@ -8,9 +8,9 @@ they earn. Isometric three.js scene (WebGPU, WebGL 2 fallback), progress kept in
 ![Day](screenshots/day.jpg)
 ![Night](screenshots/night.jpg)
 
-**Status:** stages 1–4 of 11: the scene (sea, weather, day and night), eleven kinds of platform at three levels each,
-the economy's core, saving, and building: pick a site, pick a module, watch it go up stage by stage. Helicopters, staff
-and music are still to come. The design and the staged plan are
+**Status:** stages 1–5 of 11: the scene (sea, weather, day and night), eleven kinds of platform at three levels each,
+the economy's core, saving, building (pick a site, pick a module, watch it go up stage by stage) and helicopters that
+fly contracts. People with names, autopilot and music are still to come. The design and the staged plan are
 in [CLAUDE.md](CLAUDE.md).
 
 ## Looking at it

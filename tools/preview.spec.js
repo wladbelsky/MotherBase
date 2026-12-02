@@ -44,3 +44,18 @@ test('ui card', async ({ wp }) => {
   await wp.page.mouse.click(p.x, p.y);
   fs.mkdirSync('test-results', { recursive: true }); await wp.snap('test-results/ui-card.jpg');
 });
+
+// helicopters: the four types side by side on pads, one lifting off, one coming in with a slung load, the flights card
+test('ui helis', async ({ wp }) => {
+  await wp.boot({ query: '?hour=14&az=140' });
+  await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.sell.fuel = 1e9; S.res.fuel = 1e5; S.ops.auto = false; GAME.build(1, 0, 'helipad'); __t.sim(400); for (let k = 0; k < 2; k++) { S.res.mat = 1e6; GAME.upgrade(1, 0); __t.sim(8000); }
+    GAME.build(0, 1, 'helipad'); __t.sim(400); S.res.money = 18400; S.res.mat = 310; S.res.fuel = 240; __t.sim(3); });
+  fs.mkdirSync('test-results', { recursive: true });
+  await wp.run(() => { const S = GAME.S, sup = { id: 9001, kind: 'supply', min: 1.2, fuel: 4, chance: 1, reward: { mat: 40 }, exp: 1e12 }; S.board.unshift(sup); const h = S.helis.find(h => h.type === 'medium' && h.i === 0); GAME.dispatch(h.id, 9001); h.c.ok = true;
+    const l = S.helis.find(h => h.type === 'light'); __t.sim(h.t - 9); const c = S.board.find(c => SIM.fits(l, c)); GAME.dispatch(l.id, c.id); __t.sim(6.5); });
+  await wp.page.click('#opsBtn');
+  await wp.snap('test-results/ui-helis.jpg');
+  await wp.page.click('#opsBtn');
+  await wp.run(() => { CFG.zoom = 260; CAM_TGT.set(GRID, 26, 0); updateCamera(); __t.sim(0.1); });
+  await wp.snap('test-results/ui-helis-close.jpg');
+});

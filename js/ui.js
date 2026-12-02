@@ -8,7 +8,7 @@ const fmtTime = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3
 /* what a module's level gives, as short lines */
 const GIVES = {
   oil: v => `+${v} oil / min`, refine: v => `refines ${v} oil / min`, cap: v => `stores ${fmt(v.oil)} oil · ${fmt(v.fuel)} fuel · ${fmt(v.mat)} materials`,
-  limit: v => `up to ${v} platforms`, helis: v => `${v} helicopter${v > 1 ? 's' : ''}`, staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
+  limit: v => `up to ${v} platforms`, fleet: v => v.map(t => HELI[t].name.toLowerCase()).join(' + ') + (v.length > 1 ? ' helicopters' : ' helicopter'), staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
   discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
   guard: v => `defence ${v}`, mat_in: v => `+${v} materials / min`
 };
@@ -22,11 +22,12 @@ const UI = {
   init() {
     if (!GAME.on || QS.get('hud') === '0') return;
     const $ = id => document.getElementById(id);
-    this.el = { hud: $('hud'), bar: $('bar'), build: $('buildBtn'), card: $('card'), hint: $('hint') };
+    this.el = { hud: $('hud'), bar: $('bar'), build: $('buildBtn'), ops: $('opsBtn'), card: $('card'), hint: $('hint') };
+    this.el.ops.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'ops') this.close(); else { this.setMode(null); this.open({ type: 'ops' }, 150, innerHeight - 120); } };
     this.el.hud.hidden = false; this.on = true;
     this.el.build.onclick = e => { e.stopPropagation(); this.setMode(this.mode === 'build' ? null : 'build'); };
     this.el.card.onclick = e => e.stopPropagation();
-    this.el.bar.onclick = e => { e.stopPropagation(); const k = e.target.closest('[data-res]'); if (k && k.dataset.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); };
+    this.el.bar.onclick = e => { e.stopPropagation(); const k = e.target.closest('[data-res]'); if (k && k.dataset.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); else if (k && k.dataset.res === 'fleet') this.open({ type: 'ops' }, e.clientX - 380, e.clientY + 30); };
     document.getElementById('c').addEventListener('click', e => this.click(e.clientX, e.clientY));
     addEventListener('mousemove', () => { this.idle = 0; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
@@ -45,7 +46,10 @@ const UI = {
     this.el.bar.innerHTML = cell('money', 'FUNDS', '$' + fmt(r.money), '') + cell('oil', 'OIL', fmt(r.oil), `/ ${fmt(cap.oil)} · +${rt.oil}/min`) +
       cell('fuel', 'FUEL', fmt(r.fuel), `/ ${fmt(cap.fuel)}` + (rt.refine ? ` · +${rt.refine / REFINE}/min` : '')) +
       cell('mat', 'MATERIALS', fmt(r.mat), `/ ${fmt(cap.mat)}` + (rt.mat ? ` · +${rt.mat}/min` : ' · buy')) +
-      cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} in work` : ''));
+      cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} in work` : '')) +
+      cell('crew', 'CREW', `${S.people.n}`, `/ ${SIM.staffCap(S)}` + (S.people.reserve ? ` · ${S.people.reserve} waiting` : '')) +
+      cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready`);
+    this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops');
     this.el.build.classList.toggle('on', this.mode === 'build');
     // something affordable to build: a mark on the button
     this.el.build.classList.toggle('can', this.mode !== 'build' && this.sites().length > 0 && MODULE_KEYS.some(k => { const c = SIM.cost(S, k, 1, true); return !DEFS[k].unique && !SIM.missing(S, k, 1).length && SIM.afford(S, c); }));
@@ -108,6 +112,7 @@ const UI = {
   close() { this.card = null; this.el.card.hidden = true; },
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
+    if (this.card.type === 'ops') { e.style.left = '18px'; e.style.top = Math.max(44, innerHeight - h - 112) + 'px'; return; }   // docked over its button, never on top of it
     e.style.left = clamp(x + 18, 8, innerWidth - w - 8) + 'px'; e.style.top = clamp(y - h / 2, 44, innerHeight - h - CFG.hudBottom - 8) + 'px';
   },
   draw() {
@@ -143,8 +148,21 @@ const UI = {
         [10, 50, 250].map(n => `<button class="act${max >= n ? '' : ' poor'}" data-act="buy" data-n="${n}"${max >= n ? '' : ' disabled'}>+${n}<span class="cost">$${fmt(n * PRICE.mat)}</span></button>`).join('') +
         `<button class="act${max > 0 ? '' : ' poor'}" data-act="buy" data-n="${max}"${max > 0 ? '' : ' disabled'}>MAX<span class="cost">${max}</span></button></div>` +
         (room <= 0 ? '<div class="note">The store is full — build Storage.</div>' : '');
+    } else if (c.type === 'ops') {
+      const O = S.ops, ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'refuelling', repair: 'under repair' };
+      h = head('FLIGHT OPERATIONS', `${O.flown} flown` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
+      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${ST[x.st]}${x.c ? ' — ' + CONTRACTS[x.c.kind].name.toLowerCase() : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
+      h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
+      for (const k of S.board) {
+        const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)), x = hs[0], s = x && SIM.sortie(S, x, k), ok = x && S.res.fuel >= s.fuel, can = S.helis.some(x => SIM.fits(x, k));
+        const rw = r => Object.keys(r).map(q => q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
+        h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}><b>${CONTRACTS[k.kind].name}</b>` +
+          `<span class="what">${x ? `${HELI[x.type].name.toLowerCase()} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` : can ? 'no helicopter ready' : 'needs an attack helicopter'}</span>` +
+          `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
+      }
+      h += '</div>';
     }
-    if (e.innerHTML !== h) { e.innerHTML = h; for (const b of e.querySelectorAll('[data-act]')) b.onclick = ev => { ev.stopPropagation(); this.act(b.dataset); }; }
+    if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h; if (c.type === 'ops' && e.offsetHeight !== was) this.place(0, 0); for (const b of e.querySelectorAll('[data-act]')) b.onclick = ev => { ev.stopPropagation(); this.act(b.dataset); }; }
   },
   act(d) {
     const c = this.card;
@@ -152,6 +170,9 @@ const UI = {
     else if (d.act === 'build') { if (GAME.build(c.i, c.j, d.key).ok) this.setMode(null); }
     else if (d.act === 'upgrade') { GAME.upgrade(c.i, c.j); this.draw(); }
     else if (d.act === 'buy') { GAME.buy(+d.n); this.draw(); }
+    else if (d.act === 'fly') { GAME.dispatch(+d.hid, +d.cid); this.draw(); }
+    else if (d.act === 'auto') { GAME.act(SIM.setAuto(GAME.S, !GAME.S.ops.auto)); this.draw(); }
+    else if (d.act === 'prio') { GAME.act(SIM.setPrio(GAME.S, PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length])); this.draw(); }
     this.refresh();
   }
 };

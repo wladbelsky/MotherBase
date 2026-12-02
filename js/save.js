@@ -76,7 +76,7 @@ const SAVE = {
     return { state, from, recovered, migrated: state.v !== v0 };
   },
   needsMigration(S) { return !!this.MIGRATIONS[S.v]; },
-  migrated(S) { let s = S; while (s && this.MIGRATIONS[s.v]) { const v = s.v; s = this.MIGRATIONS[v](JSON.parse(JSON.stringify(s))); if (!s || s.v === v) break; } return s; },
+  migrated(S) { let s = S; try { while (s && this.MIGRATIONS[s.v]) { const v = s.v; s = this.MIGRATIONS[v](JSON.parse(JSON.stringify(s))); if (!s || s.v === v) break; } } catch (e) { return null; } return s; },   // a state a migration chokes on is a broken one
   /* keep the unreadable slots as they are under another name */
   setAside(now) {
     for (const s of 'ab') { try { const raw = this.store.getItem(this.P + s); if (raw) this.store.setItem(this.P + 'corrupt.' + now + '.' + s, raw); } catch (e) { /* storage full: they stay where they are */ } }
@@ -109,3 +109,5 @@ const SAVE = {
     return valid && !valid(state) ? { error: 'state' } : { state };
   }
 };
+/* the state's own migrations (js/sim.js, js/ops.js) */
+if (typeof SIM !== 'undefined' && SIM.MIGRATE) Object.assign(SAVE.MIGRATIONS, SIM.MIGRATE);

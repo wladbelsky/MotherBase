@@ -381,7 +381,7 @@ function step(dt) {
   WAVE.amp = Math.min(CFG.waves / 100 * WEATHER.waveMul, WAVE_MAX);
   waveAdvance(dt);
   waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
-  if (!warming) { GAME.step(dt, Date.now()); UI.update(dt); }
+  if (!warming) { GAME.step(dt, Date.now()); HELIS.update(dt); UI.update(dt); }
   moveCamera(dt);
   updatePlatform(dt);
   FX.flame.update(dt);

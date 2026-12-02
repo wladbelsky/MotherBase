@@ -1,0 +1,149 @@
+'use strict';
+/* ===== Flight operations: helicopters, the contract board, the dispatcher (part of SIM: pure, deterministic) =====
+   State: S.helis [{ id, type, i, j (its home platform's cell), slot, st, t, c }], S.board (the contracts on offer),
+   S.ops { auto, prio, intel, flown, failed, nextId }, S.people { n, reserve }.
+   A helicopter: 'ready' → dispatch → 'out' (t = the sortie's time) → 'unload' (UNLOAD s on its pad: **the reward is
+   credited when unloading ends**, not when it lands) → 'service' (refuel) → 'ready'. A failed sortie brings nothing
+   and ends in 'repair'. The view (js/helis.js) only shows what these states say.
+   Everything here that is asked for — a sortie's time, its fuel — goes through SIM.sortie, which applies the
+   progression difficulty; rewards are never scaled by it. */
+const HELI = {
+  light:  { name: 'Light',  speed: 1.35, load: 0.6, fuel: 0.55, people: 1.3 },
+  medium: { name: 'Medium', speed: 1.0,  load: 1.0, fuel: 1.0,  people: 1.0 },
+  heavy:  { name: 'Heavy',  speed: 0.85, load: 2.2, fuel: 2.0,  people: 1.6 },
+  attack: { name: 'Attack', speed: 1.2,  load: 0.5, fuel: 1.2,  people: 0, combat: true }
+};
+/* w: how often the kind comes up; attack: only an attack helicopter flies it (and flies nothing else but charters) */
+const CONTRACTS = {
+  supply:  { name: 'Supply run',    w: 3 },
+  cash:    { name: 'Charter',       w: 3 },
+  recruit: { name: 'Crew pickup',   w: 2 },
+  recon:   { name: 'Survey flight', w: 1 },
+  combat:  { name: 'Escort',        w: 1, attack: true }
+};
+const UNLOAD = 20, SERVICE = 30, REPAIR = 240, OPS_BEAT = 5, BOARD_LIFE = [600, 1500];
+const PRIOS = ['balanced', 'money', 'mat', 'people'];
+
+Object.assign(SIM, {
+  opsInit(S) {
+    S.helis = []; S.board = [];
+    S.ops = { auto: true, prio: 'balanced', intel: 0, flown: 0, failed: 0, nextId: 1 };
+    S.people = { n: 4, reserve: 0 };                     // the crew the base starts with; reserve: recruited, waiting for room
+    this.fleetSync(S); this.fillBoard(S);
+  },
+  /* the helicopters follow what stands: each working module bases the types its level lists (DEFS.fleet) */
+  fleetSync(S) {
+    const keep = [];
+    for (const c of S.cells) {
+      const f = DEFS[c.key].fleet; if (!f || c.lvl < 1) continue;
+      f[c.lvl - 1].forEach((type, slot) => {
+        let h = S.helis.find(h => h.i === c.i && h.j === c.j && h.slot === slot);
+        if (!h) S.helis.push(h = { id: S.ops.nextId++, type, i: c.i, j: c.j, slot, st: 'ready', t: 0, c: null });
+        else if (h.type !== type && h.st === 'ready') h.type = type;       // a level changed what is based here: swapped once it is home
+        keep.push(h);
+      });
+    }
+    for (let k = S.helis.length - 1; k >= 0; k--) if (!keep.includes(S.helis[k]) && S.helis[k].st === 'ready') S.helis.splice(k, 1);
+  },
+  staffCap(S) { return this.sum(S, 'staff'); },
+  tier(S) { return this.best(S, 'tier', 0); },
+  slots(S) { return this.best(S, 'slots', 3); },
+
+  /* ---- the board ---- */
+  /* a contract as offered: raw numbers for a medium helicopter at standard difficulty */
+  offer(S) {
+    const kinds = Object.keys(CONTRACTS).filter(k => !CONTRACTS[k].attack || S.helis.some(h => HELI[h.type].combat));
+    let r = this.random(S) * kinds.reduce((s, k) => s + CONTRACTS[k].w, 0), kind = kinds[0];
+    for (const k of kinds) { if ((r -= CONTRACTS[k].w) <= 0) { kind = k; break; } }
+    const tier = this.tier(S), q = this.random(S), min = Math.round((2 + q * q * 23) * (1 + tier * 0.3)), k = 1 + tier * 0.45, c = { id: S.ops.nextId++, kind, min, fuel: Math.round(min * 1.6), chance: 0.97 - q * 0.08, reward: {}, exp: S.t + BOARD_LIFE[0] + this.random(S) * (BOARD_LIFE[1] - BOARD_LIFE[0]) };
+    if (kind === 'cash') c.reward.money = Math.round(min * 55 * k * (1 + S.ops.intel * 0.02));
+    else if (kind === 'supply') c.reward.mat = Math.round(min * 3.2 * k);
+    else if (kind === 'recruit') { c.reward.people = 1 + Math.floor(q * (2 + tier)); c.reward.money = Math.round(min * 12 * k); }
+    else if (kind === 'recon') { c.reward.intel = 1; c.reward.money = Math.round(min * 18 * k); }
+    else { c.reward.money = Math.round(min * 135 * k); c.chance = 0.86 - q * 0.14; }
+    return c;
+  },
+  fillBoard(S) {
+    for (let k = S.board.length - 1; k >= 0; k--) if (S.board[k].exp <= S.t) S.board.splice(k, 1);
+    const n = this.slots(S); while (S.board.length < n) S.board.push(this.offer(S));
+  },
+  /* may this helicopter fly this contract? */
+  fits(h, c) { const T = HELI[h.type]; return CONTRACTS[c.kind].attack ? !!T.combat : T.combat ? c.kind === 'cash' : (c.kind !== 'recruit' || T.people > 0); },
+  /* what a contract comes to for a helicopter: { time (s), fuel, reward, chance } — the difficulty scales the time
+     and the fuel, the helicopter's type the rest */
+  sortie(S, h, c) {
+    const T = HELI[h.type], p = this.prog(S), reward = {};
+    for (const k in c.reward) reward[k] = k === 'intel' ? c.reward[k] : Math.max(1, Math.round(c.reward[k] * (k === 'people' ? T.people : T.load)));
+    return { time: Math.ceil(c.min * 60 / T.speed * p.time), fuel: Math.ceil(c.fuel * T.fuel * p.cost), reward, chance: Math.min(0.99, c.chance + this.best(S, 'guard', 0) * 0.01) };
+  },
+  canDispatch(S, hid, cid) {
+    const h = S.helis.find(h => h.id === hid), c = S.board.find(c => c.id === cid);
+    if (!h || !c) return { ok: false, why: 'unknown' };
+    if (h.st !== 'ready') return { ok: false, why: 'busy' };
+    if (!this.fits(h, c)) return { ok: false, why: 'type' };
+    const s = this.sortie(S, h, c); if (S.res.fuel < s.fuel) return { ok: false, why: 'fuel', sortie: s };
+    return { ok: true, sortie: s, heli: h, contract: c };
+  },
+  /* send a helicopter out. Whether it succeeds is drawn now (kept in the state: the same after a reload). */
+  dispatch(S, hid, cid, ev) {
+    const r = this.canDispatch(S, hid, cid); if (!r.ok) return r;
+    const h = r.heli, s = r.sortie;
+    S.res.fuel -= s.fuel; S.board.splice(S.board.indexOf(r.contract), 1);
+    h.st = 'out'; h.t = s.time; h.c = { kind: r.contract.kind, time: s.time, reward: s.reward, ok: this.random(S) < s.chance };
+    this.fillBoard(S);
+    if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind });
+    return r;
+  },
+  setAuto(S, on) { S.ops.auto = !!on; return { ok: true }; },
+  setPrio(S, p) { if (!PRIOS.includes(p)) return { ok: false, why: 'unknown' }; S.ops.prio = p; return { ok: true }; },
+
+  /* ---- time ---- */
+  /* seconds to the next thing that changes here: a helicopter's timer, the dispatcher's beat (a grid in S.t, so any
+     step size meets the same moments) */
+  opsNext(S) {
+    let h = (Math.floor(S.t / OPS_BEAT + 1e-9) + 1) * OPS_BEAT - S.t;
+    for (const x of S.helis) if (x.st !== 'ready' && x.t < h) h = Math.max(x.t, 1e-6);
+    return h;
+  },
+  opsStep(S, h, ev, offline) {
+    for (const x of S.helis) {
+      if (x.st === 'ready') continue;
+      x.t -= h; if (x.t > 1e-6) continue;
+      if (x.st === 'out') { x.st = 'unload'; x.t = UNLOAD; ev.push({ type: 'landed', id: x.id, heli: x.type, kind: x.c.kind, ok: x.c.ok }); }
+      else if (x.st === 'unload') {
+        if (x.c.ok) this.credit(S, x.c.reward); else S.ops.failed++;
+        S.ops.flown++; ev.push({ type: 'unloaded', id: x.id, heli: x.type, kind: x.c.kind, ok: x.c.ok, reward: x.c.ok ? x.c.reward : {} });
+        x.st = x.c.ok ? 'service' : 'repair'; x.t = x.c.ok ? SERVICE : Math.ceil(REPAIR * this.prog(S).time / this.best(S, 'heal', 1)); x.c = null;
+      } else { x.st = 'ready'; x.t = 0; this.fleetSync(S); }
+    }
+    if (Math.abs(S.t / OPS_BEAT - Math.round(S.t / OPS_BEAT)) > 1e-6) return;      // the rest on the beat only
+    this.fillBoard(S);
+    if (this.staffCap(S) > S.people.n && S.people.reserve > 0) { const n = Math.min(S.people.reserve, this.staffCap(S) - S.people.n); S.people.n += n; S.people.reserve -= n; }
+    if (S.ops.auto && !offline) this.autoDispatch(S, ev);
+  },
+  credit(S, r) {
+    if (r.money) { S.res.money += r.money; S.stats.earned += r.money; }
+    if (r.mat) S.res.mat = Math.max(S.res.mat, Math.min(this.cap(S).mat, S.res.mat + r.mat));   // what the store has no room for is left on the quay
+    if (r.intel) S.ops.intel += r.intel;
+    if (r.people) { const room = Math.max(0, this.staffCap(S) - S.people.n), n = Math.min(room, r.people); S.people.n += n; S.people.reserve += r.people - n; }
+  },
+  /* how much a contract is worth to the base right now, per minute of flight, under the priority */
+  score(S, h, c) {
+    const s = this.sortie(S, h, c), r = s.reward, P = S.ops.prio, cap = this.cap(S);
+    const matRoom = Math.max(0, cap.mat - S.res.mat), mat = Math.min(r.mat || 0, matRoom);
+    let v = (r.money || 0) * (P === 'money' ? 2 : 1) + mat * PRICE.mat * (P === 'mat' ? 2.5 : 1) * (S.res.mat < cap.mat * 0.3 ? 1.5 : 1)
+      + (r.people || 0) * 90 * (P === 'people' ? 3 : 1) + (r.intel || 0) * 150;
+    return v * s.chance / (s.time / 60 + 1);
+  },
+  /* every ready helicopter takes the best contract it can fly and fuel; a tenth of the fuel stays for a manual sortie */
+  autoDispatch(S, ev) {
+    for (const h of S.helis) {
+      if (h.st !== 'ready') continue;
+      let best = null, bs = 0;
+      for (const c of S.board) { if (!this.fits(h, c)) continue; const s = this.sortie(S, h, c); if (s.fuel > S.res.fuel) continue; const v = this.score(S, h, c); if (v > bs) { bs = v; best = c; } }
+      if (best) this.dispatch(S, h.id, best.id, ev);
+    }
+  },
+  /* an older state into this version: what the helicopters need (SAVE.MIGRATIONS) */
+  MIGRATE: { 1(s) { s.v = 2; SIM.opsInit(s); return s; } }
+});

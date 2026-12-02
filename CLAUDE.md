@@ -13,8 +13,9 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **stages 1–4 done — the scene, the models, the economy's core, saving, building with its interface.** The
-game can be played: BUILD, pick a site, pick a module, watch it go up, upgrade. Helicopters, staff and music come later.
+Status: **stages 1–5 done — the scene, the models, the economy's core, saving, building, helicopters and contracts.**
+The game can be played: build and upgrade platforms, helicopters fly contracts by themselves or by hand. People with
+names, time away, autopilot and music come later.
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage show the screenshots and STOP. Move to the next stage only when the user says so.**
@@ -32,7 +33,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
    page (`tests/game.spec.js`).
 4. **Building**: ghost sites, cards, the top bar (`js/ui.js`), platforms going up stage by stage in scaffolding with
    a works barge alongside (`stg`, `scaffold`, `barge`) — done.
-5. **Helicopters, contracts, unloading, the dispatcher.**
+5. **Helicopters, contracts, unloading, the dispatcher** — done: `js/ops.js` (in `SIM`), `js/helis.js` (models and
+   flights), the FLIGHTS card.
 6. **Personnel**: departments, the name generator, the roster, the radio feed.
 7. **Offline catch-up, autopilot, the multi-monitor lock.**
 8. **Music**: alert, raids, losses within the daily budget, rewards.
@@ -245,7 +247,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → save → game → ui → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → ops → save → game → helis → ui → spike → main`.
 
 | File | Contents |
 |---|---|
@@ -256,8 +258,10 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/platform.js` | **the kit**: `PAL`, `DECK_HALF` / `MAIN_Y` / `CELLAR_Y` / `GRID`, `KIT` (the lights, flares and pads of the platform being built: `flood()`, `redLight()`), `WIN_LIT`; parts `lattice`, `jacket`, `deckSlab`, `railing`, `stairs`, `block`, `roofPlant`, `tower`, `helideck`, `padMarks`, `crossMark`, `crane`, `gantry`, `derrick`, `flareBoom`, `stack`, `mast`, `radar`, `radome`, `dishBig`, `lifeboat`, `container`, `stackYard`, `vessel`, `tankV`, `sphereTank`, `column`, `shed`, `hangar`, `windsock`, `turret`, `launcher`, `boat`, `pier`; `buildBridge`, `platformBase` |
 | `js/modules.js` | `MODULES[key] = { name, build(g, deck, lvl, o) }` (command, rig, refinery, storage, helipad, quarters, workshop, comms, medbay, defence, dock), `buildPlatform(key, lvl, o)` → `{ group, key, lvl, legs, flares, pads, cranes, radars, dishes, turrets, navMats }`, `disposePlatform` |
 | `js/sim.js` | **the economy, pure** (no THREE / DOM / Date / Math.random): `SIM_V`, `PROGRESSION`, `PRICE`, `REFINE`, `DEFS` (every module's numbers per level), `BASE` (a platform's base), `SIM`: `create`, reading (`at`, `level`, `count`, `sum`, `best`, `cap`, `rates`, `limit`, `offlineCap`), **`cost` / `time` / `need` / `missing`** (the only place the difficulty is applied), actions (`canBuild` / `build`, `canUpgrade` / `upgrade`, `buy`, `setProgression`, `setSell`), `tick`, `produce`, `resume`, `seen`, `valid`, `random` |
+| `js/ops.js` | **flight operations, part of `SIM`** (pure): `HELI` (the four types' factors), `CONTRACTS` (kinds), `UNLOAD` / `SERVICE` / `REPAIR` / `OPS_BEAT`, `PRIOS`; `SIM.opsInit`, `fleetSync`, `offer` / `fillBoard`, `fits`, **`sortie`** (what a contract comes to for a helicopter: the difficulty scales time and fuel, never the pay), `canDispatch` / `dispatch`, `setAuto` / `setPrio`, `opsNext` / `opsStep`, `credit`, `score` / `autoDispatch`, `staffCap`, `MIGRATE` |
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
 | `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
+| `js/helis.js` | `HELI_SHAPE`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
 | `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
 | `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
@@ -296,6 +300,31 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   nodes, a fixed set of lights on WebGL 2, shaders warmed up under the splash, the cache-buster `?v=N`.
 - New against the siblings: the scene changes for good (building) → re-merge only the platform that changed; a turning
   camera → check `fitShadow` and the clustered lights at any azimuth.
+
+### How helicopters fly (stage 5)
+- **State** (`SIM_V` 2; `SIM.MIGRATE[1]` adds it to older saves): `S.helis [{ id, type, i, j, slot, st, t, c }]`,
+  `S.board` (contracts on offer: raw numbers for a medium helicopter), `S.ops { auto, prio, intel, flown, failed,
+  nextId }`, `S.people { n, reserve }`.
+- A helicopter: `ready` → `out` (`t` s left; whether it succeeds is drawn at dispatch and kept in `c.ok`) →
+  `unload` (`UNLOAD` 20 s: **the reward is credited when unloading ends**) → `service` (30 s) → `ready`; a failed
+  sortie brings nothing and ends in `repair`. The fleet follows what stands: `DEFS[key].fleet[lvl]` lists the types
+  a module bases (command: a light one; helipad: medium / medium + light / heavy + medium + attack).
+- Contracts: supply (materials), charter (money), crew pickup (people), survey (intel: charters pay more), escort
+  (money, attack helicopters only — offered once one is based). `SIM.sortie(S, h, c)` is the only place a contract is
+  turned into numbers for a helicopter. Rewards grow with the Comms tier.
+- The dispatcher (`S.ops.auto`, on by default; off while away): on a beat of `OPS_BEAT` 5 s of game time every ready
+  helicopter takes the contract that scores best under `S.ops.prio` and that there is fuel for. The beat is a grid in
+  `S.t` and `tick` stops at it and at every helicopter's timer, so the same game results whatever the step (tested).
+- Fuel: the command platform's own small still (`refine` 4 / 6 / 10 oil a min) feeds the first helicopter; a new game
+  starts with 20 fuel, so the first flight leaves within seconds.
+- People are a count for now (`S.people.n`, capped by `staffCap`: the sum of `staff`; the rest wait in
+  `reserve`): stage 6 gives them names and departments.
+- **The view never feeds back** (`js/helis.js`): the phases follow the state's `st` / `t`; an inbound flight starts
+  `FLY.lead` s before its sortie ends so it touches down on time; after a reload a helicopter out on a sortie is
+  simply away. One helicopter a pad (`HELIS.busy`); an idle one gives its pad up (it is 'in the hangar': hidden).
+  A flight that cannot be shown (no pad built yet) is not shown, and pays all the same.
+- The FLIGHTS card: the fleet with states, the board (a click sends the first ready helicopter that fits), AUTO
+  on / off, the priority. It is docked over its button.
 
 ### How a platform goes up (stage 4)
 - **Building stages**: the builders wrap each thing that goes up as one step in `stg(() => { … })` — the jacket,
@@ -355,7 +384,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=8`.
+  (WE's CEF caches aggressively). Current: `v=9`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

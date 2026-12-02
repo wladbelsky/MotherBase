@@ -23,20 +23,21 @@ const REFINE = 2;                     // oil per unit of fuel
 
 /* Modules: per level [1, 2, 3] — money, mat (materials), time (s to build / upgrade), and what the level gives:
    oil (per min), refine (oil per min turned into fuel), cap (storage added: oil, fuel, mat), mat (materials per min),
-   fleet (the helicopters it bases, by type: js/ops.js), staff (people housed), and numbers the later stages read
+   bays (how many helicopters it can base: they are bought, js/ops.js), staff (people housed), and numbers the later stages read
    (speed / discount, offline hours, tier, heal, guard).
    need: what must stand first — { platforms, <module key>: level }. */
 const DEFS = {
   command:  { name: 'Command', unique: true,
     money: [0, 5000, 90000], mat: [0, 200, 1400], time: [0, 1500, 14400],
     oil: [10, 14, 20], refine: [4, 6, 10], staff: [6, 10, 16], cap: [{ oil: 400, fuel: 100, mat: 150 }, { oil: 900, fuel: 250, mat: 400 }, { oil: 2000, fuel: 600, mat: 1000 }],
-    limit: [8, 24, 80], slots: [3, 4, 6], fleet: [['light'], ['light'], ['light']],
+    limit: [8, 24, 80], slots: [3, 4, 6], bays: [1, 1, 1],
     need: [null, { platforms: 6 }, { platforms: 18 }] },
   rig:      { name: 'Drilling rig', money: [250, 2400, 16000], mat: [20, 100, 380], time: [150, 1350, 9000], oil: [30, 80, 200] },
   refinery: { name: 'Refinery', money: [900, 7000, 45000], mat: [60, 260, 880], time: [300, 2200, 13500], refine: [20, 60, 160], need: [{ rig: 1 }, null, null] },
   storage:  { name: 'Storage', money: [400, 3500, 25000], mat: [40, 200, 750], time: [180, 1800, 10000],
     cap: [{ oil: 1500, fuel: 400, mat: 300 }, { oil: 4500, fuel: 1200, mat: 900 }, { oil: 12000, fuel: 3200, mat: 2400 }] },
-  helipad:  { name: 'Helipad', money: [700, 5500, 36000], mat: [50, 230, 820], time: [240, 1800, 11000], fleet: [['medium'], ['medium', 'light'], ['heavy', 'medium', 'attack']] },
+  helipad:  { name: 'Helipad', money: [700, 5500, 36000], mat: [50, 230, 820], time: [240, 1800, 11000], bays: [1, 2, 3] },
+  hangar:   { name: 'Hangar', money: [2500, 16000, 85000], mat: [120, 450, 1500], time: [420, 2700, 14400], bays: [2, 4, 6], need: [{ helipad: 1 }, null, null] },
   quarters: { name: 'Quarters', money: [500, 4500, 30000], mat: [50, 260, 880], time: [240, 2200, 12000], staff: [12, 30, 70] },
   workshop: { name: 'Workshop', money: [1200, 9500, 60000], mat: [80, 360, 1100], time: [360, 2700, 14400], speed: [1.15, 1.3, 1.5], discount: [0.05, 0.1, 0.15], need: [{ command: 2 }, null, null] },
   comms:    { name: 'Comms', money: [1000, 8200, 55000], mat: [60, 280, 1000], time: [300, 2700, 13500], offline: [24, 48, 72], tier: [1, 2, 3], need: [{ command: 2 }, null, null] },

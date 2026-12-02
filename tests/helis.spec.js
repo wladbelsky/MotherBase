@@ -62,7 +62,7 @@ test('a reload in mid-flight: gone from the screen, then home on time', async ({
 
 test('three helicopters on two pads: never two on one, all of them fly, nothing leaks', async ({ wp }) => {
   await wp.boot();
-  await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.res.fuel = 1e6; S.sell.fuel = 1e9; S.staff.forEach(p => { p.d = 1; p.g = 4; }); GAME.build(1, 0, 'helipad'); __t.sim(400); for (let k = 0; k < 2; k++) { S.res.mat = 1e6; GAME.upgrade(1, 0); __t.sim(11500); } S.ops.auto = false; __t.sim(3600); S.ops.auto = true; S.res.fuel = 1e6; });   // everybody home once: a helicopter changes its type on its pad
+  await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.res.fuel = 1e6; S.sell.fuel = 1e9; S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 3, job: null }); GAME.sync(); for (const t of ['heavy', 'medium', 'attack']) GAME.cmd('buyHeli', 1, 0, t); __t.sim(70); S.res.fuel = 1e6; });   // a level 3 helipad with its three bought
   expect(await wp.run(() => GAME.S.helis.map(h => h.type))).toEqual(['light', 'heavy', 'medium', 'attack']);
   const geo0 = await wp.run(() => { __t.sim(30); __t.render(); return renderer.info.memory.geometries; });
   let clash = 0, flew = new Set(), most = 0;
@@ -76,7 +76,8 @@ test('three helicopters on two pads: never two on one, all of them fly, nothing 
   expect(flew.size, 'every helicopter was seen flying').toBe(4);
   expect(most).toBeGreaterThanOrEqual(2);
   const end = await wp.run(() => { __t.render(); return { geo: renderer.info.memory.geometries, flown: GAME.S.ops.flown, busy: HELIS.busy.size }; });
-  expect(end.flown).toBeGreaterThan(20);
+  expect(end.flown).toBeGreaterThan(8);
   expect(end.geo - geo0, 'cargo and figures are made once and reused').toBeLessThan(12);
-  expect(end.busy).toBeLessThanOrEqual(3);
+  expect(end.busy).toBeLessThanOrEqual(4);
+  expect(await wp.run(() => PLATFORMS.map(p => p.pads.length)), 'a pad for every bay of the helipad').toEqual([1, 3]);
 });

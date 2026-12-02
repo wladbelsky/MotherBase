@@ -128,6 +128,20 @@ const MODULES = {
     }
   } },
 
+  /* hangar: sheds for up to six helicopters (two a level), a pad or a raised helideck to fly them from */
+  hangar: { name: 'Hangar', build(g, d, lvl) {
+    stg(() => {
+      if (lvl === 1) padMarks(d, -10.5, Y + 0.03, -10.5, 8.4, false);
+      else { helideck(node(g, 'helideck'), -9, Y + 7.5, -9, 11, [[-16, Y, -16], [-3, Y, -16], [-16, Y, -3], [-3, Y, -3]]); stairs(d, -5, Y, 9.5, Y + 7.1, 1.5, 1.3); }
+    }, true);
+    stg(() => { hangar(d, 10.6, Y, 10.2, 15.5, 14.5, 7); deckLine(d, 10.6, 2.6, 10.6, -3, 0.3, 0xd8b020, Y + 0.02); });
+    if (lvl >= 2) stg(() => hangar(d, -13, Y, 11.5, 10, 12.5, 6.4));
+    if (lvl === 3) stg(() => { const y = Y + 7 + 15.5 * 0.15 + 2.6; helideck(node(g, 'helideck2'), 10.6, y, 10.2, 8, [[4.2, Y + 7, 4.5], [17, Y + 7, 4.5], [4.2, Y + 7, 16], [17, Y + 7, 16]]); }, true);
+    stg(() => {
+      padMarks(d, 10.8, Y + 0.03, -10.8, 8.4, false);
+      tankV(d, 17.6, Y, -3.6, 1.3, 4, PAL.white); box(d, 3, 2.2, 2.4, PAL.red, -16.5, Y + 1.1, 3.6); windsock(d, 3.2, Y, -17.8);
+    });
+  } },
   /* helipad: a pad on the deck or a raised helideck, the hangar, fuel, a control cab */
   helipad: { name: 'Helipad', build(g, d, lvl) {
     const hw = 9 + lvl * 2.5, hd = 8 + lvl * 2;
@@ -137,8 +151,9 @@ const MODULES = {
     }, true);
     stg(() => { hangar(d, H - hw / 2 - 1.5, Y, H - hd / 2 - 1.5, hw, hd, 5 + lvl * 0.6); deckLine(d, H - hw / 2 - 1.5, H - hd - 1.5, H - hw / 2 - 1.5, 3, 0.3, 0xd8b020, Y + 0.02); });
     if (lvl >= 2) stg(() => tower(d, -9.5, Y, 9, 5 + lvl * 2, 5));
+    if (lvl === 3) stg(() => { const x = H - hw / 2 - 1.5, z = H - hd / 2 - 1.5, top = Y + 5 + lvl * 0.6; helideck(node(g, 'helideck2'), x, top + hw * 0.15 + 2.6, z, 7.6, [[x - 5.5, top, z - 5], [x + 5.5, top, z - 5], [x - 5.5, top, z + 5], [x + 5.5, top, z + 5]]); }, true);   // the third pad: over the hangar
     stg(() => {
-      if (lvl === 3) padMarks(d, 10.8, Y + 0.03, -10.8, 8.4, false);
+      if (lvl >= 2) padMarks(d, 10.8, Y + 0.03, -10.8, 8.4, false);                                               // a pad a level: as many as it bases
       tankV(d, -15.5, Y, 15.5, 2.0, 4.5, PAL.white); if (lvl >= 2) tankV(d, -10.5, Y, 16, 2.0, 4.5, PAL.white);   // fuel
       box(d, 3, 2.2, 2.4, PAL.red, -16, Y + 1.1, 5);                                                                // fire station
       windsock(d, lvl === 1 ? 4.5 : 3.5, Y, lvl === 1 ? -17.5 : 8);

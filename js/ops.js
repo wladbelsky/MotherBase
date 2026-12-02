@@ -23,6 +23,10 @@ const CONTRACTS = {
   recon:   { name: 'Survey flight', w: 1 },
   combat:  { name: 'Escort',        w: 1, attack: true }
 };
+/* a helicopter is bought for a free bay of a helipad or a hangar (the command platform's own comes with the game):
+   what it costs, the level its platform must have, how long it is made ready */
+const HELI_COST = { light: { money: 1200, mat: 30 }, medium: { money: 3000, mat: 60 }, heavy: { money: 12000, mat: 200 }, attack: { money: 16000, mat: 250 } };
+const HELI_LVL = { light: 1, medium: 1, heavy: 2, attack: 3 }, HELI_PREP = 60;
 const UNLOAD = 20, SERVICE = 30, REPAIR = 240, OPS_BEAT = 5, BOARD_LIFE = [600, 1500];
 const PRIOS = ['balanced', 'money', 'mat', 'people'];
 
@@ -33,19 +37,31 @@ Object.assign(SIM, {
     S.people = { n: 4, reserve: 0 };                     // the crew the base starts with; reserve: recruited, waiting for room
     this.fleetSync(S); this.fillBoard(S);
   },
-  /* the helicopters follow what stands: each working module bases the types its level lists (DEFS.fleet) */
+  /* the fleet is bought (buyHeli); this only makes sure the command platform has the helicopter a game starts with */
   fleetSync(S) {
-    const keep = [];
-    for (const c of S.cells) {
-      const f = DEFS[c.key].fleet; if (!f || c.lvl < 1) continue;
-      f[c.lvl - 1].forEach((type, slot) => {
-        let h = S.helis.find(h => h.i === c.i && h.j === c.j && h.slot === slot);
-        if (!h) S.helis.push(h = { id: S.ops.nextId++, type, i: c.i, j: c.j, slot, st: 'ready', t: 0, c: null });
-        else if (h.type !== type && h.st === 'ready') h.type = type;       // a level changed what is based here: swapped once it is home
-        keep.push(h);
-      });
-    }
-    for (let k = S.helis.length - 1; k >= 0; k--) if (!keep.includes(S.helis[k]) && S.helis[k].st === 'ready') S.helis.splice(k, 1);
+    if (!S.ops.gift) { S.ops.gift = true; if (!S.helis.some(h => h.i === 0 && h.j === 0)) S.helis.push({ id: S.ops.nextId++, type: 'light', i: 0, j: 0, slot: 0, st: 'ready', t: 0, c: null, crew: [] }); }
+  },
+  /* how many helicopters a platform can base, and which are based there */
+  bays(c) { const b = DEFS[c.key].bays; return b && c.lvl > 0 ? b[c.lvl - 1] : 0; },
+  based(S, c) { return S.helis.filter(h => h.i === c.i && h.j === c.j); },
+  allBays(S) { let n = 0; for (const c of S.cells) n += this.bays(c); return n; },
+  heliCost(S, type) { const k = HELI_COST[type], p = this.prog(S); return { money: this.round(k.money * p.cost), mat: this.round(k.mat * p.cost) }; },
+  canBuyHeli(S, i, j, type) {
+    const c = this.at(S, i, j); if (!c || !HELI[type] || !this.bays(c)) return { ok: false, why: 'unknown' };
+    if (c.down) return { ok: false, why: 'down' };
+    if (c.lvl < HELI_LVL[type]) return { ok: false, why: 'level', need: HELI_LVL[type] };
+    if (this.based(S, c).length >= this.bays(c)) return { ok: false, why: 'full' };
+    const cost = this.heliCost(S, type); if (!this.afford(S, cost)) return { ok: false, why: 'cost', cost };
+    return { ok: true, cost };
+  },
+  /* a new helicopter for a free bay: paid at once, ready once it has been prepared */
+  buyHeli(S, i, j, type, ev) {
+    const r = this.canBuyHeli(S, i, j, type); if (!r.ok) return r;
+    this.pay(S, r.cost);
+    const used = this.based(S, this.at(S, i, j)).map(h => h.slot); let slot = 0; while (used.includes(slot)) slot++;
+    const h = { id: S.ops.nextId++, type, i, j, slot, st: 'service', t: Math.ceil(HELI_PREP * this.prog(S).time), c: null, crew: [] };
+    S.helis.push(h); if (ev) ev.push({ type: 'bought', id: h.id, heli: type, i, j });
+    return Object.assign(r, { id: h.id });
   },
   staffCap(S) { return this.sum(S, 'staff'); },
   tier(S) { return this.best(S, 'tier', 0); },

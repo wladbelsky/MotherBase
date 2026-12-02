@@ -7,7 +7,7 @@ const fs = require('fs');
 const { test } = require('../tests/support/harness');
 
 test.setTimeout(5 * 60 * 1000);
-const KEYS = ['command', 'rig', 'refinery', 'storage', 'helipad', 'quarters', 'workshop', 'comms', 'medbay', 'defence', 'dock'];
+const KEYS = ['command', 'rig', 'refinery', 'storage', 'hangar', 'helipad', 'quarters', 'workshop', 'comms', 'medbay', 'defence', 'dock'];
 const SHOTS = {
   'screens day': '?hour=13', 'screens day-close': '?hour=11&zoom=210&az=120', 'screens morning': '?hour=7.4&az=200',
   'screens flare': '?hour=12&az=300&zoom=190', 'screens gates': '?hour=13&base=row:quarters&lvl=2&az=150&zoom=210',
@@ -48,8 +48,7 @@ test('ui card', async ({ wp }) => {
 // helicopters: the four types side by side on pads, one lifting off, one coming in with a slung load, the flights card
 test('ui helis', async ({ wp }) => {
   await wp.boot({ query: '?hour=14&az=140' });
-  await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.sell.fuel = 1e9; S.res.fuel = 1e5; S.ops.auto = false; for (let k = 0; k < 3; k++) SIM.enlist(S, 1, 4); GAME.build(1, 0, 'helipad'); __t.sim(400); for (let k = 0; k < 2; k++) { S.res.mat = 1e6; GAME.upgrade(1, 0); __t.sim(11500); }
-    GAME.build(0, 1, 'helipad'); __t.sim(400); S.res.money = 18400; S.res.mat = 310; S.res.fuel = 240; __t.sim(3); });
+  await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.sell.fuel = 1e9; S.res.fuel = 1e5; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 3, job: null }, { i: 0, j: 1, key: 'hangar', lvl: 2, job: null }); GAME.sync(); for (const t of ['heavy', 'medium', 'attack']) GAME.cmd('buyHeli', 1, 0, t); for (const t of ['medium', 'light', 'medium']) GAME.cmd('buyHeli', 0, 1, t); __t.sim(70); S.res.money = 18400; S.res.mat = 310; S.res.fuel = 240; __t.sim(3); });
   fs.mkdirSync('test-results', { recursive: true });
   await wp.run(() => { const S = GAME.S, sup = { id: 9001, kind: 'supply', min: 1.2, fuel: 4, chance: 1, reward: { mat: 40 }, exp: 1e12 }; S.board.unshift(sup); const h = S.helis.find(h => h.type === 'medium' && h.i === 0); GAME.dispatch(h.id, 9001); h.c.ok = true;
     const l = S.helis.find(h => h.type === 'light'); __t.sim(h.t - 9); const c = S.board.find(c => SIM.fits(l, c)); GAME.dispatch(l.id, c.id); __t.sim(6.5); });
@@ -109,7 +108,7 @@ test('ui raid', async ({ wp }) => {
   await wp.boot({ query: '?hour=19.3&az=150&raids=losses&demo=128' });
   await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.res.money = 48200; S.res.mat = 900;
     S.cells.push({ i: 1, j: 0, key: 'defence', lvl: 3, job: null }, { i: 0, j: 1, key: 'rig', lvl: 2, job: null }, { i: -1, j: 0, key: 'refinery', lvl: 1, job: null }, { i: 0, j: -1, key: 'storage', lvl: 2, job: null }, { i: 1, j: 1, key: 'helipad', lvl: 3, job: null });
-    S.stats.spent = 400000; SIM.fleetSync(S); SIM.at(S, -1, 0).down = true; GAME.sync(); SIM.repelChance = () => 1; __t.sim(12); });
+    S.stats.spent = 400000; S.res.money = 1e6; GAME.cmd('buyHeli', 1, 1, 'attack'); S.res.money = 48200; S.auto.mode = 'off'; S.ops.auto = false; SIM.at(S, -1, 0).down = true; GAME.sync(); SIM.repelChance = () => 1; __t.sim(12); });
   for (let k = 0; k < 40 && await wp.run(() => RAID.phase !== 'wave'); k++) await wp.sim(1);
   fs.mkdirSync('test-results', { recursive: true });
   let best = -1e9; for (let k = 0; k < 90; k++) { await wp.sim(0.25); const n = await wp.run(() => FX.tracers.live + RAID.missiles.length * 4 + RAID.alive().length * 3 + (HELIS.list.some(V => V.ph === 'cap') ? 30 : 0)); if (k > 20 && n > best) { best = n; await wp.snap('test-results/ui-raid.jpg'); } }

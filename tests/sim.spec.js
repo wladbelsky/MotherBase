@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 
 function load() {
   const src = ['sim', 'ops', 'staff', 'xo', 'threat', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -305,14 +305,33 @@ test('away: what is in the air comes home and is paid, nothing new takes off', (
 
 test('the fleet follows what stands; recruits fill the quarters, the rest wait in reserve', () => {
   const { SIM } = load(), S = quiet(SIM, 2); rich(S);
-  SIM.build(S, 1, 0, 'helipad'); expect(S.helis.length, 'a site bases nothing').toBe(1);
-  finish(SIM, S); expect(S.helis.map(h => h.type)).toEqual(['light', 'medium']);
-  rich(S); SIM.upgrade(S, 1, 0); finish(SIM, S); expect(S.helis.map(h => h.type).sort()).toEqual(['light', 'light', 'medium']);
+  SIM.build(S, 1, 0, 'helipad'); expect(S.helis.length, 'a site bases nothing').toBe(1); expect(SIM.canBuyHeli(S, 1, 0, 'medium').why).toBe('unknown');
+  finish(SIM, S); expect(S.helis.map(h => h.type), 'a helipad comes empty').toEqual(['light']);
+  // helicopters are bought for free bays: a helipad bases as many as it has pads
+  expect([SIM.bays(SIM.at(S, 0, 0)), SIM.bays(SIM.at(S, 1, 0)), SIM.allBays(S)]).toEqual([1, 1, 2]);
+  expect(SIM.canBuyHeli(S, 0, 0, 'light').why, 'the command platform has its own').toBe('full');
+  expect(SIM.canBuyHeli(S, 1, 0, 'heavy')).toMatchObject({ ok: false, why: 'level', need: 2 }); expect(SIM.canBuyHeli(S, 1, 0, 'attack').need).toBe(3);
+  S.res.money = 100; expect(SIM.canBuyHeli(S, 1, 0, 'medium').why).toBe('cost'); S.res.money = 5000; S.res.mat = 100;
+  const spent0 = S.stats.spent, bev = [], b = SIM.buyHeli(S, 1, 0, 'medium', bev);
+  expect(b.ok).toBe(true); expect(b.cost).toEqual({ money: 3000, mat: 60 }); expect(S.res.money).toBe(2000); expect(S.stats.spent - spent0).toBe(3000 + 60 * 12);
+  expect(bev).toEqual([{ type: 'bought', id: b.id, heli: 'medium', i: 1, j: 0 }]);
+  const nh = S.helis[1]; expect([nh.type, nh.st, nh.t, nh.slot]).toEqual(['medium', 'service', 60, 0]); SIM.tick(S, 61); expect(nh.st).toBe('ready');
+  rich(S); expect(SIM.buyHeli(S, 1, 0, 'light').why).toBe('full');
+  rich(S); SIM.upgrade(S, 1, 0); finish(SIM, S); rich(S); expect(SIM.bays(SIM.at(S, 1, 0))).toBe(2); expect(S.helis.length, 'an upgrade brings a bay, not a helicopter').toBe(2);
+  expect(SIM.buyHeli(S, 1, 0, 'light').ok).toBe(true); expect(S.helis.map(h => h.type).sort()).toEqual(['light', 'light', 'medium']); expect(S.helis[2].slot).toBe(1);
+  SIM.setProgression(S, 'marathon'); expect(SIM.heliCost(S, 'heavy')).toEqual({ money: 30000, mat: 500 }); SIM.setProgression(S, 'standard');
   rich(S); expect(SIM.upgrade(S, 1, 0).miss, 'a third level asks for its department').toEqual([{ what: 'dept', d: 1, need: 3 }]);
   S.staff.filter(p => p.d !== 1).forEach(p => { p.d = 1; p.g = 3; });                                   // everybody into Aviation: 2 + 3 × 3 = 11 points, level 3
   expect(SIM.deptLevel(S, 'avi')).toBe(3);
-  SIM.upgrade(S, 1, 0); finish(SIM, S); expect(S.helis.filter(h => h.i === 1).map(h => h.type)).toEqual(['heavy', 'medium', 'attack']);
+  SIM.upgrade(S, 1, 0); finish(SIM, S); rich(S); expect(SIM.buyHeli(S, 1, 0, 'attack').ok).toBe(true); expect(S.helis.filter(h => h.i === 1).map(h => h.type)).toEqual(['medium', 'light', 'attack']);
   expect(new Set(S.helis.map(h => h.id)).size).toBe(4);
+  // the hangar: two bays a level, six at the top; it wants a helipad standing
+  rich(S); const hg = SIM.build(S, 2, 0, 'hangar'); expect(hg.ok).toBe(true); finish(SIM, S); rich(S);
+  expect(SIM.bays(SIM.at(S, 2, 0))).toBe(2); SIM.upgrade(S, 2, 0); finish(SIM, S); rich(S); SIM.upgrade(S, 2, 0); finish(SIM, S); rich(S); expect(SIM.bays(SIM.at(S, 2, 0))).toBe(6);
+  for (let k = 0; k < 6; k++) expect(SIM.buyHeli(S, 2, 0, ['heavy', 'medium', 'light'][k % 3]).ok).toBe(true); rich(S);
+  expect(SIM.buyHeli(S, 2, 0, 'light').why).toBe('full'); expect(S.helis.length).toBe(10); expect(SIM.based(S, SIM.at(S, 2, 0)).map(h => h.slot)).toEqual([0, 1, 2, 3, 4, 5]);
+  expect(SIM.canBuild(quiet(SIM, 2), 1, 0, 'hangar').miss).toEqual([{ what: 'helipad', need: 1 }]);
+  SIM.at(S, 2, 0).down = true; expect(SIM.based(S, SIM.at(S, 2, 0)).length, 'knocked out: its helicopters stay').toBe(6); delete SIM.at(S, 2, 0).down;
   // an escort contract can come up once an attack helicopter is based
   let kinds = new Set(); for (let k = 0; k < 200; k++) kinds.add(SIM.offer(S).kind);
   expect([...kinds].sort()).toEqual(['cash', 'combat', 'recon', 'recruit', 'supply']);
@@ -350,7 +369,7 @@ test('a save from before the helicopters is migrated: a fleet, a board, the crew
   SAVE.write(old, T0); SAVE.use(st);
   const r = SAVE.load(T0 + 1000, SIM.valid);
   expect(r.migrated).toBe(true); expect(r.state.v).toBe(SIM_V); expect(SIM.valid(r.state)).toBe(true);
-  expect(r.state.helis.map(h => h.type)).toEqual(['light', 'medium', 'light']);
+  expect(r.state.helis.map(h => h.type), 'the command platform\'s own; the rest is bought').toEqual(['light']);
   expect(r.state.board.length).toBe(4); expect(r.state.res.money).toBe(900); expect(r.state.prog).toBe('long');
   expect(SAVE.snapshots().filter(s => s.kind === 'm').length, 'the old save is kept as a snapshot').toBe(1);
   expect(SIM.tick(r.state, 100).some(e => e.type === 'built')).toBe(true);
@@ -584,4 +603,17 @@ test('under a raid flights go out a quarter quicker and may be hit, within the s
   expect(hit).toBe(1);
   for (const mode of ['cosmetic', 'losses']) { const C = quiet(SIM, 16); C.stats.spent = 2e5; C.res.fuel = 1e9; SIM.setRaids(C, mode); if (mode === 'losses') SIM.setRaidMax(C, 0);
     for (let k = 0; k < 120; k++) { const x = C.helis[0]; SIM.raidAlert(C, true); const ev = []; SIM.dispatch(C, x.id, C.board.find(q => SIM.fits(x, q)).id, ev); expect(ev.some(e => e.type === 'flak')).toBe(false); expect(x.c.rush).toBe(true); x.st = 'ready'; x.c = null; } }
+});
+
+test('the autopilot fills free bays once building is paid for; an old save keeps the helicopters it had', () => {
+  const { SIM } = load(), G = SIM.create(T0, 17); SIM.setPilot(G, 'full'); SIM.setDoctrine(G, 'aviation');
+  for (let t = 0; t < 30 * 3600; t += 300) SIM.tick(G, 300);
+  const pads = G.cells.filter(c => (c.key === 'helipad' || c.key === 'hangar') && c.lvl > 0);
+  expect(pads.length).toBeGreaterThanOrEqual(1); expect(G.helis.length, 'bought by the XO').toBeGreaterThan(1); expect(G.helis.length).toBeLessThanOrEqual(SIM.allBays(G));
+  expect(G.helis.every(h => SIM.at(G, h.i, h.j) && h.slot < SIM.bays(SIM.at(G, h.i, h.j)))).toBe(true); expect(G.res.money).toBeGreaterThanOrEqual(0);
+  // a save from before helicopters were bought: a level 3 helipad with its three
+  const O = quiet(SIM, 3); O.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 3, job: null }); delete O.ops.gift;
+  O.helis.push({ id: 50, type: 'heavy', i: 1, j: 0, slot: 0, st: 'ready', t: 0, c: null }, { id: 51, type: 'medium', i: 1, j: 0, slot: 1, st: 'ready', t: 0, c: null }, { id: 52, type: 'attack', i: 1, j: 0, slot: 2, st: 'ready', t: 0, c: null });
+  expect(SIM.valid(JSON.parse(JSON.stringify(O)))).toBe(true); SIM.fleetSync(O); expect(O.helis.length).toBe(4); O.res.money = 1e6; O.res.mat = 1e5;
+  expect(SIM.buyHeli(O, 1, 0, 'light').why).toBe('full');
 });

@@ -22,7 +22,7 @@ test('BUILD shows ghost sites; a site opens the list of modules; a click on one 
   await click(wp, 1, 0);
   let card = await wp.run(() => ({ shown: !document.getElementById('card').hidden, rows: [...document.querySelectorAll('#card .row')].map(r => [r.querySelector('b').textContent, r.disabled, r.className.replace('row', '').trim()]) }));
   expect(card.shown).toBe(true);
-  expect(card.rows.length, 'every module but Command').toBe(10);
+  expect(card.rows.length, 'every module but Command').toBe(11);
   expect(card.rows.find(r => r[0] === 'Drilling rig')).toEqual(['Drilling rig', true, 'poor']);
   expect(card.rows.find(r => r[0] === 'Refinery')).toEqual(['Refinery', true, 'locked']);
   expect(await wp.run(() => document.querySelector('#card .row.locked .what').textContent)).toContain('Needs');
@@ -189,4 +189,23 @@ test('the view: a drag pans within the base, + and − zoom, ◎ comes home; a b
   const s = await wp.run(() => __t.stats()); expect(s.spread, 'water and platforms out there too').toBeGreaterThan(40);
   await wp.reload();
   expect((await tgt()).slice(0, 2), 'the view is kept').toEqual(t.slice(0, 2));
+});
+
+test('a helipad\'s card: its helicopters and what can be bought for a free bay; a click buys one', async ({ wp }) => {
+  await wp.boot();
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.res.money = 4000; S.res.mat = 500; S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 1, job: null }); GAME.sync(); UI.refresh(); __t.render(); });
+  expect(await wp.run(() => document.getElementById('bar').innerText.replace(/\s+/g, ' '))).toContain('FLEET 1 / 1 ready · 1 free');
+  await click(wp, 1, 0);
+  let c = await wp.run(() => ({ txt: document.getElementById('card').innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('#card [data-act="heli"]')].map(b => [b.dataset.type, b.disabled, b.className.replace('row', '').trim()]) }));
+  expect(c.txt).toContain('bases 1 helicopter'); expect(c.txt).toContain('HELICOPTERS 0 / 1'); expect(c.txt).toContain('needs this platform at level 2');
+  expect(c.rows).toEqual([['light', false, ''], ['medium', false, ''], ['heavy', true, 'locked'], ['attack', true, 'locked']]);
+  await wp.page.click('#card [data-act="heli"][data-type="medium"]');
+  c = await wp.run(() => ({ helis: GAME.S.helis.map(h => [h.type, h.st, h.i]), money: GAME.S.res.money, txt: document.getElementById('card').innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('#card [data-act="heli"]')].every(b => b.disabled) }));
+  expect(c.helis).toEqual([['light', 'ready', 0], ['medium', 'service', 1]]); expect(c.money).toBe(1000);
+  expect(c.txt).toContain('HELICOPTERS 1 / 1'); expect(c.txt).toContain('Puma medium · being made ready'); expect(c.txt).toContain('no free bay — upgrade'); expect(c.rows).toBe(true);
+  await wp.sim(62);
+  expect(await wp.run(() => [GAME.S.helis[1].st, HELIS.list.length, HELIS.list[1].g.visible, RADIO.q.concat(RADIO.lines.map(l => l.s)).some(s => /A new Puma joins the fleet/.test(s)) || GAME.events.some(e => e.type === 'bought')])).toEqual(['ready', 2, true, true]);
+  // the command platform's own is listed, nothing to buy there
+  await click(wp, 0, 0);
+  expect(await wp.run(() => [document.getElementById('card').innerText.replace(/\s+/g, ' ').includes('HELICOPTERS 1 / 1 Blackhawk light'), document.querySelectorAll('#card [data-act="heli"]').length])).toEqual([true, 0]);
 });

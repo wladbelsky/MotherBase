@@ -74,8 +74,8 @@ test('the guns answer on the beat; a breach is seen before the module smokes; re
 });
 
 test('the attack helicopter goes up to meet a raid, fires on it and comes back to its pad', async ({ wp }) => {
-  await wp.boot({ query: '?raids=cosmetic&demo=124' });
-  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 3, job: null }); S.stats.spent = 80000; GAME.sync(); SIM.fleetSync(S); SIM.repelChance = () => 1; __t.sim(2); });
+  await wp.boot({ query: '?raids=cosmetic' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 3, job: null }); S.stats.spent = 80000; S.res.money = 1e6; S.res.mat = 1e4; GAME.sync(); GAME.cmd('buyHeli', 1, 0, 'attack'); SIM.repelChance = () => 1; __t.sim(62); AUD.demo = 124; });   // the music starts once it is ready
   expect(await wp.run(() => GAME.S.helis.map(h => h.type))).toContain('attack');
   await untilWave(wp);
   const seen = new Set(); let top = 0, shots0 = await wp.run(() => RAID.stats.shots), far = 0;

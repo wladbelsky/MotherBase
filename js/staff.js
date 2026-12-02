@@ -19,7 +19,7 @@ const DEPTS = [
 ];
 const DEPT_I = {}; DEPTS.forEach((d, i) => { DEPT_I[d.key] = i; });
 /* the department a module belongs to: its people run it, its level opens the module's third level */
-const DEPT_OF = { command: 'eng', rig: 'ext', refinery: 'ext', storage: 'ext', helipad: 'avi', quarters: 'eng', workshop: 'eng', comms: 'int', medbay: 'med', defence: 'sec', dock: 'eng' };
+const DEPT_OF = { command: 'eng', rig: 'ext', refinery: 'ext', storage: 'ext', helipad: 'avi', hangar: 'avi', quarters: 'eng', workshop: 'eng', comms: 'int', medbay: 'med', defence: 'sec', dock: 'eng' };
 const GRADES = ['Deckhand', 'Operator', 'Specialist', 'Chief', 'Master'];
 const DEPT_MAX = 10, DEPT_GATE = 3, WOUND = 900, PROMOTE = 0.08, PROMOTE_JOB = 0.35, CREW = { light: 1, medium: 2, heavy: 3, attack: 2 };
 const NAMES = [   // English, Slavic, Japanese, Scandinavian (the user's choice, 2026-12-02)

@@ -8,7 +8,7 @@ const fmtTime = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3
 /* what a module's level gives, as short lines */
 const GIVES = {
   oil: v => `+${v} oil / min`, refine: v => `refines ${v} oil / min`, cap: v => `stores ${fmt(v.oil)} oil · ${fmt(v.fuel)} fuel · ${fmt(v.mat)} materials`,
-  limit: v => `up to ${v} platforms`, fleet: v => 'bases ' + v.map(t => HELI[t].name).join(' + '), staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
+  limit: v => `up to ${v} platforms`, bays: v => `bases ${v} ${v === 1 ? 'helicopter' : 'helicopters'}`, staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
   discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
   guard: v => `defence ${v}`, mat_in: v => `+${v} materials / min`
 };
@@ -25,6 +25,20 @@ function raidHtml(S) {
   const R = S.raid, b = SIM.raidBudget(S, Date.now()), used = R.max - b.left;
   return `<div class="sub">RAIDS<button class="mini${R.mode !== 'off' ? ' on' : ''}" data-act="raids">${R.mode.toUpperCase()}</button><button class="mini" data-act="raidmax"${R.mode === 'losses' ? '' : ' disabled'}>${R.max} A DAY</button></div>` +
     `<div class="note">${RAID_NOTE[R.mode]}` + (R.mode !== 'off' ? `<br>Holds a wave ${Math.round(SIM.repelChance(S) * 100)} % of the time · ${R.repelled} of ${R.waves} held` + (R.mode === 'losses' ? ` · ${used} of ${R.max} losses today` : '') : '') + '</div>';
+}
+const HELI_ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'being made ready', repair: 'under repair' };
+const HELI_NOTE = { light: 'fast, light loads, crew pickups', medium: 'the all-rounder', heavy: 'big loads, thirsty', attack: 'escorts; defends the base in a raid' };
+/* a platform's helicopters on its card: who is based there, and what can be bought for a free bay */
+function fleetHtml(S, cell) {
+  const nb = SIM.bays(cell); if (!nb) return '';
+  const hs = SIM.based(S, cell); let h = `<div class="sub">HELICOPTERS<span class="pg">${hs.length} / ${nb}</span></div><div class="list">`;
+  for (const x of hs) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${x.hit ? 'hit, ' : ''}${HELI_ST[x.st]}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
+  if (cell.key !== 'command') for (const t in HELI) {
+    const r = SIM.canBuyHeli(S, cell.i, cell.j, t), cost = SIM.heliCost(S, t), locked = !r.ok && r.why !== 'cost';
+    h += `<button class="row${r.ok ? '' : locked ? ' locked' : ' poor'}" data-act="heli" data-type="${t}"${r.ok ? '' : ' disabled'}><b>+ ${HELI[t].name}</b>` +
+      `<span class="what">${r.why === 'level' ? 'needs this platform at level ' + r.need : r.why === 'full' ? 'no free bay — upgrade' : r.why === 'down' ? 'out of action' : HELI_NOTE[t]}</span><span class="cost">${costHtml(S, cost)}</span></button>`;
+  }
+  return h + '</div>';
 }
 const UI = {
   on: false, drag: null, dragged: false, awayT: 0, awaySeen: false, mode: null, card: null, sel: null, ghosts: [], ghostMat: null, t: 0, idle: 0, hidden: false, el: {},
@@ -82,7 +96,7 @@ const UI = {
       cell('mat', 'MATERIALS', fmt(r.mat), `/ ${fmt(cap.mat)}` + (rt.mat ? ` · +${rt.mat}/min` : ' · buy')) +
       cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} building` : '')) +
       cell('crew', 'CREW', `${S.people.n}`, `/ ${SIM.staffCap(S)}` + (S.people.reserve ? ` · ${S.people.reserve} waiting` : '')) +
-      cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready`) +
+      cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready` + (SIM.allBays(S) > S.helis.length ? ` · ${SIM.allBays(S) - S.helis.length} free` : '')) +
       (S.raid.alert ? '<div class="res alert"><b>RAID</b></div>' : '');
     this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops'); this.el.crew.classList.toggle('on', !!this.card && this.card.type === 'crew');
     this.el.build.classList.toggle('on', this.mode === 'build'); this.roam();
@@ -184,6 +198,7 @@ const UI = {
           `<button class="act${r.ok ? '' : ' poor'}" data-act="upgrade"${r.ok ? '' : ' disabled'}>UPGRADE <span class="cost">${costHtml(S, cost)} · ${fmtTime(SIM.time(S, cell.key, cell.lvl + 1, false))}</span></button>` +
           (r.why === 'need' ? `<div class="note">${needText(r.miss)}</div>` : '');
       } else h += '<div class="note">Top level</div>';
+      h += fleetHtml(S, cell);
       if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>` + raidHtml(S);
     } else if (c.type === 'market') {
       const room = Math.max(0, Math.floor(SIM.cap(S).mat - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat));
@@ -192,7 +207,7 @@ const UI = {
         `<button class="act${max > 0 ? '' : ' poor'}" data-act="buy" data-n="${max}"${max > 0 ? '' : ' disabled'}>MAX<span class="cost">${max}</span></button></div>` +
         (room <= 0 ? '<div class="note">The store is full — build Storage.</div>' : '');
     } else if (c.type === 'ops') {
-      const O = S.ops, ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'refuelling', repair: 'under repair' };
+      const O = S.ops, ST = Object.assign({}, HELI_ST, { service: 'refuelling' });
       h = head('FLIGHT OPERATIONS', `${O.flown} flown` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
       for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${ST[x.st]}${x.c ? ' — ' + CONTRACTS[x.c.kind].name.toLowerCase() : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
       h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
@@ -236,6 +251,7 @@ const UI = {
     else if (d.act === 'page') { c.page += +d.p; this.draw(); }
     else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }
     else if (d.act === 'prio') { GAME.cmd('setPrio', PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length]); this.draw(); }
+    else if (d.act === 'heli') { GAME.cmd('buyHeli', c.i, c.j, d.type); this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }
     else if (d.act === 'raids') { GAME.cmd('setRaids', RAID_MODES[(RAID_MODES.indexOf(GAME.S.raid.mode) + 1) % RAID_MODES.length]); this.draw(); }
     else if (d.act === 'raidmax') { GAME.cmd('setRaidMax', (GAME.S.raid.max + 1) % (RAID_MAX + 1)); this.draw(); }

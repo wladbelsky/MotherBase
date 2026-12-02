@@ -113,3 +113,18 @@ test('ui raid', async ({ wp }) => {
   fs.mkdirSync('test-results', { recursive: true });
   let best = -1e9; for (let k = 0; k < 90; k++) { await wp.sim(0.25); const n = await wp.run(() => FX.tracers.live + RAID.missiles.length * 4 + RAID.alive().length * 3 + (HELIS.list.some(V => V.ph === 'cap') ? 30 : 0)); if (k > 20 && n > best) { best = n; await wp.snap('test-results/ui-raid.jpg'); } }
 });
+
+// the paint shop: a base in a scheme with a camouflage, the helicopters in theirs, the PAINT card
+for (const [name, base, camo, heli, camoH, q] of [['coral', 'coral', 'none', 'rescue', 'none', '?hour=13&az=140'], ['navy-splinter', 'navy', 'splinter', 'sea', 'splinter', '?hour=10&az=130'], ['dazzle', 'arctic', 'dazzle', 'black', 'dazzle', '?hour=16&az=150'], ['desert-tiger', 'desert', 'tiger', 'sand', 'tiger', '?hour=9&az=120'], ['weathered', 'stock', 'weathered', 'olive', 'blotch', '?hour=14&az=135'], ['sea-midnight', 'midnight', 'sea', 'stock', 'none', '?hour=12&az=145']])
+  test('paint ' + name, async ({ wp }) => {
+    await wp.boot({ query: q });
+    await wp.run(([base, camo, heli, camoH]) => { const S = GAME.S; S.ops.auto = false; S.res.money = 1e6; S.res.mat = 1e5;
+      S.cells.push({ i: 1, j: 0, key: 'quarters', lvl: 3, job: null }, { i: 0, j: 1, key: 'helipad', lvl: 3, job: null }, { i: -1, j: 0, key: 'storage', lvl: 2, job: null }, { i: 0, j: -1, key: 'defence', lvl: 2, job: null }, { i: 1, j: 1, key: 'hangar', lvl: 2, job: null }, { i: -1, j: 1, key: 'rig', lvl: 2, job: null });
+      for (const s of LOOK_SLOTS) for (const id in LOOKS[s]) S.look.got.push(s + '.' + id);
+      GAME.sync(); for (const t of ['heavy', 'medium', 'attack']) GAME.cmd('buyHeli', 0, 1, t); GAME.cmd('buyHeli', 1, 1, 'light'); GAME.cmd('buyHeli', 1, 1, 'medium');
+      GAME.cmd('setLook', 'base', base); GAME.cmd('setLook', 'camo', camo); GAME.cmd('setLook', 'heli', heli); GAME.cmd('setLook', 'camoH', camoH); S.res.money = 61400; __t.sim(64); }, [base, camo, heli, camoH]);
+    fs.mkdirSync('test-results', { recursive: true });
+    if (name === 'navy-splinter') await wp.page.click('#paintBtn');
+    await wp.snap(`test-results/paint-${name}.jpg`);
+    if (name === 'dazzle') { await wp.run(() => { CFG.zoom = 240; VIEW.px = 0; VIEW.pz = GRID; viewPlace(); updateCamera(); __t.sim(0.1); }); await wp.snap('test-results/paint-dazzle-close.jpg'); }
+  });

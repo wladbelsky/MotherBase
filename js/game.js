@@ -12,7 +12,7 @@
    takes the lead when the heartbeat is LOCK_STALE ms old (the leader's monitor went away). No storage events are
    relied on: both sides poll on the beat. */
 const SAVE_EVERY = 15, LOCK_BEAT = 1000, LOCK_STALE = 6000, LOCK_KEY = 'mb.lock', CMD_KEY = 'mb.cmd', PROP_KEY = 'mb.prop.';
-const CMDS = ['build', 'upgrade', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'setRaids', 'setRaidMax', 'raidWave', 'raidAlert'];
+const CMDS = ['build', 'upgrade', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'setLook', 'buyLook', 'setRaids', 'setRaidMax', 'raidWave', 'raidAlert'];
 const GAME = {
   S: null, on: false, saveT: SAVE_EVERY, away: null, recovered: false, events: [], evN: 0,
   store: null, id: '', leader: true, beatAt: 0, seq: 0,
@@ -93,6 +93,7 @@ const GAME = {
      stage its time has reached (stageOf); one being upgraded is the standing model with works on it. */
   want(c) { return c.lvl === 0 ? { key: c.key, lvl: 1, stage: stageOf(c.key, c.job), works: false } : { key: c.key, lvl: c.lvl, stage: null, works: !!c.job }; },
   sync() {
+    PAINT.sync(this.S.look);                               // the colour scheme first: a new one has every platform built again below
     let changed = false;
     for (const P of PLATFORMS.slice()) if (!SIM.at(this.S, P.i, P.j)) { removePlatform(P); changed = true; }
     for (const c of this.S.cells) {

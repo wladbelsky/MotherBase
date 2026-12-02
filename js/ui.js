@@ -46,7 +46,7 @@ const UI = {
   init() {
     if (!GAME.on || QS.get('hud') === '0') return;
     const $ = id => document.getElementById(id);
-    this.el = { hud: $('hud'), away: $('away'), bar: $('bar'), build: $('buildBtn'), ops: $('opsBtn'), crew: $('crewBtn'), card: $('card'), hint: $('hint') };
+    this.el = { hud: $('hud'), away: $('away'), bar: $('bar'), build: $('buildBtn'), ops: $('opsBtn'), crew: $('crewBtn'), paint: $('paintBtn'), card: $('card'), hint: $('hint') };
     this.el.crew.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'crew') this.close(); else { this.setMode(null); this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); } };
     this.el.ops.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'ops') this.close(); else { this.setMode(null); this.open({ type: 'ops' }, 150, innerHeight - 120); } };
     this.el.hud.hidden = false; this.on = true;
@@ -62,6 +62,7 @@ const UI = {
     addEventListener('mouseup', () => { if (this.drag && this.dragged) viewKeep(); this.drag = null; });
     for (const b of document.querySelectorAll('#view button')) b.onclick = e => { e.stopPropagation(); const v = b.dataset.v, P = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[v]; if (P) viewStep(P[0], P[1]); else if (v === 'home') viewHome(); else viewZoom(v === 'in' ? 1 : -1); this.roam(); };
     addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
+    this.el.paint.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'paint') this.close(); else { this.setMode(null); this.open({ type: 'paint', tab: 'base' }, 0, 0); } };
     this.el.away.onclick = e => { e.stopPropagation(); this.awayT = 0; this.el.away.hidden = true; };
     this.welcome(GAME.away);
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
@@ -99,7 +100,7 @@ const UI = {
       cell('crew', 'CREW', `${S.people.n}`, `/ ${SIM.staffCap(S)}` + (S.people.reserve ? ` · ${S.people.reserve} waiting` : '')) +
       cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready` + (SIM.allBays(S) > S.helis.length ? ` · ${SIM.allBays(S) - S.helis.length} free` : '')) +
       (S.raid.alert ? '<div class="res alert"><b>RAID</b></div>' : '');
-    this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops'); this.el.crew.classList.toggle('on', !!this.card && this.card.type === 'crew');
+    this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops'); this.el.crew.classList.toggle('on', !!this.card && this.card.type === 'crew'); this.el.paint.classList.toggle('on', !!this.card && this.card.type === 'paint');
     this.el.build.classList.toggle('on', this.mode === 'build'); this.roam();
     // something affordable to build: a mark on the button
     this.el.build.classList.toggle('can', this.mode !== 'build' && this.sites().length > 0 && MODULE_KEYS.some(k => { const c = SIM.cost(S, k, 1, true); return !DEFS[k].unique && !SIM.missing(S, k, 1).length && SIM.afford(S, c); }));
@@ -164,7 +165,7 @@ const UI = {
   close() { this.card = null; this.el.card.hidden = true; },
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
-    if (this.card.type === 'ops' || this.card.type === 'crew') { e.style.left = '18px'; e.style.top = Math.max(44, innerHeight - h - 112) + 'px'; return; }   // docked over its button, never on top of it
+    if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = '18px'; e.style.top = Math.max(44, innerHeight - h - 112) + 'px'; return; }   // docked over its button, never on top of it
     e.style.left = clamp(x + 18, 8, innerWidth - w - 8) + 'px'; e.style.top = clamp(y - h / 2, 44, innerHeight - h - CFG.hudBottom - 8) + 'px';
   },
   draw() {
@@ -238,7 +239,21 @@ const UI = {
       }
       h += `</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay</div>`;
     }
-    if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h; if ((c.type === 'ops' || c.type === 'crew') && e.offsetHeight !== was) this.place(0, 0); for (const b of e.querySelectorAll('[data-act]')) b.onclick = ev => { ev.stopPropagation(); this.act(b.dataset); }; }
+    else if (c.type === 'paint') {
+      const base = c.tab === 'base', slots = base ? [['base', 'COLOUR SCHEME'], ['camo', 'CAMOUFLAGE']] : [['heli', 'COLOUR SCHEME'], ['camoH', 'CAMOUFLAGE']];
+      h = head('PAINT SHOP', 'looks only') + `<div class="sub">${base ? 'THE BASE' : 'THE HELICOPTERS'}<button class="mini${base ? ' on' : ''}" data-act="ptab" data-tab="base">BASE</button><button class="mini${base ? '' : ' on'}" data-act="ptab" data-tab="heli">HELICOPTERS</button></div>`;
+      for (const [slot, title] of slots) {
+        h += `<div class="sub">${title}</div><div class="sws">`;
+        for (const id in LOOKS[slot]) {
+          const L = LOOKS[slot][id], st = SIM.lookState(S, slot, id), on = S.look[slot] === id, buy = !st.open && st.why === 'price', can = buy && S.res.money >= st.price;
+          h += `<button class="sw${on ? ' on' : ''}${st.open ? '' : buy ? (can ? ' buy' : ' poor locked') : ' locked'}" data-act="look" data-slot="${slot}" data-id="${id}"${st.open || can ? '' : ' disabled'}>` +
+            `<span class="chips">${L.sw.map(x => `<i style="background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span><b>${L.name}</b>` +
+            `<span class="what">${on ? 'in use' : st.open ? '' : buy ? '$' + fmt(st.price) : `${LOOK_NEED[st.what](st.need)} (${st.have})`}</span></button>`;
+        }
+        h += '</div>';
+      }
+    }
+    if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h; if ((c.type === 'ops' || c.type === 'crew' || c.type === 'paint') && e.offsetHeight !== was) this.place(0, 0); for (const b of e.querySelectorAll('[data-act]')) b.onclick = ev => { ev.stopPropagation(); this.act(b.dataset); }; }
   },
   act(d) {
     const c = this.card;
@@ -252,6 +267,8 @@ const UI = {
     else if (d.act === 'page') { c.page += +d.p; this.draw(); }
     else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }
     else if (d.act === 'prio') { GAME.cmd('setPrio', PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length]); this.draw(); }
+    else if (d.act === 'ptab') { c.tab = d.tab; this.draw(); }
+    else if (d.act === 'look') { GAME.cmd(SIM.lookState(GAME.S, d.slot, d.id).open ? 'setLook' : 'buyLook', d.slot, d.id); this.draw(); }
     else if (d.act === 'sell') { if (c.sure === +d.id) { GAME.cmd('sellHeli', +d.id); c.sure = 0; } else c.sure = +d.id; this.draw(); }
     else if (d.act === 'heli') { GAME.cmd('buyHeli', c.i, c.j, d.type); this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }

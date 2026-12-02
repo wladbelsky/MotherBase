@@ -28,12 +28,45 @@ const vcKind = mt => (mt.userData.shared && !mt.userData.own && mt.isMeshPhongMa
   ? 'vc|' + VC_KEYS.map(k => mt[k]).join('|') + '|' + mt.specular.getHex() : null;
 function vcMaterial(kind, mt) {
   if (!VC_MATS[kind]) {
-    const o = { vertexColors: true, color: 0xffffff, specular: mt.specular.getHex() };
+    const o = { color: 0xffffff, specular: mt.specular.getHex() };
     for (const k of VC_KEYS) o[k] = mt[k];
-    VC_MATS[kind] = new THREE.MeshPhongMaterial(o); VC_MATS[kind].userData.shared = true;
+    VC_MATS[kind] = new THREE.MeshPhongNodeMaterial(o); VC_MATS[kind].userData.shared = true;   // a node material: its colour is the vertex colour, or camouflage over it (CAMO)
+    VC_MATS[kind].colorNode = CAMO.node();
   }
   return VC_MATS[kind];
 }
+/* Paint and camouflage. PAINT_OF: colour (hex) → 1 platform paint, 2 helicopter paint (js/paint.js fills it); a
+   merged vertex-colour mesh carries it per vertex as `aPaint`. CAMO: the colour node every vertex-colour material
+   shares — the vertex colour, with a pattern in model space over the vertices flagged as paint when a camouflage is
+   set ({ style, cols: [3 hex], scale }; one for the platforms, one for the helicopters). Setting one rebuilds that
+   node: a handful of materials compile again, once. */
+const PAINT_OF = new Map();
+const CAMO = {
+  base: null, heli: null,
+  set(base, heli) { this.base = base || null; this.heli = heli || null; for (const k in VC_MATS) { VC_MATS[k].colorNode = this.node(); VC_MATS[k].needsUpdate = true; } },
+  node() {
+    const { attribute, vec3, mix, step, fract, sin, dot, floor, smoothstep } = THREE.TSL;
+    const vc = attribute('color', 'vec3'); if (!this.base && !this.heli) return vc;
+    const ap = attribute('aPaint', 'float'), pos = attribute('position', 'vec3');
+    const c3 = h => { const c = new THREE.Color(h); return vec3(c.r, c.g, c.b); };
+    const hash = p => fract(sin(dot(p, vec3(127.1, 311.7, 74.7))).mul(43758.5453));
+    const noise = p => { const i = floor(p), f = fract(p), u = f.mul(f).mul(f.mul(-2).add(3)), h = (x, y, z) => hash(i.add(vec3(x, y, z)));
+      return mix(mix(mix(h(0, 0, 0), h(1, 0, 0), u.x), mix(h(0, 1, 0), h(1, 1, 0), u.x), u.y), mix(mix(h(0, 0, 1), h(1, 0, 1), u.x), mix(h(0, 1, 1), h(1, 1, 1), u.x), u.y), u.z); };
+    const pick3 = (t, a, b, c, e1, e2) => mix(mix(a, b, step(e1, t)), c, step(e2, t));
+    const pattern = K => {
+      const q = pos.mul(K.scale), [a, b, c] = K.cols.map(c3);
+      if (K.style === 'blotch') return pick3(noise(q).add(noise(q.mul(2.3).add(7.1)).mul(0.5)).div(1.5), a, b, c, 0.45, 0.6);
+      if (K.style === 'splinter') return pick3(step(0.5, fract(dot(q, vec3(0.9, 0.35, 0.5)))).add(step(0.5, fract(dot(q, vec3(-0.4, 0.6, 0.85)).add(hash(floor(q.mul(0.6))).mul(0.5))))), a, b, c, 0.5, 1.5);
+      if (K.style === 'stripes') return pick3(fract(dot(q, vec3(0.75, 0.45, 0.6)).add(noise(q.mul(0.7)).mul(0.9))), a, b, c, 0.42, 0.72);
+      if (K.style === 'dazzle') { const h = hash(floor(q.mul(0.45))), d = mix(vec3(1, 0.3, 0.2), vec3(0.2, 0.4, 1), step(0.5, h)); return mix(mix(a, b, step(0.5, fract(dot(q, d).mul(h.add(0.8))))), c, step(0.82, h)); }
+      return mix(vc.mul(noise(q.mul(0.8)).mul(0.3).add(0.72)), a, smoothstep(0.62, 0.8, noise(vec3(q.x.mul(2), q.y.mul(0.35), q.z.mul(2)))).mul(0.75));   // weather: faded, streaked with rust
+    };
+    let col = vc;
+    if (this.base) col = mix(col, pattern(this.base), step(0.5, ap).mul(step(ap, 1.5)));
+    if (this.heli) col = mix(col, pattern(this.heli), step(1.5, ap));
+    return col;
+  }
+};
 function concatF32(arrs) { let n = 0; for (const a of arrs) n += a.length; const out = new Float32Array(n); let o = 0; for (const a of arrs) { out.set(a, o); o += a.length; } return out; }
 function mergeStatic(root, dynamic) {
   const skip = new Set(dynamic.filter(Boolean)), nested = [], groups = new Map();
@@ -51,18 +84,18 @@ function mergeStatic(root, dynamic) {
   })(root);
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    const kind = vcKind(list[0].material), pos = [], nor = [], col = [];
+    const kind = vcKind(list[0].material), pos = [], nor = [], col = [], pnt = [];
     for (const m of list) {
       const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
       g.applyMatrix4(_mRel.multiplyMatrices(_mInv, m.matrixWorld));
       pos.push(g.attributes.position.array); nor.push(g.attributes.normal.array);
-      if (kind) { const c = m.material.color, n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } col.push(a); }
+      if (kind) { const c = m.material.color, n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } col.push(a); pnt.push(new Float32Array(n).fill(PAINT_OF.get(c.getHex()) || 0)); }
       g.dispose(); m.geometry.dispose(); m.removeFromParent();
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(concatF32(pos), 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(concatF32(nor), 3));
-    if (kind) geo.setAttribute('color', new THREE.BufferAttribute(concatF32(col), 3));
+    if (kind) { geo.setAttribute('color', new THREE.BufferAttribute(concatF32(col), 3)); geo.setAttribute('aPaint', new THREE.BufferAttribute(concatF32(pnt), 1)); }
     const mesh = new THREE.Mesh(geo, kind ? vcMaterial(kind, list[0].material) : list[0].material);
     mesh.castShadow = list[0].castShadow; mesh.receiveShadow = list[0].receiveShadow;
     root.add(mesh);

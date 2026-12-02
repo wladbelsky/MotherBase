@@ -73,9 +73,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #card .act.poor { opacity: .55; cursor: default; }
 #card .btns { display: grid; grid-template-columns: 1fr 1fr; } #card .btns .act { width: auto; margin: .3em .8em; flex-direction: column; align-items: center; gap: 0; }
 /* the FLIGHTS button and the flight operations card */
-#opsBtn, #crewBtn { font: inherit; font-weight: bold; letter-spacing: .2em; color: inherit; padding: .7em 1.4em; cursor: pointer;
+#opsBtn, #crewBtn, #paintBtn { font: inherit; font-weight: bold; letter-spacing: .2em; color: inherit; padding: .7em 1.4em; cursor: pointer;
   background: rgba(8,14,20,.84); border: 1px solid rgba(var(--ui), .55); border-radius: 4px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
-#opsBtn:hover, #opsBtn.on, #crewBtn:hover, #crewBtn.on { background: rgb(var(--ui)); color: #0a1220; }
+#opsBtn:hover, #opsBtn.on, #crewBtn:hover, #crewBtn.on, #paintBtn:hover, #paintBtn.on { background: rgb(var(--ui)); color: #0a1220; }
 #bar .res[data-res="fleet"], #bar .res[data-res="crew"] { cursor: pointer; }
 #card .row.heli { cursor: default; }
 #card .sub { display: flex; align-items: center; gap: .5em; padding: .5em .8em .35em; color: rgb(var(--ui)); font-size: .85em; letter-spacing: .12em; border-top: 1px solid rgba(var(--ui), .3); background: rgba(var(--ui), .06); }
@@ -120,3 +120,12 @@ body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
 #card .note.hit { color: #ff8a70; opacity: 1; }
 #card .row.heli .mini { font: inherit; font-size: .92em; padding: .1em .6em; color: rgb(var(--ui)); background: none; border: 1px solid rgba(var(--ui), .5); border-radius: 3px; cursor: pointer; }
 #card .row.heli .mini:hover, #card .row.heli .mini.on { background: rgb(var(--ui)); color: #0a1220; }
+/* the PAINT card: swatches two to a row */
+#card .sws { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: rgba(var(--ui), .12); }
+#card .sw { display: grid; grid-template-columns: auto 1fr; gap: 0 .6em; align-items: center; text-align: left; padding: .4em .7em; background: rgba(6,12,16,.92); border: 0; }
+#card .sw .chips { grid-row: 1 / span 2; display: flex; width: 2.6em; height: 1.7em; border: 1px solid rgba(255,255,255,.25); } #card .sw .chips i { flex: 1; }
+#card .sw b { color: #fff; font-weight: normal; } #card .sw .what { opacity: .65; font-size: .85em; }
+#card .sw:not([disabled]):hover { background: rgba(var(--ui), .2); }
+#card .sw.on { background: rgba(var(--ui), .28); } #card .sw.on b { color: rgb(var(--ui)); }
+#card .sw.locked { cursor: default; } #card .sw.locked b, #card .sw.locked .chips { opacity: .45; }
+#card .sw.buy .what { color: rgb(var(--ui)); opacity: 1; } #card .sw.poor .what { color: #ff8a70; opacity: 1; }

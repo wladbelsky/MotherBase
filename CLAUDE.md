@@ -13,10 +13,10 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **stages 1–8 done — the scene, the models, the economy's core, saving, building, helicopters and contracts,
-the people, time away, the autopilot, several monitors, music and raids.** The game can be played, or left to play itself
+Status: **stages 1–9 done — the scene, the models, the economy's core, saving, building, helicopters and contracts,
+the people, time away, the autopilot, several monitors, music and raids, the paint shop.** The game can be played, or left to play itself
 (`autopilot: full`): platforms go up, helicopters fly contracts, recruits join the six departments, the radio feed
-tells what goes on, a summary greets whoever comes back, music brings raids. Cosmetics come next.
+tells what goes on, a summary greets whoever comes back, music brings raids, colour schemes and camouflage are unlocked and worn. The dock's ship, properties and the README come next.
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage show the screenshots and STOP. Move to the next stage only when the user says so.**
@@ -44,7 +44,7 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 8. **Music**: alert, raids, losses within the daily budget, rewards — done: `js/audio.js`, `js/threat.js` (in `SIM`),
    `js/raid.js` (the view). **Not heard with real music yet** (only the synthetic beat), nor seen in WE.
 9. **Cosmetics**: unlockable camouflage for everything (platforms, helicopters) and colour schemes chosen from a list
-   (see "Cosmetics").
+   (see "Cosmetics") — done: `js/looks.js` (in `SIM`), `js/paint.js`, `CAMO` in `js/models.js`, the PAINT card.
 10. **The dock's supply ship, properties, README, preview, soak test.**
 11. **Endgame**: the Iron Frame and its bay, the second field, the special contract chain, the monument, the base
     rating (see "Endgame").
@@ -261,12 +261,12 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → save → game → helis → audio → raid → radio → ui → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → save → game → helis → paint → audio → raid → radio → ui → spike → main`.
 
 | File | Contents |
 |---|---|
 | `js/core.js` | utils, `CFG`, waves (`WAVE`, `waveH`, TSL `waveNodes`), sun position, sky palette `SKY_KEYS`, canvas textures `TEX` |
-| `js/models.js` | mesh helpers (`M`, `box`, `cyl`, `taper`, `prism`, `strut`, `deckLine`, `deckRing`, `markMat`), `mergeStatic`, `disposeTree`, the model tree (`node`, `mark`, `modelDone`), lights as point sprites (`pointSprites`, `navLights`, `NAV_MATS`) |
+| `js/models.js` | mesh helpers (`M`, `box`, `cyl`, `taper`, `prism`, `strut`, `deckLine`, `deckRing`, `markMat`), `mergeStatic` (bakes colours and the paint flag `aPaint`), `vcMaterial` (the shared vertex-colour node materials `VC_MATS`), `PAINT_OF`, **`CAMO`** (camouflage as their colour node), `disposeTree`, the model tree (`node`, `mark`, `modelDone`), lights as point sprites (`pointSprites`, `navLights`, `NAV_MATS`) |
 | `js/effects.js` | `SpriteFX` (flame, smoke), `Foam`, `flicker`, `Tracers` (an InstancedMesh pool of streaks) |
 | `js/weather.js` | `WEATHER` (kinds `WEATHER_KINDS`, the blend `cur` → `tgt`, `apply` bends the sky palette, `update`: lightning, fog range, rain), `Rain` (an InstancedMesh pool sized by the frame), `WAVE_MAX` |
 | `js/platform.js` | **the kit**: `PAL`, `DECK_HALF` / `MAIN_Y` / `CELLAR_Y` / `GRID`, `KIT` (the lights, flares and pads of the platform being built: `flood()`, `redLight()`), `WIN_LIT`; parts `lattice`, `jacket`, `deckSlab`, `railing`, `stairs`, `block`, `roofPlant`, `tower`, `helideck`, `padMarks`, `crossMark`, `crane`, `gantry`, `derrick`, `flareBoom`, `stack`, `mast`, `radar`, `radome`, `dishBig`, `lifeboat`, `container`, `stackYard`, `vessel`, `tankV`, `sphereTank`, `column`, `shed`, `hangar`, `windsock`, `turret`, `launcher`, `boat`, `pier`; `buildBridge`, `platformBase` |
@@ -276,9 +276,11 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/staff.js` | **the people, part of `SIM`** (pure): `DEPTS` (the six departments and what each one's level pays), `DEPT_OF` (a module's department), `GRADES`, `NAMES` / `CALLS` (the name pools: append-only), `CREW` (seats by helicopter), `WOUND`; `SIM.staffInit`, `enlist` / `assign` / `hire` / `intake`, `deptPts` / `deptLevel` / `deptMul` / `deptCheck`, `person` (a name from the seed), `status`, `promote`, `crewFor` / `crewBack`, `staffJob`, `staffBeat`, `MIGRATE[2]` |
 | `js/xo.js` | **the autopilot, part of `SIM`** (pure): `PILOTS` (off / assist / full), `DOCTRINES` (a weight per module), `XO_BEAT`, `XO_JOBS`; `SIM.pilotInit`, `setPilot`, `setDoctrine`, `xoSites`, `xoPlan` (what the XO would do next), `xoStep`, `MIGRATE[3]` |
 | `js/threat.js` | **raids as the game counts them, part of `SIM`** (pure): `RAID_MODES`, `RAID_DAY`, `RAID_SHARE`, `RAID_MAX`, `REPAIR_K`, `HELI_PRICE`; `SIM.raidInit`, `setRaids` / `setRaidMax`, `raidAlert`, `threat` / `defence` / `repelChance`, `raidBudget`, **`raidWave`** (a wave decided), `raidLoss`, `repairCost` / `canRepair` / `repair`, `fixStep` (damage control), `MIGRATE[4]` |
+| `js/looks.js` | **looks, part of `SIM`** (pure): `LOOK_SLOTS` (base, heli, camo, camoH), `LOOKS` (every scheme and camouflage: how it opens, its colours), `LOOK_NEED`; `SIM.lookInit`, `lookStat`, `lookState`, `lookPrice`, `setLook`, `buyLook`, `grantLook`, `MIGRATE[5]` |
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `peek` (the newest slot, read without touching anything), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
 | `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, **`cmd(fn, …args)`** (every action of the player: a SIM action by name, `CMDS`), `prop` (a WE property applied when it changes), the instances' lock (`claim`, `beat`, `follow`, `post`, `leave`; `leader`, `id`), `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
 | `js/helis.js` | the models: `HELI_PAINT`, the parts (`hLoft` a body lofted through stations with glazing set in, `hLoftAt`, `hSkin`, `hSlab`, `hFin`, `hTube`, `hWheel`, `hRotor`, `hTailRotor`), `heliLight` / `heliMedium` / `heliHeavy` / `heliAttack`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`; the heavy one has `rotor2` → `blades2` / `disc2` and no tail rotor), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked; `cap`: an attack helicopter over the base during a raid), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
+| `js/paint.js` | `PAINT`: the look the state asks for put on the scene — `PAL0`, `PAINT_ROLES`, `roles` (fills `PAINT_OF`), `heliPaint`, `sync(look)` (called first thing in `GAME.sync`) |
 | `js/audio.js` | `AUD`: the spectrum from WE (`feed`), beats per band (`BANDS` → `AUD.listeners`), `pulse`, the latch `armed` (`ARM` 5 s of sound, `HOLD` 5 s after it stops), the synthetic beat `?demo=124`; timed on the scene's clock |
 | `js/raid.js` | `RAID`: a wave on the screen — the pooled raiders (`RAIDERS`, `raidBoat`, `raidDrone`, an attack helicopter in `RAID_PAINT`), `start` / `wave` / `end`, `volley` (turrets on the low beats), `salvo` (a launcher's missile on a strong one), `incoming`, `missile` / `fly` / `blast`, the veil over a loss not yet seen (`veiled`, `reveal`) |
 | `js/radio.js` | `RADIO`: the feed at the bottom — `text(S, e)` turns an event into a line with names, a queue shown a line every 1.4 s, three at most, 9 s each; stays when the interface fades |
@@ -394,6 +396,33 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   departments (a click filters the roster) and the roster in pages sized to the window (a click on a person opens a
   line: grade, department, status, the day they came aboard). View-only.
 - The radio feed is outside the interface's fade: `#hud.away` hides every child but `#radio`.
+
+### The paint shop (stage 9)
+- **State** (`SIM_V` 6, `MIGRATE[5]`): `S.look { base, heli, camo, camoH, got }` — a colour scheme and a camouflage
+  for the platforms, the same for the helicopters; `got` lists what was bought or given (`'slot.id'`). Every entry
+  is in `LOOKS` and opens one way: `free`, a milestone `need` (platforms standing, contracts flown, raids held,
+  days the game has run — through `SIM.need`, so the difficulty scales it) or a `price` (money, not counted into
+  the base's worth). `SIM.grantLook` gives one outright: what a special contract will pay with (stage 11). Looks
+  change no number of the game.
+- **A base scheme is a set of `PAL` values** (`pal`: leg, white, sand, olive, orange, green…). Applying it
+  (`PAINT.sync`): `PAL` = `PAL0` + the scheme, every platform removed and built again by `GAME.sync` — colours are
+  baked into vertices, the kit is seeded, so the platforms are the same but for the paint (tested vertex for
+  vertex). **So a builder must read `PAL.x` when it runs, never keep a colour in a constant.**
+- **A helicopter scheme** gives C / C2 / T for every type (`stock`: each type's own `HELI_PAINT`);
+  `HELIS.repaint()` drops the views and they are made again (`buildHeli(type, PAINT.heliPaint(type))`).
+- **Camouflage is a shader, not geometry.** Merged static meshes share a handful of vertex-colour materials
+  (`VC_MATS`, now `MeshPhongNodeMaterial`s whose colour node is `CAMO.node()`): the vertex colour, and — when a
+  camouflage is set — a pattern in model space (`attribute('position')` of the merged mesh: it stays put on a
+  platform and turns with a helicopter) over the vertices whose `aPaint` is 1 (platform paint) or 2 (helicopter
+  paint). `mergeStatic` writes `aPaint` from `PAINT_OF` (colour → flag), which `PAINT.roles()` fills: the `PAL`
+  roles `PAINT_ROLES` (leg, white, sand, olive) and the helicopters' C / C2. Decks, steel, pipes, glass, containers,
+  rotors and the raiders are not paint. Styles: `blotch`, `splinter`, `stripes`, `dazzle`, `weather` (the paint
+  faded and streaked with rust, the only one that keeps the scheme's colours). `CAMO.set` rebuilds the node:
+  those few materials compile again, once.
+- **A new scheme or camouflage is an entry in `LOOKS`** (a new style: a branch in `CAMO.node`'s `pattern`).
+- The PAINT card (the PAINT button): BASE / HELICOPTERS, swatches two to a row, a locked one says what it asks
+  for and how far along it is, one with a price is bought with a click.
+- Not seen on a real GPU: the patterns' look and cost at full screen (five noise lookups a pixel at most).
 
 ### Music and raids (stage 8)
 - **No sound is ever played**: the wallpaper listens (WE's audio listener: 128 values some 30 times a second,
@@ -549,7 +578,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=19`.
+  (WE's CEF caches aggressively). Current: `v=20`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

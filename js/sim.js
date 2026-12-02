@@ -7,7 +7,7 @@
    **Every cost, duration and requirement goes through SIM.cost / SIM.time / SIM.need**, which apply the progression
    difficulty (PROGRESSION) — never a bare number where it is used. */
 
-const SIM_V = 5;                      // the state's schema version (SAVE migrates older ones, js/save.js)
+const SIM_V = 6;                      // the state's schema version (SAVE migrates older ones, js/save.js)
 
 /* Progression difficulty: multipliers on what is asked for — costs, durations, thresholds. Never on income. */
 const PROGRESSION = {
@@ -60,7 +60,7 @@ const SIM = {
       cells: [{ i: 0, j: 0, key: 'command', lvl: 1, job: null }],   // job: { to (level), left, total } while it is built / upgraded
       stats: { earned: 0, spent: 0, sold: { oil: 0, fuel: 0 }, built: 1, played: 0, offline: 0 },
       ext: {} };                                           // room for what later stages add (cosmetics, prestige)
-    this.opsInit(S); this.staffInit(S); this.pilotInit(S); this.raidInit(S); return S;   // the autopilot (js/xo.js);        // helicopters, contracts (js/ops.js), the people (js/staff.js)
+    this.opsInit(S); this.staffInit(S); this.pilotInit(S); this.raidInit(S); this.lookInit(S); return S;   // the autopilot (js/xo.js);        // helicopters, contracts (js/ops.js), the people (js/staff.js)
   },
   /* deterministic random numbers kept in the state (mulberry32) */
   random(S) { let s = S.rng = (S.rng + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; },
@@ -215,6 +215,7 @@ const SIM = {
       && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people))
       && (S.v < 3 || (Array.isArray(S.staff) && !!S.hr && S.staff.every(p => DEPTS[p.d] && p.g >= 1 && p.g <= 5)))
       && (S.v < 4 || (!!S.auto && PILOTS.includes(S.auto.mode) && !!DOCTRINES[S.auto.doc]))
-      && (S.v < 5 || (!!S.raid && RAID_MODES.includes(S.raid.mode) && Array.isArray(S.raid.log)));
+      && (S.v < 5 || (!!S.raid && RAID_MODES.includes(S.raid.mode) && Array.isArray(S.raid.log)))
+      && (S.v < 6 || (!!S.look && Array.isArray(S.look.got) && LOOK_SLOTS.every(k => typeof S.look[k] === 'string')));
   }
 };

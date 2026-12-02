@@ -24,15 +24,34 @@ Commits and pushes only when asked. Update the status here when a stage is finis
    properties `spike` / `savecode`) but **not yet run in WE by the user**; remove it once answered.
 2. **Platform kit and module models**: the kit (`js/platform.js`), 11 modules × 3 levels (`js/modules.js`), the grid,
    gangways, the camera framing the base, `showroom.html` — done.
+   Weather (asked for early by the user, done with stage 2): `js/weather.js` — off / auto / clear / overcast / rain /
+   fog / storm; the storm is a heavy sea with nothing harmed.
 3. **`SIM` core and saving**: A/B slots, snapshots, migrations — tests without graphics.
 4. **Building**: ghost sites, cards, the construction animation, the top bar.
 5. **Helicopters, contracts, unloading, the dispatcher.**
 6. **Personnel**: departments, the name generator, the roster, the radio feed.
 7. **Offline catch-up, autopilot, the multi-monitor lock.**
 8. **Music**: alert, raids, losses within the daily budget, rewards.
-9. **Weather, the dock and the supply ship, properties, README, preview, soak test.**
+9. **Cosmetics**: unlockable camouflage for everything (platforms, helicopters) and colour schemes chosen from a list
+   (see "Cosmetics").
+10. **The dock's supply ship, properties, README, preview, soak test.**
 
 ## Design
+
+### Cosmetics (the user, 2026-12-02)
+- **Colour schemes**: the base's paint is chosen from a list of ready schemes (no free colour picker) — each a set of
+  values for the paint roles (legs, structure, buildings, cranes, helideck, accents) — and one for the helicopters.
+  The first few are free; the rest are unlocked.
+- **Camouflage**: patterns laid over the paint of platforms and helicopters (blotches, splinter, stripes, dazzle, a
+  plain weathered one…), each in a few colourways. Unlocked by progress: milestones (platforms built, contracts
+  flown, raids repelled, days played), some bought with money as a late sink. Looks only.
+- Picked in a "Paint" tab of the panel: paged swatches, locked ones shown with what unlocks them. The choice and the
+  unlocked set live in the save.
+- **For the code, from now on**: colours go through `PAL` roles, never bare hex in a builder (the containers' and the
+  sea marks' colours are not paint). Static meshes bake their colour into vertices, so a scheme is applied by
+  rebuilding the platform with another `PAL` (cheap: a few ms each, staggered); camouflage is a TSL pattern in model
+  space over the surfaces marked as paint (as Danger Close's `LIVERY` does with its `aMp` attribute) — it needs a
+  "paint" flag per vertex baked by `mergeStatic`.
 
 ### Pillars
 1. **A wallpaper first, a game second.** Without a single click the scene is good to look at and alive; the base can
@@ -149,7 +168,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **Right panel** (collapsible, tabs): Contracts / Helicopters / Departments / Personnel / Log / Save.
 - **Radio feed** at the bottom (as CarrierWallpaper's subtitles), kept above the Windows taskbar (`CFG.hudBottom`).
 - Quiet hints: a mark on BUILD when something is affordable; the first 10 minutes, three tutorial steps in the feed.
-- HUD scale, language (RU / EN), a "clean wallpaper" mode (no HUD at all; only with `autopilot: full`).
+- **The interface is in English only** (the user, 2026-12-02: one language for now). HUD scale, a "clean wallpaper" mode (no HUD at all; only with `autopilot: full`).
 - Outside WE: the siblings' settings drawer plus debug parameters `?ts=N`, `?money=`, `?demo=1`.
 
 ### Save and backup
@@ -180,13 +199,14 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → platform → modules → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → spike → main`.
 
 | File | Contents |
 |---|---|
 | `js/core.js` | utils, `CFG`, waves (`WAVE`, `waveH`, TSL `waveNodes`), sun position, sky palette `SKY_KEYS`, canvas textures `TEX` |
 | `js/models.js` | mesh helpers (`M`, `box`, `cyl`, `taper`, `prism`, `strut`, `deckLine`, `deckRing`, `markMat`), `mergeStatic`, `disposeTree`, the model tree (`node`, `mark`, `modelDone`), lights as point sprites (`pointSprites`, `navLights`, `NAV_MATS`) |
 | `js/effects.js` | `SpriteFX` (flame, smoke), `Foam`, `flicker` |
+| `js/weather.js` | `WEATHER` (kinds `WEATHER_KINDS`, the blend `cur` → `tgt`, `apply` bends the sky palette, `update`: lightning, fog range, rain), `Rain` (an InstancedMesh pool sized by the frame), `WAVE_MAX` |
 | `js/platform.js` | **the kit**: `PAL`, `DECK_HALF` / `MAIN_Y` / `CELLAR_Y` / `GRID`, `KIT` (the lights, flares and pads of the platform being built: `flood()`, `redLight()`), `WIN_LIT`; parts `lattice`, `jacket`, `deckSlab`, `railing`, `stairs`, `block`, `roofPlant`, `tower`, `helideck`, `padMarks`, `crossMark`, `crane`, `gantry`, `derrick`, `flareBoom`, `stack`, `mast`, `radar`, `radome`, `dishBig`, `lifeboat`, `container`, `stackYard`, `vessel`, `tankV`, `sphereTank`, `column`, `shed`, `hangar`, `windsock`, `turret`, `launcher`, `boat`, `pier`; `buildBridge`, `platformBase` |
 | `js/modules.js` | `MODULES[key] = { name, build(g, deck, lvl, o) }` (command, rig, refinery, storage, helipad, quarters, workshop, comms, medbay, defence, dock), `buildPlatform(key, lvl, o)` → `{ group, key, lvl, legs, flares, pads, cranes, radars, dishes, turrets, navMats }`, `disposePlatform` |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
@@ -207,9 +227,10 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   (`P.navMats`, taken out of `NAV_MATS` by `disposePlatform`). Real lights are a **fixed set** (one flare
   `PointLight`, two deck `SpotLight`s at the first platform, zero by day): the set must not change on WebGL 2;
   lights for every platform wait for the clustered lighting (`THREE.ClusteredLighting`, WebGPU).
-- The grid: cell (i, j) at x = i·`GRID`, z = j·`GRID` (56 m; decks are 40 m, gangways 16 m). `linkBase` rebuilds the
+- The grid: cell (i, j) at x = i·`GRID`, z = j·`GRID` (76 m; decks are 40 m, gangways 36 m — the user found 56 m too cramped). `linkBase` rebuilds the
   gangways and `BOUNDS` (the camera's target and frame height). **The dock's pier takes its +z side**: no gangway
   there (stage 4 must not offer that site). The command platform carries the base's first small well (`o.well`).
+- **Weather** (`CFG.weather`, default `auto`: starts clear, a new kind every 8–20 min, a storm lasts 3–6 min; `CFG.weatherInt` %). Hooks: `updateEnvironment` → `WEATHER.apply` / `capture`; `step` → `WAVE.amp = waves × WEATHER.waveMul` (capped at `WAVE_MAX` 3.2: the dock's pier, 5.5 m, stays above the crests) and `WEATHER.update`; `updatePlatform` reads `WEATHER.windK` (the flares lean) and `foamK` (spray off the legs; in a rough sea the whitecaps are put on the crests). The sea state fades over ~12 s × a few, the light in 2.5 s. The water's colour follows the wave height (`colorNode` in `buildWater`), so a swell reads under a flat sky. Moored boats are dynamic nodes `ship` and ride the waves. Weather harms nothing. The tests boot with `weather=off` unless they ask.
 - Test layouts: `?base=demo&lvl=2` (every module), `?base=row:rig` (one module, levels 1–3), `?base=one:dock&lvl=3`.
 - **Reuse from `../CarrierWallpaper`**: the water (`WAVE` / `waveH` / `waveNodes` in `js/core.js`, `buildWater` in
   `js/main.js`), `Foam`, `Splashes`, `GLOW`, `SpriteFX`, `Tracers` (`js/effects.js`), the weather (`js/weather.js`),
@@ -227,19 +248,19 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Running & testing
 - Browser preview: `python -m http.server 8769` in this folder → `http://localhost:8769/` (and `/showroom.html`). URL
-  parameters: `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit` / `drift`, `?camspeed=3`, `?waves=150`, `?bloom=0`,
+  parameters: `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit` / `drift`, `?camspeed=3`, `?waves=150`, `?weather=storm` / `?wint=150`, `?bloom=0`,
   `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?base=` / `?lvl=` (above), `?spike` (the save-code overlay).
 - WE: "Open from File" → `project.json`.
 - Tests: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]` (Playwright in Docker, no
   local Node; `$env:SEED = N`). The harness (`tests/support/harness.js`): seeded `Math.random`, fixed date, no
   `requestAnimationFrame` (time advances through `wp.sim(sec)`), `__t.render()` draws a frame as three's animation
   loop would, `wp.shot(file)` saves it. Run them after a change.
-- Review sheets: `tools/test.ps1 -c tools/preview.config.js [-g "screens|base|row"]` → `test-results/*.jpg`.
+- Review sheets: `tools/test.ps1 -c tools/preview.config.js [-g "screens|base|row|weather"]` → `test-results/*.jpg`.
 - `repo.spec.js` checks the cache-buster, the load order line above and the three.js version.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=2`.
+  (WE's CEF caches aggressively). Current: `v=3`.
 - Personal git identity in this repo (`wladbelsky`, set locally). No remote yet. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

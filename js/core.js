@@ -30,6 +30,8 @@ const CFG = {
   shadows: true,
   bloom: true,        // glow around bright things + highlight roll-off (render pipeline)
   waves: 100,         // wave height, %
+  weather: 'auto',    // 'off' | 'auto' | 'clear' | 'overcast' | 'rain' | 'fog' | 'storm' (js/weather.js)
+  weatherInt: 100,    // weather strength, % — scales every weather parameter away from the stock look
   hudBottom: 48       // px kept free above the bottom edge (Windows taskbar)
 };
 

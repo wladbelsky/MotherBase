@@ -16,6 +16,8 @@ if (QS.has('az')) CFG.camAngle = parseFloat(QS.get('az'));
 if (QS.has('cam')) CFG.camMode = QS.get('cam');
 if (QS.has('camspeed')) CFG.camSpeed = parseFloat(QS.get('camspeed'));
 if (QS.has('waves')) CFG.waves = parseFloat(QS.get('waves'));
+if (QS.has('weather')) CFG.weather = QS.get('weather');
+if (QS.has('wint')) CFG.weatherInt = parseFloat(QS.get('wint'));
 if (QS.has('bloom')) CFG.bloom = QS.get('bloom') !== '0';
 if (QS.has('shadows')) CFG.shadows = QS.get('shadows') !== '0';
 
@@ -31,6 +33,8 @@ window.wallpaperPropertyListener = {
     if (has('timemode')) CFG.timeMode = p.timemode.value;
     if (has('fixedhour')) CFG.fixedHour = p.fixedhour.value;
     if (has('waveheight')) CFG.waves = p.waveheight.value;
+    if (has('weather')) { CFG.weather = p.weather.value; WEATHER.setKind(CFG.weather); }
+    if (has('weatherintensity')) { CFG.weatherInt = p.weatherintensity.value; WEATHER.intensity = CFG.weatherInt / 100; }
     if (has('shadows')) CFG.shadows = p.shadows.value;
     if (has('bloom')) CFG.bloom = p.bloom.value;
     if (has('savecode')) SPIKE.code(p.savecode.value);
@@ -77,6 +81,8 @@ function init() {
   FX.flame = new SpriteFX(scene, TEX.flash, THREE.AdditiveBlending, 500);
   FX.smoke = new SpriteFX(scene, TEX.smoke, THREE.NormalBlending, 500, true);
   FX.foam = new Foam(scene, 9000);
+  WEATHER.init(scene); WEATHER.setKind(CFG.weather); WEATHER.intensity = CFG.weatherInt / 100;
+  if (WEATHER.kind !== 'auto') Object.assign(WEATHER.cur, WEATHER.tgt);   // a chosen weather is there from the first frame
   layoutBase(QS.get('base') || 'start', clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3));
 
   ready = true;
@@ -112,7 +118,7 @@ function addPlatform(key, lvl, i, j, o) {
 function removePlatform(P) { disposePlatform(P); PLATFORMS.splice(PLATFORMS.indexOf(P), 1); }
 /* gangways between every two platforms a cell apart (rebuilt whole: a few small meshes); the dock's +z side stays free */
 function linkBase() {
-  for (const b of BRIDGES) { b.removeFromParent(); disposeTree(b); } BRIDGES.length = 0;
+  for (const b of BRIDGES) { NAV_MATS.splice(NAV_MATS.indexOf(b.userData.navMat), 1); b.removeFromParent(); disposeTree(b); } BRIDGES.length = 0;
   const at = (i, j) => PLATFORMS.find(p => p.i === i && p.j === j);
   for (const P of PLATFORMS) for (const [di, dj] of [[1, 0], [0, 1]]) {
     if (!at(P.i + di, P.j + dj) || (dj && P.key === 'dock')) continue;
@@ -123,7 +129,7 @@ function linkBase() {
   for (const P of PLATFORMS) { x0 = Math.min(x0, P.i); x1 = Math.max(x1, P.i); z0 = Math.min(z0, P.j); z1 = Math.max(z1, P.j); }
   BOUNDS.cx = (x0 + x1) / 2 * GRID; BOUNDS.cz = (z0 + z1) / 2 * GRID;
   BOUNDS.span = Math.hypot((x1 - x0) * GRID + 40, (z1 - z0) * GRID + 40) / Math.SQRT2;
-  BOUNDS.viewH = Math.max(125, 62 + BOUNDS.span * 1.02);
+  BOUNDS.viewH = Math.max(125, 66 + BOUNDS.span * 0.96);
   CAM_TGT.set(BOUNDS.cx, 22, BOUNDS.cz);
   const c = PLATFORMS[0].group.position;
   [[-18, 16, 18, 4, 6], [20, 20, 6, 4, -6]].forEach(([x, y, z, tx, tz], k) => { floods[k].position.set(c.x + x, MAIN_Y + y, c.z + z); floods[k].target.position.set(c.x + tx, MAIN_Y, c.z + tz); });
@@ -188,6 +194,9 @@ function buildWater() {
     normalLocal.assign(w.normal);
     return positionLocal.add(vec3(0, w.h, 0));
   })();
+  // crests a little lighter, troughs darker (by the height in metres): a swell reads even under a flat storm sky
+  const { materialColor, positionWorld, clamp: tclamp } = THREE.TSL;
+  mat.colorNode = materialColor.mul(tclamp(waveNodes(positionWorld.xz, waterUniforms.uPh, waterUniforms.uAmp).h.mul(0.075), -0.3, 0.55).add(1));
   water = new THREE.Mesh(geo, mat); water.receiveShadow = true; water.frustumCulled = false; scene.add(water);
 }
 
@@ -202,8 +211,13 @@ function updateCamera() {
   camera.left = -viewH * aspect / 2; camera.right = viewH * aspect / 2; camera.top = viewH / 2; camera.bottom = -viewH / 2;
   camera.updateProjectionMatrix();
   ENV.ppu = h / viewH; ENV.viewH = viewH;
-  scene.fog.near = CAM_D - 0.6 * viewH; scene.fog.far = CAM_D + 5.2 * viewH;
+  applyFogDist();
   updateCameraPose();
+}
+/* the haze starts just in front of the frame and thickens behind it; weather pulls it in (WEATHER.fogK) */
+function applyFogDist() {
+  const t = WEATHER.fogK, v = ENV.viewH;
+  scene.fog.near = CAM_D - (0.6 + 0.9 * t) * v; scene.fog.far = CAM_D + (5.2 - 4.6 * t) * v;
 }
 function updateCameraPose() {
   const el = CFG.camElev * DEG;
@@ -229,6 +243,7 @@ function updateEnvironment() {
   const sp = sunPosition(getNow(), CFG.lat, CFG.lon);
   ENV.elev = sp.elev;
   const k = skyAt(sp.elev);
+  WEATHER.apply(k, sp.elev);          // weather bends the palette before it reaches the lights
   const dirOf = (az, el) => new V3(Math.sin(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG), -Math.cos(az * DEG) * Math.cos(el * DEG));
   const sunDir = dirOf(sp.az, Math.max(sp.elev, 7)), moonDir = dirOf(sp.az + 160, 42);
   const dir = sunDir.lerp(moonDir, smoothstep(-2, -7, sp.elev)).normalize();
@@ -241,7 +256,9 @@ function updateEnvironment() {
   ENV.lightsOn = 1 - smoothstep(-3, 5, sp.elev);
   ENV.night = 1 - smoothstep(-10, 1, sp.elev);
   if (PIPE.bloom) PIPE.bloom.threshold.value = bloomThreshold();
-  sunLight.shadow.intensity = lerp(0.55, 1, smoothstep(-4, 12, sp.elev));   // the moon's shadows are faint
+  // shadows fade with the direct light: under cloud, fog and storm, and towards dusk (the moon's are faint)
+  sunLight.shadow.intensity = clamp(lerp(0.3, 1, smoothstep(0.2, 0.75, WEATHER.sunMul)) * lerp(0.55, 1, smoothstep(-4, 12, sp.elev)), 0.15, 1);
+  WEATHER.capture(hemi.intensity, sunLight.intensity, scene.fog.color);   // lightning flashes on top of these
   FX.foam.bright = lerp(0.13, 0.3, smoothstep(-8, 10, sp.elev));
   WIN_LIT.emissive.setHex(0xffc27a).multiplyScalar(0.75 * ENV.lightsOn);
   for (const l of floods) l.intensity = 0.42 * ENV.lightsOn * LIGHT_K;
@@ -257,7 +274,7 @@ function updateLights() {
 }
 
 /* ---- the platform's life: the flare, the crane, the radar, foam round the legs ---- */
-const _fp = new V3(), _fv = new V3(), WIND = new V3(-2.2, 0, 0.9);
+const _fp = new V3(), _fq = new V3(), _fv = new V3(), WIND = new V3(-2.2, 0, 0.9);
 let flameAcc = 0, smokeAcc = 0, legAcc = 0, capAcc = 0;
 /* a slewing part turns to a new heading now and then: s = { node, yaw, tgt, wait } */
 function slew(s, dt, rate, lo, hi, w0, w1) {
@@ -271,36 +288,46 @@ function updatePlatform(dt) {
     for (const c of P.cranes) slew(c, dt, 0.09, 0.3, 1.4, 6, 22);
     for (const d of P.dishes) slew(d, dt, 0.05, 0.2, 1.0, 20, 60);
     for (const t of P.turrets) { slew(t, dt, 0.35, 0.4, 2.2, 5, 18); t.gun.rotation.z = 0.2 + 0.15 * Math.sin(T * 0.21 + t.yaw); }
+    for (const s of P.ships) {   // moored boats ride the sea: heave, a little pitch and roll from the slope under them
+      const n = s.node, x = P.group.position.x + n.position.x, z = P.group.position.z + n.position.z, h = waveH(x, z);
+      n.position.y = h * 0.85; n.rotation.set(clamp((waveH(x, z + 4) - h) / 4, -0.3, 0.3) * 0.7, s.yaw, clamp((h - waveH(x + 4, z)) / 4, -0.3, 0.3) * 0.7);
+    }
     nFl += P.flares.length;
   }
+  const wk = WEATHER.windK, fk = WEATHER.foamK;
   // the flares: a tongue of flame blown downwind, thin smoke above it
   flameAcc += dt * 34 * nFl; smokeAcc += dt * 5 * nFl;
   for (const P of PLATFORMS) for (const f of P.flares) {
     for (let n = Math.floor(flameAcc / nFl); n > 0; n--) {
       _fp.copy(f.p).addScaledVector(f.dir, rand(0, 0.8)); _fp.x += rand(-0.3, 0.3); _fp.z += rand(-0.3, 0.3);
-      _fv.copy(f.dir).multiplyScalar(rand(5, 9) * f.k).addScaledVector(WIND, rand(0.5, 1.1)); _fv.y += rand(1, 3);
+      _fv.copy(f.dir).multiplyScalar(rand(5, 9) * f.k).addScaledVector(WIND, rand(0.5, 1.1) * wk * wk); _fv.y += rand(1, 3);
       FX.flame.spawn(_fp, { s0: rand(2.2, 3.4) * f.k, s1: rand(0.6, 1.4) * f.k, life: rand(0.35, 0.75), a0: 0.85, v: _fv, drag: 1.2, rise: 5, color: 0xffb060 });
     }
     for (let n = Math.floor(smokeAcc / nFl); n > 0; n--) {
       _fp.copy(f.p).addScaledVector(f.dir, 3.5 * f.k); _fp.y += 2.5;
-      _fv.copy(WIND).multiplyScalar(rand(1.2, 1.8)); _fv.y = rand(2.5, 4);
+      _fv.copy(WIND).multiplyScalar(rand(1.2, 1.8) * wk * wk); _fv.y = rand(2.5, 4);
       FX.smoke.spawn(_fp, { s0: 3 * f.k, s1: rand(14, 22) * f.k, life: rand(5, 8), a0: 0.2, v: _fv, drag: 0.12, smoke: true });
     }
   }
   if (nFl) { flameAcc -= Math.floor(flameAcc / nFl) * nFl; smokeAcc -= Math.floor(smokeAcc / nFl) * nFl; } else flameAcc = smokeAcc = 0;
   // the sea round the legs: flecks washing off downstream; whitecaps over the visible sea
-  legAcc += dt * Math.min(26 * PLATFORMS.length, 220) * clamp(WAVE.amp, 0.3, 2);
+  // (a heavy sea breaks on them: more of it, thrown wider)
+  legAcc += dt * Math.min(26 * PLATFORMS.length * fk, 600);
   while (legAcc > 1) {
     legAcc--;
-    const l = pick(pick(PLATFORMS).legs), a = rand(0, TAU), r = l[2] + rand(0, 0.8);
-    FX.foam.emit(l[0] + Math.cos(a) * r, l[1] + Math.sin(a) * r, Math.cos(a) * rand(0.2, 1.1), Math.sin(a) * rand(0.2, 1.1), rand(2.5, 6));
+    const l = pick(pick(PLATFORMS).legs), a = rand(0, TAU), r = l[2] + rand(0, 0.8), v = rand(0.2, 1.1) * Math.sqrt(fk);
+    FX.foam.emit(l[0] + Math.cos(a) * r, l[1] + Math.sin(a) * r, Math.cos(a) * v, Math.sin(a) * v, rand(2.5, 6));
   }
-  capAcc += dt * Math.min(22 * (ENV.viewH / 125) ** 2, 260) * WAVE.amp;
+  capAcc += dt * Math.min(22 * (ENV.viewH / 125) ** 2 * fk, 900);
   while (capAcc > 1) {   // a short streak of flecks along a crest
     capAcc--;
     groundAt(rand(-1.1, 1.1), rand(-1.1, 1.1), 0, _fp);
+    if (fk > 1.4) {   // a rough sea breaks at its crests: the highest of a few tries
+      let best = waveH(_fp.x, _fp.z);
+      for (let i = 0; i < 4; i++) { groundAt(rand(-1.1, 1.1), rand(-1.1, 1.1), 0, _fq); const h = waveH(_fq.x, _fq.z); if (h > best) { best = h; _fp.copy(_fq); } }
+    }
     const a = rand(-0.5, 0.5) + 2.0, cx = Math.cos(a), cz = Math.sin(a);
-    for (let i = 0, n = randi(3, 7); i < n; i++) { const s = rand(-4, 4); FX.foam.emit(_fp.x + cx * s + rand(-0.5, 0.5), _fp.z + cz * s + rand(-0.5, 0.5), rand(-0.3, 0.3), rand(-0.3, 0.3), rand(2, 5)); }
+    for (let i = 0, n = randi(3, 7), w = 4 * Math.sqrt(fk); i < n; i++) { const s = rand(-w, w); FX.foam.emit(_fp.x + cx * s + rand(-0.5, 0.5), _fp.z + cz * s + rand(-0.5, 0.5), rand(-0.3, 0.3), rand(-0.3, 0.3), rand(2, 5)); }
   }
 }
 
@@ -342,7 +369,7 @@ let splash = document.getElementById('splash');
 function step(dt) {
   T += dt;
   if (splash && shadersReady && T > 1.6) { const s = splash; splash = null; s.classList.add('off'); setTimeout(() => s.remove(), 700); }
-  WAVE.amp = CFG.waves / 100;
+  WAVE.amp = Math.min(CFG.waves / 100 * WEATHER.waveMul, WAVE_MAX);
   waveAdvance(dt);
   waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
   moveCamera(dt);
@@ -351,7 +378,8 @@ function step(dt) {
   FX.smoke.update(dt, ENV.smokeTint, camera);
   FX.foam.update(dt, WAVE.flow);
   updateLights();
-  envTimer -= dt; if (envTimer <= 0) { envTimer = 2; updateEnvironment(); }
+  envTimer -= dt; if (envTimer <= 0) { envTimer = WEATHER.settling ? 0.25 : 2; updateEnvironment(); }
+  WEATHER.update(dt);
 }
 
 init();

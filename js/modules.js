@@ -193,10 +193,11 @@ function buildPlatform(key, lvl, o) {
   if (KIT.red.length) navLights(g, KIT.red, { period: 1.6, duty: 0.5, phase: Math.random() }, 2.6, { day: true });
   navLights(g, g.userData.legs.map(l => [l[0], 9, l[1], 0xfff0d0]), { period: 4, duty: 0.12, phase: Math.random() }, 2.0);
   modelDone(g);
-  const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, cranes: [], radars: [], dishes: [], turrets: [], navMats: NAV_MATS.slice(nav0) };
+  const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, cranes: [], radars: [], dishes: [], turrets: [], ships: [], navMats: NAV_MATS.slice(nav0) };
   g.traverse(n => {
     if (n.name === 'crane') P.cranes.push({ node: n, yaw: n.rotation.y, tgt: n.rotation.y, wait: rand(2, 15) });
     else if (n.name === 'radar') P.radars.push(n);
+    else if (n.name === 'ship') P.ships.push({ node: n, yaw: n.rotation.y });
     else if (n.name === 'dish') P.dishes.push({ node: n, yaw: n.rotation.y, tgt: n.rotation.y, wait: rand(5, 30) });
     else if (n.name === 'turret') P.turrets.push({ node: n, gun: n.getObjectByName('gun'), yaw: n.rotation.y, tgt: n.rotation.y, wait: rand(3, 12) });
   });

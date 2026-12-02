@@ -6,7 +6,7 @@
 const PAL = { leg: 0xd2a021, splash: 0x4a4638, steel: 0x6c737b, deck: 0x7d838a, dark: 0x3b4046, white: 0xd6d9d2, red: 0xb5412d,
   orange: 0xe2691c, green: 0x2c6a52, pipe: 0x9ea4aa, yellow: 0xdcae1e, rust: 0x80503a, glass: 0x14202c, black: 0x1b1d20,
   olive: 0x59603f, sand: 0xb9ae8c, blue: 0x2f5f8a, teal: 0x2a8f7a };
-const DECK_HALF = 20, MAIN_Y = 24, CELLAR_Y = 17, GRID = 56;
+const DECK_HALF = 20, MAIN_Y = 24, CELLAR_Y = 17, GRID = 76;
 const KIT = { root: null, flood: [], red: [], green: [], flares: [], pads: [] };
 const flood = (x, y, z) => KIT.flood.push([x, y, z, 0xffdfae]), redLight = (x, y, z) => KIT.red.push([x, y, z, 0xff3020]);
 
@@ -301,13 +301,13 @@ function launcher(p, x, y, z, rot) {
 
 /* a supply boat moored alongside, L long, its bow towards +x (sits on the mean sea level) */
 function boat(p, x, z, L, rot) {
-  const g = node(p, 'boat', x, 0, z); g.rotation.y = rot || 0; const b = L * 0.16;
+  const g = node(p, 'ship', x, 0, z, true); g.rotation.y = rot || 0; const b = L * 0.16;   // dynamic: rides the waves
   prism(g, [[-L / 2, -b], [L * 0.28, -b], [L / 2, 0], [L * 0.28, b], [-L / 2, b]], -1.2, 3.0, PAL.blue);
   prism(g, [[-L / 2 + 0.4, -b + 0.4], [L * 0.26, -b + 0.4], [L / 2 - 1.4, 0], [L * 0.26, b - 0.4], [-L / 2 + 0.4, b - 0.4]], 1.8, 0.2, PAL.rust);
   box(g, L * 0.2, 4.6, b * 1.5, PAL.white, L * 0.18, 4.2, 0); box(g, L * 0.2 + 0.1, 0.9, b * 1.5 + 0.1, WIN_LIT, L * 0.18, 5.6, 0);
   box(g, L * 0.16, 0.3, b * 1.3, PAL.steel, L * 0.18, 6.6, 0); strut(g, [L * 0.18, 6.7, 0], [L * 0.18, 10, 0], 0.08, PAL.white);
   container(g, -L * 0.2, 2.0, 0, 0, pick(BOX_COLS)); container(g, -L * 0.2, 2.0, 2.7 - b, 0, pick(BOX_COLS), 3.0);
-  KIT.red.push([x + Math.cos(rot || 0) * L * 0.18, 10.2, z - Math.sin(rot || 0) * L * 0.18, 0xfff0d0]);
+  navLights(g, [[L * 0.18, 10.2, 0, 0xfff0d0], [L * 0.3, 3.2, b * 0.8, 0x40ff60], [L * 0.3, 3.2, -b * 0.8, 0xff3020]], null, 1.8);
 }
 /* A boat landing: a low deck w along x, d out from the platform's +z edge, on piles, with fenders and stairs up */
 function pier(p, w, d) {
@@ -326,10 +326,13 @@ function pier(p, w, d) {
 /* A gangway between two platforms a grid step apart: built along +x from this platform's edge, GRID − 2·DECK_HALF long */
 function buildBridge() {
   const g = new THREE.Group(), L = GRID - DECK_HALF * 2, x0 = DECK_HALF, y = MAIN_Y - 0.6;
+  KIT.flood = [];
   box(g, L + 0.6, 0.25, 2.6, PAL.steel, x0 + L / 2, y, 0);
-  lattice(g, [x0 - 0.3, y - 1.3, 0], [x0 + L + 0.3, y - 1.3, 0], 2.2, 2.2, PAL.leg, 5, 0.12);
+  lattice(g, [x0 - 0.3, y - 1.5, 0], [x0 + L + 0.3, y - 1.5, 0], 2.6, 2.6, PAL.leg, Math.round(L / 3.4), 0.14);
+  for (let i = 1; i < 3; i++) flood(x0 + L * i / 3, y + 1.6, 0);
   railing(g, [[x0, -1.25], [x0 + L, -1.25]], y + 0.12); railing(g, [[x0, 1.25], [x0 + L, 1.25]], y + 0.12);
-  for (let i = 0; i < 3; i++) hcyl(g, 0.2, L + 1, i === 1 ? PAL.yellow : PAL.pipe, x0 + L / 2, y - 2.7, -0.55 + i * 0.55, 0, 6);
+  for (let i = 0; i < 3; i++) hcyl(g, 0.2, L + 1, i === 1 ? PAL.yellow : PAL.pipe, x0 + L / 2, y - 3.1, -0.55 + i * 0.55, 0, 6);
+  navLights(g, KIT.flood, null, 2.2); g.userData.navMat = NAV_MATS[NAV_MATS.length - 1];
   return modelDone(g);
 }
 

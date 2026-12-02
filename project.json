@@ -97,6 +97,30 @@
 				"max": 250,
 				"value": 100
 			},
+			"weather": {
+				"order": 21,
+				"text": "Weather",
+				"type": "combo",
+				"value": "auto",
+				"options": [
+					{ "label": "Off", "value": "off" },
+					{ "label": "Auto (changes)", "value": "auto" },
+					{ "label": "Clear", "value": "clear" },
+					{ "label": "Overcast", "value": "overcast" },
+					{ "label": "Rain", "value": "rain" },
+					{ "label": "Fog", "value": "fog" },
+					{ "label": "Storm", "value": "storm" }
+				]
+			},
+			"weatherintensity": {
+				"order": 22,
+				"text": "Weather strength, %",
+				"type": "slider",
+				"min": 0,
+				"max": 200,
+				"value": 100,
+				"condition": "weather.value != 'off'"
+			},
 			"shadows": {
 				"order": 40,
 				"text": "Shadows",

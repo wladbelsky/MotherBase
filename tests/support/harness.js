@@ -49,6 +49,7 @@ class Wallpaper {
       this.installed = true;
     }
     if (!/[?&]gl=/.test(query)) query += (query ? '&' : '?') + 'gl=webgl2';
+    if (!/[?&]weather=/.test(query)) query += '&weather=off';   // the stock look unless a test asks for weather
     await this.page.goto('/index.html' + query);
     if (!await this.page.evaluate(() => typeof ready !== 'undefined' && ready)) throw new Error('wallpaper did not initialise');
     await this.page.waitForFunction(() => shadersAll, null, { timeout: 60000, polling: 50 });   // the shader warm-up

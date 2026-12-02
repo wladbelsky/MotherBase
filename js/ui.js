@@ -17,12 +17,14 @@ function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES)
 function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
 
+const AWAY_MIN = 60, AWAY_SHOW = 40;   // time away worth a summary (s); how long it stays up
+const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
 const UI = {
-  on: false, mode: null, card: null, sel: null, ghosts: [], ghostMat: null, t: 0, idle: 0, hidden: false, el: {},
+  on: false, awayT: 0, awaySeen: false, mode: null, card: null, sel: null, ghosts: [], ghostMat: null, t: 0, idle: 0, hidden: false, el: {},
   init() {
     if (!GAME.on || QS.get('hud') === '0') return;
     const $ = id => document.getElementById(id);
-    this.el = { hud: $('hud'), bar: $('bar'), build: $('buildBtn'), ops: $('opsBtn'), crew: $('crewBtn'), card: $('card'), hint: $('hint') };
+    this.el = { hud: $('hud'), away: $('away'), bar: $('bar'), build: $('buildBtn'), ops: $('opsBtn'), crew: $('crewBtn'), card: $('card'), hint: $('hint') };
     this.el.crew.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'crew') this.close(); else { this.setMode(null); this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); } };
     this.el.ops.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'ops') this.close(); else { this.setMode(null); this.open({ type: 'ops' }, 150, innerHeight - 120); } };
     this.el.hud.hidden = false; this.on = true;
@@ -30,13 +32,30 @@ const UI = {
     this.el.card.onclick = e => e.stopPropagation();
     this.el.bar.onclick = e => { e.stopPropagation(); const k = e.target.closest('[data-res]'); if (k && k.dataset.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); else if (k && k.dataset.res === 'fleet') this.open({ type: 'ops' }, e.clientX - 380, e.clientY + 30); else if (k && k.dataset.res === 'crew') this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); };
     document.getElementById('c').addEventListener('click', e => this.click(e.clientX, e.clientY));
-    addEventListener('mousemove', () => { this.idle = 0; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
+    addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
+    this.el.away.onclick = e => { e.stopPropagation(); this.awayT = 0; this.el.away.hidden = true; };
+    this.welcome(GAME.away);
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
     this.refresh();
+  },
+  /* "while you were away": what the time away brought, shown once on return (a click or AWAY_SHOW s put it away) */
+  welcome(a) {
+    if (!a || a.credited < AWAY_MIN) return;
+    const n = t => a.events.filter(e => e.type === t).length, sum = (t, f) => a.events.filter(e => e.type === t).reduce((s, e) => s + f(e), 0), L = [], g = a.gain;
+    L.push(`<b>+$${fmt(Math.max(0, g.money))}</b> earned`);
+    const st = ['oil', 'fuel', 'mat'].filter(k => Math.abs(g[k]) >= 1).map(k => `${g[k] > 0 ? '+' : '−'}${fmt(Math.abs(g[k]))} ${k === 'mat' ? 'materials' : k}`); if (st.length) L.push(st.join(' · '));
+    const jobs = n('built') + n('upgraded'); if (jobs) L.push(`${jobs} ${jobs === 1 ? 'job' : 'jobs'} finished` + (n('built') ? ` — ${n('built')} new ${n('built') === 1 ? 'platform' : 'platforms'}` : ''));
+    const back = n('unloaded'), lost = a.events.filter(e => e.type === 'unloaded' && !e.ok).length; if (back) L.push(`${back} ${back === 1 ? 'helicopter' : 'helicopters'} came home` + (lost ? ` (${lost} damaged)` : ''));
+    const crew = sum('hired', e => e.ids.length); if (crew) L.push(`${crew} ${crew === 1 ? 'recruit' : 'recruits'} came aboard`);
+    L.push(a.capped ? `Only the first ${fmtTime(a.credited)} counted — Comms raises it.` : 'Nothing new took off while you were away.');
+    this.el.away.innerHTML = `<div class="hd"><b>WHILE YOU WERE AWAY</b><span>${fmtTime(a.away)}</span><button>×</button></div>` + L.map(s => `<div>${s}</div>`).join('');
+    this.el.away.hidden = false; this.awayT = AWAY_SHOW;
+    RADIO.say(`Welcome back — ${fmtTime(a.away)} away, $${fmt(Math.max(0, g.money))} earned.`);
   },
   /* ---- frame ---- */
   update(dt) {
     if (!this.on) return;
+    if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) this.el.away.hidden = true;   // counted from the first mouse movement: somebody is there to read it
     this.idle += dt; if (!this.hidden && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
     if (this.mode === 'build') for (const g of this.ghosts) g.material.opacity = 0.4 + 0.2 * Math.sin(T * 3);
     if ((this.t -= dt) <= 0) { this.t = 0.25; this.refresh(); }
@@ -143,6 +162,7 @@ const UI = {
           `<button class="act${r.ok ? '' : ' poor'}" data-act="upgrade"${r.ok ? '' : ' disabled'}>UPGRADE <span class="cost">${costHtml(S, cost)} · ${fmtTime(SIM.time(S, cell.key, cell.lvl + 1, false))}</span></button>` +
           (r.why === 'need' ? `<div class="note">${needText(r.miss)}</div>` : '');
       } else h += '<div class="note">Top level</div>';
+      if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>`;
     } else if (c.type === 'market') {
       const room = Math.max(0, Math.floor(SIM.cap(S).mat - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat));
       h = head('MATERIALS', `$${PRICE.mat} each`) + `<div class="note">The dock and the helicopters bring them far cheaper.</div><div class="btns">` +
@@ -189,11 +209,13 @@ const UI = {
     else if (d.act === 'upgrade') { GAME.upgrade(c.i, c.j); this.draw(); }
     else if (d.act === 'buy') { GAME.buy(+d.n); this.draw(); }
     else if (d.act === 'fly') { GAME.dispatch(+d.hid, +d.cid); this.draw(); }
-    else if (d.act === 'auto') { GAME.act(SIM.setAuto(GAME.S, !GAME.S.ops.auto)); this.draw(); }
+    else if (d.act === 'auto') { GAME.cmd('setAuto', !GAME.S.ops.auto); this.draw(); }
     else if (d.act === 'dept') { c.dept = c.dept === +d.d ? null : +d.d; c.page = 0; this.draw(); }
     else if (d.act === 'page') { c.page += +d.p; this.draw(); }
     else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }
-    else if (d.act === 'prio') { GAME.act(SIM.setPrio(GAME.S, PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length])); this.draw(); }
+    else if (d.act === 'prio') { GAME.cmd('setPrio', PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length]); this.draw(); }
+    else if (d.act === 'pilot') { GAME.cmd('setPilot', PILOTS[(PILOTS.indexOf(GAME.S.auto.mode) + 1) % PILOTS.length]); this.draw(); }
+    else if (d.act === 'doc') { const k = Object.keys(DOCTRINES); GAME.cmd('setDoctrine', k[(k.indexOf(GAME.S.auto.doc) + 1) % k.length]); this.draw(); }
     this.refresh();
   }
 };

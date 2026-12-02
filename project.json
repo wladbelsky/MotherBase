@@ -33,9 +33,18 @@
 				"type": "combo",
 				"value": "static",
 				"options": [
-					{ "label": "Static", "value": "static" },
-					{ "label": "Orbit", "value": "orbit" },
-					{ "label": "Drift (sways)", "value": "drift" }
+					{
+						"label": "Static",
+						"value": "static"
+					},
+					{
+						"label": "Orbit",
+						"value": "orbit"
+					},
+					{
+						"label": "Drift (sways)",
+						"value": "drift"
+					}
 				]
 			},
 			"cameraangle": {
@@ -64,8 +73,14 @@
 				"value": "1",
 				"condition": "cameramode.value == 'orbit'",
 				"options": [
-					{ "label": "Clockwise", "value": "1" },
-					{ "label": "Counter-clockwise", "value": "-1" }
+					{
+						"label": "Clockwise",
+						"value": "1"
+					},
+					{
+						"label": "Counter-clockwise",
+						"value": "-1"
+					}
 				]
 			},
 			"timemode": {
@@ -74,8 +89,14 @@
 				"type": "combo",
 				"value": "real",
 				"options": [
-					{ "label": "PC clock", "value": "real" },
-					{ "label": "Fixed hour", "value": "fixed" }
+					{
+						"label": "PC clock",
+						"value": "real"
+					},
+					{
+						"label": "Fixed hour",
+						"value": "fixed"
+					}
 				]
 			},
 			"fixedhour": {
@@ -103,13 +124,34 @@
 				"type": "combo",
 				"value": "auto",
 				"options": [
-					{ "label": "Off", "value": "off" },
-					{ "label": "Auto (changes)", "value": "auto" },
-					{ "label": "Clear", "value": "clear" },
-					{ "label": "Overcast", "value": "overcast" },
-					{ "label": "Rain", "value": "rain" },
-					{ "label": "Fog", "value": "fog" },
-					{ "label": "Storm", "value": "storm" }
+					{
+						"label": "Off",
+						"value": "off"
+					},
+					{
+						"label": "Auto (changes)",
+						"value": "auto"
+					},
+					{
+						"label": "Clear",
+						"value": "clear"
+					},
+					{
+						"label": "Overcast",
+						"value": "overcast"
+					},
+					{
+						"label": "Rain",
+						"value": "rain"
+					},
+					{
+						"label": "Fog",
+						"value": "fog"
+					},
+					{
+						"label": "Storm",
+						"value": "storm"
+					}
 				]
 			},
 			"weatherintensity": {
@@ -141,10 +183,22 @@
 				"type": "combo",
 				"value": "standard",
 				"options": [
-					{ "label": "Relaxed", "value": "relaxed" },
-					{ "label": "Standard", "value": "standard" },
-					{ "label": "Long", "value": "long" },
-					{ "label": "Marathon", "value": "marathon" }
+					{
+						"label": "Relaxed",
+						"value": "relaxed"
+					},
+					{
+						"label": "Standard",
+						"value": "standard"
+					},
+					{
+						"label": "Long",
+						"value": "long"
+					},
+					{
+						"label": "Marathon",
+						"value": "marathon"
+					}
 				]
 			},
 			"shadows": {
@@ -171,6 +225,50 @@
 				"type": "textinput",
 				"value": "",
 				"condition": "spike.value == true"
+			},
+			"autopilot": {
+				"order": 33,
+				"text": "Autopilot (off / flights only / builds too)",
+				"type": "combo",
+				"value": "assist",
+				"options": [
+					{
+						"label": "Off",
+						"value": "off"
+					},
+					{
+						"label": "Assist: flights",
+						"value": "assist"
+					},
+					{
+						"label": "Full: flights and building",
+						"value": "full"
+					}
+				]
+			},
+			"doctrine": {
+				"order": 34,
+				"text": "Autopilot doctrine",
+				"type": "combo",
+				"value": "balanced",
+				"options": [
+					{
+						"label": "Balanced",
+						"value": "balanced"
+					},
+					{
+						"label": "Economy",
+						"value": "economy"
+					},
+					{
+						"label": "Aviation",
+						"value": "aviation"
+					},
+					{
+						"label": "Defence",
+						"value": "defence"
+					}
+				]
 			}
 		}
 	}

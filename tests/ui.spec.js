@@ -114,3 +114,35 @@ test('CREW: the departments, the roster a page at a time, a department picked, a
   const lines = await wp.run(() => [...document.querySelectorAll('#radio div')].map(d => d.textContent.replace(/^\d\d:\d\d/, '')));
   expect(lines[0]).toBe('Engineering is now level 4.'); expect(lines[1]).toMatch(/^Welcome aboard: .+ “.+” — Extraction\.$/); expect(lines[2]).toBe('Drilling rig is standing.');
 });
+
+test('back after hours: "while you were away" sums it up and the radio says welcome; the command card holds the autopilot', async ({ wp }) => {
+  await wp.boot();
+  expect(await wp.run(() => document.getElementById('away').hidden), 'nothing to say on a first start').toBe(true);
+  await wp.run(() => { GAME.S.res.money = 1e5; GAME.S.res.mat = 1e4; GAME.build(1, 0, 'rig'); GAME.build(0, 1, 'quarters'); });
+  await wp.sim(8);
+  await wp.page.clock.setFixedTime(new Date('2026-06-21T22:30:00Z'));   // ten and a half hours later
+  await wp.reload();
+  const a = await wp.run(() => ({ hidden: document.getElementById('away').hidden, txt: document.getElementById('away').innerText.replace(/\s+/g, ' '), credited: GAME.away.credited }));
+  expect(a.hidden).toBe(false); expect(a.credited).toBe(8 * 3600);
+  expect(a.txt).toContain('WHILE YOU WERE AWAY 10h 30m'); expect(a.txt).toMatch(/\+\$[\d.]+k earned/); expect(a.txt).toContain('2 jobs finished — 2 new platforms');
+  expect(a.txt).toContain('1 helicopter came home'); expect(a.txt).toContain('Only the first 8h 00m counted — Comms raises it.');
+  await wp.sim(60);
+  expect(await wp.run(() => [document.getElementById('away').hidden, document.getElementById('hud').classList.contains('away'), getComputedStyle(document.getElementById('away')).opacity]), 'it waits for somebody to be there').toEqual([false, true, '1']);
+  expect(await wp.run(() => RADIO.lines.concat(RADIO.q.map(s => ({ s }))).length), 'said once on the radio').toBe(0);
+  await wp.page.mouse.move(300, 300); await wp.sim(41);
+  expect(await wp.run(() => document.getElementById('away').hidden)).toBe(true);
+  // a short absence is not worth a summary
+  await wp.page.clock.setFixedTime(new Date('2026-06-21T22:30:40Z')); await wp.reload();
+  expect(await wp.run(() => document.getElementById('away').hidden)).toBe(true);
+  // the autopilot on the command platform's card
+  const p = await at(wp, 0, 0); await wp.page.mouse.click(p.x, p.y);
+  let txt = await wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
+  expect(txt).toContain('AUTOPILOT ASSIST BALANCED'); expect(txt).toContain('you choose what to build');
+  expect(await wp.run(() => document.querySelector('#card [data-act="doc"]').disabled)).toBe(true);
+  await wp.page.click('#card [data-act="pilot"]');
+  expect(await wp.run(() => [GAME.S.auto.mode, document.querySelector('#card [data-act="doc"]').disabled])).toEqual(['full', false]);
+  await wp.page.click('#card [data-act="doc"]');
+  expect(await wp.run(() => GAME.S.auto.doc)).toBe('economy');
+  await wp.page.click('#card [data-act="pilot"]');
+  expect(await wp.run(() => [GAME.S.auto.mode, GAME.S.ops.auto])).toEqual(['off', false]);
+});

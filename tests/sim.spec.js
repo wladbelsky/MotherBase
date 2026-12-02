@@ -4,8 +4,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const { test, expect } = require('@playwright/test');
 
 function load() {
-  const src = ['sim', 'ops', 'staff', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW })', { btoa, atob, escape, unescape });
+  const src = ['sim', 'ops', 'staff', 'xo', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -442,9 +442,43 @@ test('with people the game is still the same whatever the step; a save from befo
   expect(SIM.valid(old)).toBe(true);
   SAVE.write(old, T0); SAVE.use(st);
   const r = SAVE.load(T0 + 1000, SIM.valid);
-  expect(r.migrated).toBe(true); expect(r.state.v).toBe(SIM_V); expect(SIM_V).toBe(3); expect(SIM.valid(r.state)).toBe(true);
+  expect(r.migrated).toBe(true); expect(r.state.v).toBe(SIM_V); expect(SIM_V).toBe(4); expect(r.state.auto).toEqual({ mode: 'assist', doc: 'balanced' }); expect(SIM.valid(r.state)).toBe(true);
   expect(r.state.staff.length).toBe(7); expect(r.state.people).toEqual({ n: 7, reserve: 2 }); expect(r.state.helis[0].crew).toEqual([]);
   expect(new Set(r.state.staff.map(p => p.id)).size).toBe(7);
   const bad = JSON.parse(JSON.stringify(r.state)); bad.staff[0].d = 9; expect(SIM.valid(bad)).toBe(false);
   expect(SIM.tick(r.state, 600).length).toBeGreaterThan(0);
+});
+
+test('autopilot: off, assist, full — the XO builds a base by its doctrine, only with what the player could, never while away', () => {
+  const { SIM, PILOTS, DOCTRINES, XO_BEAT } = load(), S = SIM.create(T0, 17);
+  expect(S.auto).toEqual({ mode: 'assist', doc: 'balanced' }); expect(PILOTS).toEqual(['off', 'assist', 'full']);
+  expect(SIM.setPilot(S, 'off').ok).toBe(true); expect(S.ops.auto, 'off: no dispatcher either').toBe(false);
+  expect(SIM.tick(S, 600).filter(e => e.type === 'launch' || e.type === 'ordered')).toEqual([]);
+  expect(SIM.setPilot(S, 'nonsense').ok).toBe(false); expect(SIM.setDoctrine(S, 'nonsense').ok).toBe(false);
+  SIM.setPilot(S, 'assist'); expect(S.ops.auto).toBe(true);
+  const ev = SIM.tick(S, 3600); expect(ev.some(e => e.type === 'launch')).toBe(true); expect(ev.some(e => e.type === 'ordered'), 'assist builds nothing').toBe(false);
+  expect(S.cells.length).toBe(1);
+  // full: a base grows by itself
+  const run = (doc, hours, step) => { const G = SIM.create(T0, 17); SIM.setPilot(G, 'full'); SIM.setDoctrine(G, doc); let lo = 0, jobs = 0; const all = [];
+    for (let t = 0; t < hours * 3600; t += step) { all.push(...SIM.tick(G, step)); lo = Math.min(lo, G.res.money, G.res.mat); jobs = Math.max(jobs, G.cells.filter(c => c.job).length); } return { G, lo, jobs, all }; };
+  const a = run('balanced', 10, 60);
+  expect(a.G.cells.length, 'platforms after ten hours').toBeGreaterThanOrEqual(5);
+  expect(a.lo, 'never in debt').toBeGreaterThanOrEqual(0); expect(a.jobs).toBeLessThanOrEqual(2);
+  const ord = a.all.filter(e => e.type === 'ordered');
+  expect(ord.length).toBeGreaterThanOrEqual(a.G.cells.length - 1); expect(ord[0]).toEqual({ type: 'ordered', act: 'build', key: 'rig', i: -1, j: 0, lvl: 1 });
+  expect(a.G.cells.every(c => c.key !== 'refinery' || a.G.cells.some(x => x.key === 'rig')), 'requirements kept').toBe(true);
+  expect(SIM.valid(JSON.parse(JSON.stringify(a.G)))).toBe(true);
+  // the same whatever the step
+  const b = run('balanced', 10, 1800);
+  expect(b.G.cells.map(c => [c.i, c.j, c.key, c.lvl])).toEqual(a.G.cells.map(c => [c.i, c.j, c.key, c.lvl])); expect(b.G.rng).toBe(a.G.rng);
+  // doctrines pull different ways
+  const n = (R, k) => R.G.cells.filter(c => c.key === k).reduce((s, c) => s + Math.max(c.lvl, 1), 0), eco = run('economy', 24, 300), avi = run('aviation', 24, 300), def = run('defence', 24, 300);
+  expect(n(eco, 'rig')).toBeGreaterThanOrEqual(n(avi, 'rig')); expect(n(avi, 'helipad')).toBeGreaterThanOrEqual(n(eco, 'helipad'));
+  expect(n(def, 'defence')).toBeGreaterThanOrEqual(n(eco, 'defence')); expect(n(avi, 'helipad') + n(def, 'defence')).toBeGreaterThan(n(eco, 'helipad') + n(eco, 'defence'));
+  expect(Object.keys(DOCTRINES)).toEqual(['balanced', 'economy', 'aviation', 'defence']); expect(XO_BEAT % 5).toBe(0);
+  // time away: nothing is ordered
+  const W = SIM.create(T0, 17); SIM.setPilot(W, 'full'); W.res.money = 1e6; W.res.mat = 100;
+  const away = SIM.resume(W, T0 + 6 * 3600e3);
+  expect(away.events.filter(e => e.type === 'ordered')).toEqual([]); expect(W.cells.length).toBe(1);
+  expect(SIM.tick(W, 30).filter(e => e.type === 'ordered').length, 'back at the screen it orders at once').toBe(1);
 });

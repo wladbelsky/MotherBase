@@ -26,6 +26,7 @@ const RADIO = {
       case 'recovered': { const n = this.nm(S, e.id); return n ? `${n.name} is back on duty.` : null; }
       case 'promoted': { const n = this.nm(S, e.id); return n ? `${n.name} made ${GRADES[e.g - 1]}.` : null; }
       case 'dept': return `${DEPTS[e.d].name} is now level ${e.lvl}.`;
+      case 'ordered': return e.act === 'build' ? `XO: a ${DEFS[e.key].name.toLowerCase()} platform ordered.` : `XO: ${DEFS[e.key].name} going up to level ${e.lvl}.`;
     }
     return null;
   },

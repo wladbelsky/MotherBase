@@ -13,9 +13,10 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **stages 1–6 done — the scene, the models, the economy's core, saving, building, helicopters and contracts,
-the people.** The game can be played: build and upgrade platforms, helicopters fly contracts by themselves or by
-hand, recruits join the six departments, the radio feed tells what goes on. Time away, autopilot and music come later.
+Status: **stages 1–7 done — the scene, the models, the economy's core, saving, building, helicopters and contracts,
+the people, time away, the autopilot, several monitors.** The game can be played, or left to play itself
+(`autopilot: full`): platforms go up, helicopters fly contracts, recruits join the six departments, the radio feed
+tells what goes on, a summary greets whoever comes back. Music (raids) comes next.
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage show the screenshots and STOP. Move to the next stage only when the user says so.**
@@ -37,7 +38,9 @@ Commits and pushes only when asked. Update the status here when a stage is finis
    flights), the FLIGHTS card.
 6. **Personnel**: departments, the name generator, the roster, the radio feed — done: `js/staff.js` (in `SIM`),
    `js/radio.js`, the CREW card.
-7. **Offline catch-up, autopilot, the multi-monitor lock.**
+7. **Offline catch-up, autopilot, the multi-monitor lock** — done: the "while you were away" summary (`UI.welcome`),
+   `js/xo.js` (in `SIM`: modes and the executive officer), the leader lock and the followers' commands in `GAME`.
+   **Not yet seen in Wallpaper Engine**: whether its per-monitor instances really share one `localStorage`.
 8. **Music**: alert, raids, losses within the daily budget, rewards.
 9. **Cosmetics**: unlockable camouflage for everything (platforms, helicopters) and colour schemes chosen from a list
    (see "Cosmetics").
@@ -256,7 +259,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → save → game → helis → radio → ui → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → save → game → helis → radio → ui → spike → main`.
 
 | File | Contents |
 |---|---|
@@ -269,8 +272,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/sim.js` | **the economy, pure** (no THREE / DOM / Date / Math.random): `SIM_V`, `PROGRESSION`, `PRICE`, `REFINE`, `DEFS` (every module's numbers per level), `BASE` (a platform's base), `SIM`: `create`, reading (`at`, `level`, `count`, `sum`, `best`, `cap`, `rates`, `limit`, `offlineCap`), **`cost` / `time` / `need` / `missing`** (the only place the difficulty is applied), actions (`canBuild` / `build`, `canUpgrade` / `upgrade`, `buy`, `setProgression`, `setSell`), `tick`, `produce`, `resume`, `seen`, `valid`, `random` |
 | `js/ops.js` | **flight operations, part of `SIM`** (pure): `HELI` (the four types' factors), `CONTRACTS` (kinds), `UNLOAD` / `SERVICE` / `REPAIR` / `OPS_BEAT`, `PRIOS`; `SIM.opsInit`, `fleetSync`, `offer` / `fillBoard`, `fits`, **`sortie`** (what a contract comes to for a helicopter: the difficulty scales time and fuel, never the pay), `canDispatch` / `dispatch`, `setAuto` / `setPrio`, `opsNext` / `opsStep`, `credit`, `score` / `autoDispatch`, `staffCap`, `MIGRATE` |
 | `js/staff.js` | **the people, part of `SIM`** (pure): `DEPTS` (the six departments and what each one's level pays), `DEPT_OF` (a module's department), `GRADES`, `NAMES` / `CALLS` (the name pools: append-only), `CREW` (seats by helicopter), `WOUND`; `SIM.staffInit`, `enlist` / `assign` / `hire` / `intake`, `deptPts` / `deptLevel` / `deptMul` / `deptCheck`, `person` (a name from the seed), `status`, `promote`, `crewFor` / `crewBack`, `staffJob`, `staffBeat`, `MIGRATE[2]` |
-| `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
-| `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
+| `js/xo.js` | **the autopilot, part of `SIM`** (pure): `PILOTS` (off / assist / full), `DOCTRINES` (a weight per module), `XO_BEAT`, `XO_JOBS`; `SIM.pilotInit`, `setPilot`, `setDoctrine`, `xoSites`, `xoPlan` (what the XO would do next), `xoStep`, `MIGRATE[3]` |
+| `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `peek` (the newest slot, read without touching anything), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
+| `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, **`cmd(fn, …args)`** (every action of the player: a SIM action by name, `CMDS`), `prop` (a WE property applied when it changes), the instances' lock (`claim`, `beat`, `follow`, `post`, `leave`; `leader`, `id`), `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
 | `js/helis.js` | the models: `HELI_PAINT`, the parts (`hLoft` a body lofted through stations with glazing set in, `hLoftAt`, `hSkin`, `hSlab`, `hFin`, `hTube`, `hWheel`, `hRotor`, `hTailRotor`), `heliLight` / `heliMedium` / `heliHeavy` / `heliAttack`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`; the heavy one has `rotor2` → `blades2` / `disc2` and no tail rotor), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
 | `js/radio.js` | `RADIO`: the feed at the bottom — `text(S, e)` turns an event into a line with names, a queue shown a line every 1.4 s, three at most, 9 s each; stays when the interface fades |
 | `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market, flight operations, the crew: departments and the roster in pages), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
@@ -377,6 +381,34 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   line: grade, department, status, the day they came aboard). View-only.
 - The radio feed is outside the interface's fade: `#hud.away` hides every child but `#radio`.
 
+### Time away, the autopilot, several monitors (stage 7)
+- **Back after a while**: `GAME.away` (what `SIM.resume` returned) is summed up by `UI.welcome` in the `#away` panel
+  when at least `AWAY_MIN` 60 s were credited — money earned, stock changes, jobs finished, helicopters home,
+  recruits, and whether the cap cut it. It stays outside the interface's fade and is put away by a click or
+  `AWAY_SHOW` 40 s **after the first mouse movement** (nobody may be there when the wallpaper starts). The radio says
+  welcome once. Time away is passive: jobs finish, what was in the air comes home, nothing new takes off or is ordered.
+- **Autopilot** (`S.auto { mode, doc }`, `SIM_V` 4, `MIGRATE[3]`): `off` — nothing is done (the dispatcher off too);
+  `assist` (the default) — the dispatcher flies, the player builds; `full` — the XO also orders platforms and
+  upgrades. Changed on the command platform's card, by the WE properties `autopilot` / `doctrine`, or `?auto=` /
+  `?doctrine=`. **A property is applied when its value changes, not at every start** (`GAME.prop` remembers the last
+  one in `mb.prop.*`): WE sends every property at each start, and what was picked in the game must stay.
+- **The XO** (`xoStep`, every `XO_BEAT` 30 s of game time, never while away, at most `XO_JOBS` 2 jobs going): scores
+  everything that could be done — a module on the nearest free site, an upgrade — by the doctrine's weight over the
+  levels of that module already standing, cheaper things a little ahead; Command's own upgrade weighs in when the
+  platform limit is near. It saves up for the best unless something nearly as good (60 %) can be paid for now, buys
+  the materials it is short of at the market price, and only ever calls `SIM.build` / `upgrade` / `buy`: the same
+  prices, requirements and department gates as the player. An order is the event `ordered { act, key, i, j, lvl }`.
+- **Several instances over one storage** (WE runs one per monitor): the **leader** holds `mb.lock { id, t }` (a
+  heartbeat every `LOCK_BEAT` 1 s of real time), owns the state and writes the save. A **follower** loads the
+  leader's save (`SAVE.peek`) whenever its `seq` moves, runs the same `SIM` on its copy in between so its picture
+  keeps moving, never writes a slot, and sends its own clicks as `{ fn, args }` into `mb.cmd`; the leader carries out
+  those that are in `CMDS`. A heartbeat `LOCK_STALE` 6 s old → a follower takes the lead from the last save; a leader
+  leaving (`pagehide`) removes the lock. Both sides poll on the beat (no storage events relied on). Restore, import
+  and reset are the leader's. **Everything the player does goes through `GAME.cmd`** — a new action must be a `SIM`
+  method listed in `CMDS`, or a follower's click will not reach the game.
+- The tests hold the clock still, so a beat happens only when a test calls `GAME.beat(now)`; a second page over the
+  same storage is `new Wallpaper(page2).boot({ keep: true })`.
+
 ### How a platform goes up (stage 4)
 - **Building stages**: the builders wrap each thing that goes up as one step in `stg(() => { … })` — the jacket,
   the cellar deck, the main deck (`platformBase`), then each structure of the module, big ones first, the yard last.
@@ -424,7 +456,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 ## Running & testing
 - Browser preview: `python -m http.server 8769` in this folder → `http://localhost:8769/` (and `/showroom.html`). URL
   parameters: `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit` / `drift`, `?camspeed=3`, `?waves=150`, `?weather=storm` / `?wint=150`, `?bloom=0`,
-  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?base=` / `?lvl=` (above), `?spike` (the save-code overlay).
+  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?prog=long`, `?auto=full` / `?doctrine=economy`, `?base=` / `?lvl=` (above), `?spike` (the save-code overlay).
 - WE: "Open from File" → `project.json`.
 - Tests: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]` (Playwright in Docker, no
   local Node; `$env:SEED = N`). The harness (`tests/support/harness.js`): seeded `Math.random`, fixed date, no
@@ -435,7 +467,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=13`.
+  (WE's CEF caches aggressively). Current: `v=14`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

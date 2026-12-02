@@ -122,6 +122,7 @@ Object.assign(SIM, {
     this.fillBoard(S);
     this.staffBeat(S, ev);                               // the wounded mend, the reserve comes aboard (js/staff.js)
     if (S.ops.auto && !offline) this.autoDispatch(S, ev);
+    if (!offline) this.xoStep(S, ev);                      // the autopilot's orders (js/xo.js)
   },
   credit(S, r, ev) {
     if (r.money) { S.res.money += r.money; S.stats.earned += r.money; }

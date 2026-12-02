@@ -75,6 +75,13 @@ const SAVE = {
     const state = this.migrated(best.state);
     return { state, from, recovered, migrated: state.v !== v0 };
   },
+  /* the newest slot that checks out, read without touching anything (a follower watching the leader's save): { seq, at, state } or null */
+  peek(valid) {
+    if (!this.store) return null;
+    const e = [this.read(this.P + 'a'), this.read(this.P + 'b')].filter(Boolean).sort((a, b) => b.seq - a.seq)[0]; if (!e) return null;
+    const state = this.migrated(e.state); if (!state || (valid && !valid(state))) return null;
+    this.seq = Math.max(this.seq, e.seq); return { seq: e.seq, at: e.at, state };
+  },
   needsMigration(S) { return !!this.MIGRATIONS[S.v]; },
   migrated(S) { let s = S; try { while (s && this.MIGRATIONS[s.v]) { const v = s.v; s = this.MIGRATIONS[v](JSON.parse(JSON.stringify(s))); if (!s || s.v === v) break; } } catch (e) { return null; } return s; },   // a state a migration chokes on is a broken one
   /* keep the unreadable slots as they are under another name */

@@ -13,13 +13,13 @@ const fs = require('fs');
 const SEED = Number(process.env.SEED || 1);
 if (!Number.isInteger(SEED)) throw new Error(`SEED must be an integer, got '${process.env.SEED}'`);
 
-function initScript({ seed, we }) {
+function initScript({ seed, we, keep }) {
   let s = seed >>> 0;                                            // mulberry32
   Math.random = () => {
     s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  try { if (!sessionStorage.getItem('__t_boot')) { localStorage.clear(); sessionStorage.setItem('__t_boot', '1'); } } catch (e) { /* no storage */ }
+  try { if (!keep && !sessionStorage.getItem('__t_boot')) { localStorage.clear(); sessionStorage.setItem('__t_boot', '1'); } } catch (e) { /* no storage */ }   // keep: a second page over the same storage (another monitor)
   window.requestAnimationFrame = () => 0;                        // no frame loop: tests step the simulation themselves
   if (we) window.wallpaperRegisterAudioListener = cb => { window.__audio = cb; };
   // in the page: __t.sim(sec) steps the world, __t.render() draws one frame as three's animation loop would
@@ -42,10 +42,10 @@ function initScript({ seed, we }) {
 class Wallpaper {
   constructor(page, errors) { this.page = page; this.errors = errors; this.installed = false; }
   /* load the wallpaper; query e.g. '?hour=0' */
-  async boot({ seed = SEED, we = true, query = '', time = '2026-06-21T12:00:00Z', splash = false } = {}) {
+  async boot({ seed = SEED, we = true, query = '', time = '2026-06-21T12:00:00Z', splash = false, keep = false } = {}) {
     if (!this.installed) {
       await this.page.clock.setFixedTime(new Date(time));
-      await this.page.addInitScript(initScript, { seed, we });
+      await this.page.addInitScript(initScript, { seed, we, keep });
       this.installed = true;
     }
     if (!/[?&]gl=/.test(query)) query += (query ? '&' : '?') + 'gl=webgl2';
@@ -83,4 +83,4 @@ const test = base.test.extend({
   }
 });
 
-module.exports = { test, expect: base.expect, SEED };
+module.exports = { test, expect: base.expect, SEED, Wallpaper };

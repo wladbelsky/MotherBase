@@ -18,6 +18,8 @@ if (QS.has('camspeed')) CFG.camSpeed = parseFloat(QS.get('camspeed'));
 if (QS.has('waves')) CFG.waves = parseFloat(QS.get('waves'));
 if (QS.has('weather')) CFG.weather = QS.get('weather');
 if (QS.has('prog')) CFG.progression = QS.get('prog');
+if (QS.has('auto')) CFG.autopilot = QS.get('auto');
+if (QS.has('doctrine')) CFG.doctrine = QS.get('doctrine');
 if (QS.has('wint')) CFG.weatherInt = parseFloat(QS.get('wint'));
 if (QS.has('bloom')) CFG.bloom = QS.get('bloom') !== '0';
 if (QS.has('shadows')) CFG.shadows = QS.get('shadows') !== '0';
@@ -41,6 +43,8 @@ window.wallpaperPropertyListener = {
     if (has('hudscale')) { CFG.hudScale = p.hudscale.value; document.getElementById('hud').style.setProperty('--hs', CFG.hudScale / 100); }
     if (has('hudautohide')) CFG.hudHide = p.hudautohide.value ? 15 : 0;
     if (has('progression')) { CFG.progression = p.progression.value; if (GAME.on) GAME.setProgression(CFG.progression); }
+    if (has('autopilot')) { CFG.autopilot = p.autopilot.value; if (GAME.on) GAME.prop('autopilot', CFG.autopilot, 'setPilot'); }
+    if (has('doctrine')) { CFG.doctrine = p.doctrine.value; if (GAME.on) GAME.prop('doctrine', CFG.doctrine, 'setDoctrine'); }
     if (has('savecode')) SPIKE.code(p.savecode.value);
     if (has('spike')) SPIKE.show(p.spike.value);
     applySettings();
@@ -88,7 +92,7 @@ function init() {
   WEATHER.init(scene); WEATHER.setKind(CFG.weather); WEATHER.intensity = CFG.weatherInt / 100;
   if (WEATHER.kind !== 'auto') Object.assign(WEATHER.cur, WEATHER.tgt);   // a chosen weather is there from the first frame
   // a test layout (?base=) shows models only; otherwise the game: its save decides what stands
-  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else { GAME.init(Date.now()); UI.init(); RADIO.init(); }
+  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else { GAME.init(Date.now()); RADIO.init(); UI.init(); }
 
   ready = true;
   window.addEventListener('resize', resize);

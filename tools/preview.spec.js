@@ -85,3 +85,21 @@ test('ui crew', async ({ wp }) => {
   await wp.page.click('#card .row[data-d="1"]'); await wp.page.click('#card [data-act="page"][data-p="1"]');
   await wp.snap('test-results/ui-crew-roster.jpg');
 });
+
+// back after a night: the summary; a base the XO built by itself in a day
+test('ui away', async ({ wp }) => {
+  await wp.boot({ query: '?hour=8&az=130' });
+  await wp.run(() => { const S = GAME.S; S.res.money = 1e5; S.res.mat = 1e4; GAME.build(1, 0, 'rig'); GAME.build(0, 1, 'quarters'); GAME.build(-1, 0, 'helipad'); __t.sim(8); S.res.money = 2100; S.res.mat = 60; GAME.save(Date.now(), true); });
+  await wp.page.clock.setFixedTime(new Date('2026-06-21T19:40:00Z'));
+  await wp.reload(); await wp.sim(3);
+  fs.mkdirSync('test-results', { recursive: true });
+  await wp.snap('test-results/ui-away.jpg');
+});
+test('ui xo', async ({ wp }) => {
+  await wp.boot({ query: '?hour=17&az=140&auto=full' });
+  await wp.run(() => { for (let k = 0; k < 24 * 12; k++) SIM.tick(GAME.S, 300); GAME.sync(); __t.sim(40); });   // a day, in the state alone: the scene follows at the end
+  const p = await wp.run(() => { __t.render(); const v = new V3(0, MAIN_Y, 0).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });
+  await wp.page.mouse.click(p.x, p.y);
+  fs.mkdirSync('test-results', { recursive: true });
+  await wp.snap('test-results/ui-xo.jpg');
+});

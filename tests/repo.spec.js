@@ -1,0 +1,21 @@
+// Repository consistency: the cache-buster, the script order documented in CLAUDE.md, the vendored three.js
+const fs = require('fs'), path = require('path');
+const { test, expect } = require('@playwright/test');
+const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
+
+test('every script and stylesheet carries the same cache-buster, the one CLAUDE.md names', () => {
+  const vs = [...read('index.html').matchAll(/(?:src|href)="[^"]+\?v=(\d+)"/g)].map(m => m[1]);
+  expect(vs.length).toBeGreaterThan(5);
+  expect(new Set(vs).size, 'one version on all tags').toBe(1);
+  expect(read('CLAUDE.md')).toContain('Current: `v=' + vs[0] + '`');
+});
+
+test('CLAUDE.md lists the scripts in the order index.html loads them', () => {
+  const order = [...read('index.html').matchAll(/src="js\/([\w-]+)\.js/g)].map(m => m[1]).filter(n => n !== 'three.min');
+  expect(read('CLAUDE.md')).toContain('`' + order.join(' → ') + '`');
+});
+
+test('the vendored three.js is the version in package.json', () => {
+  const v = JSON.parse(read('package.json')).devDependencies.three;
+  expect(read('js/three.min.js').slice(0, 200)).toContain('(' + v + ')');
+});

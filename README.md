@@ -2,9 +2,22 @@
 
 An idle game as a live wallpaper for Wallpaper Engine: an offshore base on oil platforms that grows over weeks.
 Helicopters fly contracts and bring back money, materials and people; new platforms and modules are built with what
-they earn. Isometric three.js scene, progress kept in `localStorage` with backups.
+they earn. Isometric three.js scene (WebGPU, WebGL 2 fallback), progress kept in `localStorage` with backups.
 
-Status: design concept only, no game code yet. The design and the staged plan are in [CLAUDE.md](CLAUDE.md).
+![The base](screenshots/base.jpg)
+![Day](screenshots/day.jpg)
+![Night](screenshots/night.jpg)
 
-Note: a local project and its Workshop copy have separate storage in Wallpaper Engine — progress moves between them
-only through the save export / import.
+**Status:** the scene and the models (stages 1–2 of 9): the sea, day and night, the camera, eleven kinds of platform
+at three levels each. No game yet — no economy, interface, helicopters or saving. The design and the staged plan are
+in [CLAUDE.md](CLAUDE.md).
+
+## Looking at it
+- Wallpaper Engine: "Open from File" → `project.json`.
+- Browser: `python -m http.server 8769` in this folder, then `http://localhost:8769/`.
+  `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit`; `?base=demo&lvl=3` shows every module, `?base=row:rig` one module
+  at its three levels; `http://localhost:8769/showroom.html` one model at a time.
+- Tests: `powershell -ExecutionPolicy Bypass -File tools/test.ps1` (Docker).
+
+Note: a local project and its Workshop copy have separate storage in Wallpaper Engine — progress will move between
+them only through the save export / import.

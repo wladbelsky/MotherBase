@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motherbase — showroom</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fa3b4; font: 12px/1.5 Consolas, 'Courier New', monospace; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #ui { position: fixed; left: 10px; top: 10px; right: 10px; }
+  #ui button { font: inherit; margin: 0 4px 4px 0; padding: 3px 9px; background: rgba(10,18,32,.75); color: #e0b45a; border: 1px solid rgba(224,180,90,.5); cursor: pointer; }
+  #ui button.on { background: #e0b45a; color: #0a1220; }
+  #info { position: fixed; left: 10px; bottom: 10px; padding: 3px 9px; background: rgba(10,18,32,.75); color: #cfd6dc; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"></div><div id="info"></div>
+<script src="js/three.min.js?v=2"></script>
+<script src="js/core.js?v=2"></script>
+<script src="js/models.js?v=2"></script>
+<script src="js/platform.js?v=2"></script>
+<script src="js/modules.js?v=2"></script>
+<script src="js/showroom.js?v=2"></script>
+</body>
+</html>

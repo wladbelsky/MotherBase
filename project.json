@@ -1,0 +1,127 @@
+{
+	"title": "Motherbase",
+	"description": "An idle game as a live wallpaper: an offshore base on oil platforms that grows over weeks. Isometric view, time of day follows your PC clock.",
+	"file": "index.html",
+	"ratingsex": "none",
+	"ratingviolence": "none",
+	"type": "web",
+	"version": 1,
+	"visibility": "private",
+	"tags": [
+		"Game"
+	],
+	"general": {
+		"supportsaudioprocessing": true,
+		"properties": {
+			"schemecolor": {
+				"order": 0,
+				"text": "ui_browse_properties_scheme_color",
+				"type": "color",
+				"value": "0.11 0.35 0.51"
+			},
+			"zoom": {
+				"order": 1,
+				"text": "Camera zoom, %",
+				"type": "slider",
+				"min": 50,
+				"max": 250,
+				"value": 100
+			},
+			"cameramode": {
+				"order": 2,
+				"text": "Camera",
+				"type": "combo",
+				"value": "static",
+				"options": [
+					{ "label": "Static", "value": "static" },
+					{ "label": "Orbit", "value": "orbit" },
+					{ "label": "Drift (sways)", "value": "drift" }
+				]
+			},
+			"cameraangle": {
+				"order": 3,
+				"text": "Camera angle, °",
+				"type": "slider",
+				"min": 0,
+				"max": 359,
+				"value": 135
+			},
+			"rotationspeed": {
+				"order": 4,
+				"text": "Rotation speed, °/s",
+				"type": "slider",
+				"min": 0.2,
+				"max": 10,
+				"value": 1,
+				"fraction": true,
+				"precision": 1,
+				"condition": "cameramode.value != 'static'"
+			},
+			"rotationdirection": {
+				"order": 5,
+				"text": "Rotation direction",
+				"type": "combo",
+				"value": "1",
+				"condition": "cameramode.value == 'orbit'",
+				"options": [
+					{ "label": "Clockwise", "value": "1" },
+					{ "label": "Counter-clockwise", "value": "-1" }
+				]
+			},
+			"timemode": {
+				"order": 6,
+				"text": "Time of day",
+				"type": "combo",
+				"value": "real",
+				"options": [
+					{ "label": "PC clock", "value": "real" },
+					{ "label": "Fixed hour", "value": "fixed" }
+				]
+			},
+			"fixedhour": {
+				"order": 7,
+				"text": "Hour",
+				"type": "slider",
+				"min": 0,
+				"max": 23.5,
+				"value": 12,
+				"fraction": true,
+				"precision": 1,
+				"condition": "timemode.value == 'fixed'"
+			},
+			"waveheight": {
+				"order": 20,
+				"text": "Wave height, %",
+				"type": "slider",
+				"min": 0,
+				"max": 250,
+				"value": 100
+			},
+			"shadows": {
+				"order": 40,
+				"text": "Shadows",
+				"type": "bool",
+				"value": true
+			},
+			"bloom": {
+				"order": 41,
+				"text": "Bloom",
+				"type": "bool",
+				"value": true
+			},
+			"spike": {
+				"order": 90,
+				"text": "Save code test (stage 1 spike)",
+				"type": "bool",
+				"value": false
+			},
+			"savecode": {
+				"order": 91,
+				"text": "Save code",
+				"type": "textinput",
+				"value": "",
+				"condition": "spike.value == true"
+			}
+		}
+	}
+}

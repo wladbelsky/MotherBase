@@ -1,0 +1,27 @@
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0a1220; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* start-up splash (hidden by main.js once the shaders are warm; the 20 s fallback hides it even if scripts fail) */
+#splash {
+  position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: radial-gradient(ellipse at center, #10233a 0%, #0a1220 70%); color: #e0b45a;
+  font: 13px/1.4 Consolas, 'Lucida Console', 'Courier New', monospace; letter-spacing: .25em; user-select: none;
+  transition: opacity .6s; animation: splashFailsafe .6s 20s forwards;
+}
+#splash .t { font-size: 22px; font-weight: bold; letter-spacing: .3em; text-shadow: 0 0 14px rgba(224,180,90,.45); }
+#splash .s { opacity: .75; animation: splashBlink 1.2s steps(2) infinite; }
+#splash .bar { width: 260px; height: 3px; background: rgba(224,180,90,.15); overflow: hidden; }
+#splash .bar i { display: block; height: 100%; background: #e0b45a; transform-origin: left; animation: splashBar 3.2s ease-out forwards; }
+#splash.off { opacity: 0; pointer-events: none; }
+@keyframes splashBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes splashBlink { 50% { opacity: .35; } }
+@keyframes splashFailsafe { to { opacity: 0; visibility: hidden; } }
+
+/* stage 1 spike overlay (js/spike.js) */
+#spike {
+  position: fixed; left: 18px; top: 18px; z-index: 20; padding: 10px 12px; min-width: 380px; color: #e0b45a;
+  font: 12px/1.4 Consolas, 'Lucida Console', 'Courier New', monospace; background: rgba(8,14,20,.85); border: 1px solid rgba(224,180,90,.45); border-radius: 4px;
+}
+#spike .btns { display: flex; gap: 8px; margin: 8px 0; }
+#spike button { font: inherit; color: inherit; background: rgba(224,180,90,.12); border: 1px solid rgba(224,180,90,.5); padding: 4px 10px; cursor: pointer; }
+#spike pre { margin: 0; white-space: pre-wrap; color: #cfd6dc; }

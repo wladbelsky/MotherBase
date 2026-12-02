@@ -13,15 +13,17 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **design concept only, no game code yet.**
+Status: **stages 1–2 done — the scene and the models. No game yet** (no economy, UI, helicopters, saving).
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage show the screenshots and STOP. Move to the next stage only when the user says so.**
 Commits and pushes only when asked. Update the status here when a stage is finished.
 
-1. **Scene**: water, one platform, camera (static / orbit), day and night. A spike in Wallpaper Engine: does the
-   clipboard work, how long may a text property be (see "Save and backup") — not started.
-2. **Platform kit and module models** (3 levels each), showroom.
+1. **Scene**: water, one platform, camera (static / orbit / drift), day and night — done. The spike in Wallpaper
+   Engine (does the clipboard work, how long may a text property be: see "Save and backup") is built (`js/spike.js`,
+   properties `spike` / `savecode`) but **not yet run in WE by the user**; remove it once answered.
+2. **Platform kit and module models**: the kit (`js/platform.js`), 11 modules × 3 levels (`js/modules.js`), the grid,
+   gangways, the camera framing the base, `showroom.html` — done.
 3. **`SIM` core and saving**: A/B slots, snapshots, migrations — tests without graphics.
 4. **Building**: ghost sites, cards, the construction animation, the top bar.
 5. **Helicopters, contracts, unloading, the dispatcher.**
@@ -168,10 +170,47 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - A local project and its Workshop copy have separate storage: progress moves only through export (in the README).
 - Resetting progress: a property + a confirmation in the scene, a snapshot taken first.
 
-## Stack (planned)
-- CarrierWallpaper's: plain JS, `'use strict'` classic scripts sharing global scope, no build step; three.js — **the
-  latest at the start of stage 1** (check npm; CarrierWallpaper is on r187), vendored as `js/three.min.js` built by
-  `tools/build_three.*`; `WebGPURenderer` + TSL node materials, WebGL 2 as the fallback backend.
+## Stack & layout
+- CarrierWallpaper's: plain JS, `'use strict'` classic scripts sharing **global** scope (no modules; top-level names
+  unique across files), no build step. three.js **r187** (0.187.0, the latest on npm at the start, 2026-12) vendored
+  as `js/three.min.js` — CarrierWallpaper's bundle (`three/webgpu` + `THREE.TSL` + `THREE.bloom` +
+  `THREE.ClusteredLighting`), rebuilt by `tools/build_three.ps1`; never edit it. `WebGPURenderer` + TSL node
+  materials, WebGL 2 as the fallback backend (`?gl=webgl2`).
+- The look is CarrierWallpaper's: `THREE.ColorManagement.enabled = false`, linear output, **every light intensity
+  × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
+- **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
+  (k / S, amplitude × S: the same slopes, so the same shading).
+- Load order: `core → models → effects → platform → modules → spike → main`.
+
+| File | Contents |
+|---|---|
+| `js/core.js` | utils, `CFG`, waves (`WAVE`, `waveH`, TSL `waveNodes`), sun position, sky palette `SKY_KEYS`, canvas textures `TEX` |
+| `js/models.js` | mesh helpers (`M`, `box`, `cyl`, `taper`, `prism`, `strut`, `deckLine`, `deckRing`, `markMat`), `mergeStatic`, `disposeTree`, the model tree (`node`, `mark`, `modelDone`), lights as point sprites (`pointSprites`, `navLights`, `NAV_MATS`) |
+| `js/effects.js` | `SpriteFX` (flame, smoke), `Foam`, `flicker` |
+| `js/platform.js` | **the kit**: `PAL`, `DECK_HALF` / `MAIN_Y` / `CELLAR_Y` / `GRID`, `KIT` (the lights, flares and pads of the platform being built: `flood()`, `redLight()`), `WIN_LIT`; parts `lattice`, `jacket`, `deckSlab`, `railing`, `stairs`, `block`, `roofPlant`, `tower`, `helideck`, `padMarks`, `crossMark`, `crane`, `gantry`, `derrick`, `flareBoom`, `stack`, `mast`, `radar`, `radome`, `dishBig`, `lifeboat`, `container`, `stackYard`, `vessel`, `tankV`, `sphereTank`, `column`, `shed`, `hangar`, `windsock`, `turret`, `launcher`, `boat`, `pier`; `buildBridge`, `platformBase` |
+| `js/modules.js` | `MODULES[key] = { name, build(g, deck, lvl, o) }` (command, rig, refinery, storage, helipad, quarters, workshop, comms, medbay, defence, dock), `buildPlatform(key, lvl, o)` → `{ group, key, lvl, legs, flares, pads, cranes, radars, dishes, turrets, navMats }`, `disposePlatform` |
+| `js/spike.js` | the stage 1 save-code spike (temporary) |
+| `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
+| `js/showroom.js`, `showroom.html` | one module on a plain background: buttons for module, level, view, night; `SHOW.info` |
+| `project.json` | Wallpaper Engine: title, properties (`applyUserProperties` in main.js reads each) |
+| `tests/`, `tools/test.ps1` | Playwright in Docker (SwiftShader, WebGL 2 backend); `tools/preview.spec.js` renders the review sheets |
+
+### How the models work
+- A platform = `platformBase` (jacket, cellar deck, main deck) + a module's `build`. **A new module is an entry in
+  `MODULES`; a level differs only in what `build` puts down.** Parts take the node to build into; a builder hangs
+  static nodes (`node(g, name)`) for what never moves and the kit makes **dynamic nodes by name** for what does:
+  `crane`, `radar`, `dish`, `turret` → `gun`. `buildPlatform` finds them by name and `updatePlatform` moves them.
+- `modelDone` merges every static mesh by material kind (colours baked into vertices: **never change an `M()`
+  material's colour at runtime**) — a platform is ~10–30 draw calls. Lit windows are the one shared `WIN_LIT`
+  (`userData.own`: kept out of the vertex-colour merge; its emissive follows the dusk).
+- Lights are point sprites collected while building (`KIT.flood` / `red` / `green`) and owned by the platform
+  (`P.navMats`, taken out of `NAV_MATS` by `disposePlatform`). Real lights are a **fixed set** (one flare
+  `PointLight`, two deck `SpotLight`s at the first platform, zero by day): the set must not change on WebGL 2;
+  lights for every platform wait for the clustered lighting (`THREE.ClusteredLighting`, WebGPU).
+- The grid: cell (i, j) at x = i·`GRID`, z = j·`GRID` (56 m; decks are 40 m, gangways 16 m). `linkBase` rebuilds the
+  gangways and `BOUNDS` (the camera's target and frame height). **The dock's pier takes its +z side**: no gangway
+  there (stage 4 must not offer that site). The command platform carries the base's first small well (`o.well`).
+- Test layouts: `?base=demo&lvl=2` (every module), `?base=row:rig` (one module, levels 1–3), `?base=one:dock&lvl=3`.
 - **Reuse from `../CarrierWallpaper`**: the water (`WAVE` / `waveH` / `waveNodes` in `js/core.js`, `buildWater` in
   `js/main.js`), `Foam`, `Splashes`, `GLOW`, `SpriteFX`, `Tracers` (`js/effects.js`), the weather (`js/weather.js`),
   audio analysis and the arming latch (`updateArming`, `onBeat` in `js/main.js`), the radio feed (`RADIO`,
@@ -186,7 +225,21 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - New against the siblings: the scene changes for good (building) → re-merge only the platform that changed; a turning
   camera → check `fitShadow` and the clustered lights at any azimuth.
 
+## Running & testing
+- Browser preview: `python -m http.server 8769` in this folder → `http://localhost:8769/` (and `/showroom.html`). URL
+  parameters: `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit` / `drift`, `?camspeed=3`, `?waves=150`, `?bloom=0`,
+  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?base=` / `?lvl=` (above), `?spike` (the save-code overlay).
+- WE: "Open from File" → `project.json`.
+- Tests: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]` (Playwright in Docker, no
+  local Node; `$env:SEED = N`). The harness (`tests/support/harness.js`): seeded `Math.random`, fixed date, no
+  `requestAnimationFrame` (time advances through `wp.sim(sec)`), `__t.render()` draws a frame as three's animation
+  loop would, `wp.shot(file)` saves it. Run them after a change.
+- Review sheets: `tools/test.ps1 -c tools/preview.config.js [-g "screens|base|row"]` → `test-results/*.jpg`.
+- `repo.spec.js` checks the cache-buster, the load order line above and the three.js version.
+
 ## Rules / conventions
+- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
+  (WE's CEF caches aggressively). Current: `v=2`.
 - Personal git identity in this repo (`wladbelsky`, set locally). No remote yet. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

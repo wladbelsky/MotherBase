@@ -1,0 +1,357 @@
+'use strict';
+/* ===== Scene, camera, time of day, main loop, Wallpaper Engine properties ===== */
+let scene, camera, renderer, sunLight, hemi, water, waterUniforms;
+let flareLight, floods = [];
+/* The base: platforms on a grid (cell i, j → x = i·GRID, z = j·GRID), gangways between neighbours */
+const PLATFORMS = [], BRIDGES = [], BOUNDS = { cx: 0, cz: 0, span: 40, viewH: 125 };
+const FX = {};
+let T = 0, paused = false, fpsLimit = 0, lastMs = 0, ready = false, shadersReady = false;
+const ENV = { elev: 30, lightsOn: 0, night: 0, ppu: 10, viewH: 125, smokeTint: new THREE.Color(0xbbbbbb) };
+
+/* ---- URL test parameters (browser preview) ---- */
+const QS = new URLSearchParams(location.search);
+if (QS.has('hour')) { CFG.timeMode = 'fixed'; CFG.fixedHour = parseFloat(QS.get('hour')); }
+if (QS.has('zoom')) CFG.zoom = parseFloat(QS.get('zoom'));
+if (QS.has('az')) CFG.camAngle = parseFloat(QS.get('az'));
+if (QS.has('cam')) CFG.camMode = QS.get('cam');
+if (QS.has('camspeed')) CFG.camSpeed = parseFloat(QS.get('camspeed'));
+if (QS.has('waves')) CFG.waves = parseFloat(QS.get('waves'));
+if (QS.has('bloom')) CFG.bloom = QS.get('bloom') !== '0';
+if (QS.has('shadows')) CFG.shadows = QS.get('shadows') !== '0';
+
+/* ---- Wallpaper Engine properties ---- */
+window.wallpaperPropertyListener = {
+  applyUserProperties(p) {
+    const has = k => p[k] !== undefined && p[k] !== null;
+    if (has('zoom')) CFG.zoom = p.zoom.value;
+    if (has('cameramode')) CFG.camMode = p.cameramode.value;
+    if (has('cameraangle')) { CFG.camAngle = p.cameraangle.value; camAz = CFG.camAngle * DEG; camT = 0; }
+    if (has('rotationspeed')) CFG.camSpeed = p.rotationspeed.value;
+    if (has('rotationdirection')) CFG.camDir = parseInt(p.rotationdirection.value, 10) || 1;
+    if (has('timemode')) CFG.timeMode = p.timemode.value;
+    if (has('fixedhour')) CFG.fixedHour = p.fixedhour.value;
+    if (has('waveheight')) CFG.waves = p.waveheight.value;
+    if (has('shadows')) CFG.shadows = p.shadows.value;
+    if (has('bloom')) CFG.bloom = p.bloom.value;
+    if (has('savecode')) SPIKE.code(p.savecode.value);
+    if (has('spike')) SPIKE.show(p.spike.value);
+    applySettings();
+  },
+  applyGeneralProperties(p) { if (p.fps !== undefined) fpsLimit = p.fps; },
+  setPaused(v) { paused = v; }
+};
+function applySettings() {
+  if (!ready) return;
+  sunLight.castShadow = CFG.shadows;
+  updatePipeline();
+  updateCamera(); updateEnvironment();
+}
+
+/* ---- init ---- */
+function init() {
+  const canvas = document.getElementById('c');
+  // WebGPU where the browser has it, WebGL 2 otherwise (or with ?gl=webgl2): the same node materials either way
+  renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: QS.get('gl') === 'webgl2' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // hex colours as they are (see core.js)
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x9fc0da, 300, 800);
+  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, CAM_D * 4.5);
+  initPipeline();
+
+  hemi = new THREE.HemisphereLight(0xffffff, 0x333333, 0.6); scene.add(hemi);
+  sunLight = new THREE.DirectionalLight(0xffffff, 1);
+  sunLight.castShadow = CFG.shadows;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  Object.assign(sunLight.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: -900, far: 2700 });   // bounds: fitShadow()
+  sunLight.shadow.bias = -0.0006; sunLight.shadow.normalBias = 0.08;
+  scene.add(sunLight); scene.add(sunLight.target);
+
+  buildWater();
+  /* A fixed set of lights (WebGL 2: a change in the set recompiles every lit material): the glow of the first flare
+     and two floodlights over the first platform's deck, dark by day at zero intensity. Lights for every platform
+     come with the clustered lighting (later stage). */
+  flareLight = new THREE.PointLight(0xff9040, 0, 150, 1); scene.add(flareLight);
+  for (let i = 0; i < 2; i++) { const l = new THREE.SpotLight(0xffe0b0, 0, 90, 0.75, 0.6, 0); scene.add(l); scene.add(l.target); floods.push(l); }
+
+  FX.flame = new SpriteFX(scene, TEX.flash, THREE.AdditiveBlending, 500);
+  FX.smoke = new SpriteFX(scene, TEX.smoke, THREE.NormalBlending, 500, true);
+  FX.foam = new Foam(scene, 9000);
+  layoutBase(QS.get('base') || 'start', clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3));
+
+  ready = true;
+  window.addEventListener('resize', resize);
+  applySettings(); resize(); updateEnvironment();
+  for (let i = 0; i < 200; i++) step(0.05);   // the sea and the flare already in motion when the splash lifts
+  T = 0;
+  // three's own animation loop: it also advances the node frame (shadow maps and other per-frame nodes update once per frame)
+  const start = () => { shadersReady = true; renderer.setAnimationLoop(frame); };
+  renderer.init().then(() => { GPU.webgpu = !!renderer.backend.isWebGPUBackend; return warmShaders(); }).then(start, e => {
+    console.error('renderer could not start', e); const s = document.querySelector('#splash .s'); if (s) s.textContent = 'NO WEBGPU / WEBGL 2 — CANNOT RENDER';
+  });
+}
+const GPU = { webgpu: false };   // the backend WebGPURenderer ended up with (set once renderer.init() is done)
+/* Shader warm-up: compileAsync instead of compiling everything on the first render. compile() only walks visible
+   objects: everything hidden is shown during its synchronous part. */
+let shadersAll = false;
+async function warmShaders() {
+  const hidden = []; scene.traverse(o => { if (!o.visible) hidden.push(o); });
+  hidden.forEach(o => { o.visible = true; });
+  let p; try { p = PIPE.on ? PIPE.scene.compileAsync(renderer) : renderer.compileAsync(scene, camera); } finally { hidden.forEach(o => { o.visible = false; }); }
+  await p.catch(e => { console.warn('shader warm-up failed', e); });
+  shadersAll = true;
+}
+
+/* ---- the base ---- */
+function addPlatform(key, lvl, i, j, o) {
+  const P = buildPlatform(key, lvl, o); P.i = i; P.j = j;
+  P.group.position.set(i * GRID, 0, j * GRID); scene.add(P.group); P.group.updateMatrixWorld(true);
+  P.flares.forEach(f => f.p.add(P.group.position)); P.legs = P.legs.map(l => [l[0] + i * GRID, l[1] + j * GRID, l[2]]);
+  PLATFORMS.push(P); return P;
+}
+function removePlatform(P) { disposePlatform(P); PLATFORMS.splice(PLATFORMS.indexOf(P), 1); }
+/* gangways between every two platforms a cell apart (rebuilt whole: a few small meshes); the dock's +z side stays free */
+function linkBase() {
+  for (const b of BRIDGES) { b.removeFromParent(); disposeTree(b); } BRIDGES.length = 0;
+  const at = (i, j) => PLATFORMS.find(p => p.i === i && p.j === j);
+  for (const P of PLATFORMS) for (const [di, dj] of [[1, 0], [0, 1]]) {
+    if (!at(P.i + di, P.j + dj) || (dj && P.key === 'dock')) continue;
+    const b = buildBridge(); b.position.copy(P.group.position); if (dj) b.rotation.y = -Math.PI / 2; scene.add(b); BRIDGES.push(b);
+  }
+  // the extent: what the camera frames and looks at
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const P of PLATFORMS) { x0 = Math.min(x0, P.i); x1 = Math.max(x1, P.i); z0 = Math.min(z0, P.j); z1 = Math.max(z1, P.j); }
+  BOUNDS.cx = (x0 + x1) / 2 * GRID; BOUNDS.cz = (z0 + z1) / 2 * GRID;
+  BOUNDS.span = Math.hypot((x1 - x0) * GRID + 40, (z1 - z0) * GRID + 40) / Math.SQRT2;
+  BOUNDS.viewH = Math.max(125, 62 + BOUNDS.span * 1.02);
+  CAM_TGT.set(BOUNDS.cx, 22, BOUNDS.cz);
+  const c = PLATFORMS[0].group.position;
+  [[-18, 16, 18, 4, 6], [20, 20, 6, 4, -6]].forEach(([x, y, z, tx, tz], k) => { floods[k].position.set(c.x + x, MAIN_Y + y, c.z + z); floods[k].target.position.set(c.x + tx, MAIN_Y, c.z + tz); });
+  const f = PLATFORMS.map(p => p.flares[0]).find(Boolean); flareLight.visible = true; flareLight.userData.on = !!f; if (f) flareLight.position.copy(f.p);
+  if (ready) updateCamera();
+}
+/* the base at start-up. 'start': the game's first platform; test layouts (?base=): 'demo' every module on a grid at
+   ?lvl, 'row:<key>' one module at its three levels, 'one:<key>' one platform at ?lvl */
+function layoutBase(spec, lvl) {
+  while (PLATFORMS.length) removePlatform(PLATFORMS[0]);
+  const [kind, key] = spec.split(':');
+  if (kind === 'row' && MODULES[key]) for (let l = 1; l <= 3; l++) addPlatform(key, l, l - 2, 0, { well: false });
+  else if (kind === 'one' && MODULES[key]) addPlatform(key, lvl, 0, 0, {});
+  else if (kind === 'demo') {
+    const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1] };
+    for (const k of MODULE_KEYS) addPlatform(k, lvl, cells[k][0], cells[k][1], {});
+  } else addPlatform('command', 1, 0, 0, {});
+  linkBase();
+}
+
+/* ---- render pipeline: the scene pass plus bloom (CFG.bloom: glow around what is brighter than the threshold — the
+   flare, lights at night — and a highlight roll-off, so bright things fade to white instead of clipping).
+   Off: plain renderer.render. ---- */
+const PIPE = { on: false, key: null, rp: null, scene: null, bloom: null };
+function initPipeline() {
+  PIPE.scene = THREE.TSL.pass(scene, camera);                            // MSAA like the canvas (renderer.samples)
+  PIPE.rp = new THREE.RenderPipeline(renderer);
+}
+function updatePipeline() {   // after a property change; a new combination compiles its passes on the next frame
+  const key = CFG.bloom ? 'b' : '';
+  if (key === PIPE.key) return;
+  PIPE.key = key; PIPE.on = key !== '';
+  if (PIPE.bloom) { PIPE.bloom.dispose(); PIPE.bloom = null; }
+  if (!PIPE.on) return;
+  PIPE.bloom = THREE.bloom(PIPE.scene, 0.55, 0.35, bloomThreshold()); PIPE.bloom.smoothWidth.value = 0.25;
+  PIPE.rp.outputNode = rolloff(PIPE.scene.add(PIPE.bloom)); PIPE.rp.needsUpdate = true;
+}
+/* Khronos PBR Neutral tone mapping without its toe: identity while the brightest channel stays under 0.76, then a
+   smooth roll-off towards white, desaturating */
+function rolloff(c) {
+  const { Fn, vec3, vec4, float, max, mix } = THREE.TSL;
+  return Fn(() => {
+    const col = c.rgb.toVar(), peak = max(col.r, max(col.g, col.b)).toVar(), s = float(0.76), d = float(0.24);
+    const np = float(1).sub(d.mul(d).div(peak.add(d).sub(s)));
+    const comp = col.mul(np.div(max(peak, 1e-4))), g = float(1).sub(float(1).div(peak.sub(np).mul(0.15).add(1)));
+    return vec4(peak.lessThan(s).select(col, mix(comp, vec3(np), g)), 1);
+  })();
+}
+const bloomThreshold = () => lerp(1.0, 0.7, ENV.night);   // by day only what is brighter than white glows
+function renderFrame() { if (PIPE.on) PIPE.rp.render(); else renderer.render(scene, camera); }
+
+/* Smooth-shaded water (TSL, waveNodes in core.js): the vertex normal comes from the analytic gradient of the wave
+   function. CarrierWallpaper's water, the plane sized for this world. */
+const WATER_SIZE = 2400, WATER_SEG = 300;
+function buildWater() {
+  const geo = new THREE.PlaneGeometry(WATER_SIZE, WATER_SIZE, WATER_SEG, WATER_SEG); geo.rotateX(-Math.PI / 2);
+  const { uniform, positionLocal, normalLocal, vec3, Fn } = THREE.TSL;
+  waterUniforms = { uPh: uniform(new THREE.Vector4()), uAmp: uniform(1) };
+  const mat = new THREE.MeshPhongNodeMaterial({ color: 0x1c5a82, specular: 0x506070, shininess: 60 });
+  mat.positionNode = Fn(() => {
+    const w = waveNodes(positionLocal.xz, waterUniforms.uPh, waterUniforms.uAmp);
+    normalLocal.assign(w.normal);
+    return positionLocal.add(vec3(0, w.h, 0));
+  })();
+  water = new THREE.Mesh(geo, mat); water.receiveShadow = true; water.frustumCulled = false; scene.add(water);
+}
+
+/* ---- camera: orthographic, looking at CAM_TGT from CAM_D away; VIEW_H metres of height at zoom 100 ---- */
+const CAM_D = 900, CAM_TGT = new V3(0, 22, 0);
+let camAz = CFG.camAngle * DEG, camT = 0;
+function resize() { renderer.setSize(window.innerWidth, window.innerHeight, false); updateCamera(); }
+/* the frame follows the base's extent (BOUNDS.viewH at zoom 100; narrow windows get more height), the haze the frame */
+function updateCamera() {
+  const w = window.innerWidth, h = window.innerHeight, aspect = w / h;
+  const viewH = BOUNDS.viewH * 100 / CFG.zoom * Math.max(1, 1.5 / aspect);
+  camera.left = -viewH * aspect / 2; camera.right = viewH * aspect / 2; camera.top = viewH / 2; camera.bottom = -viewH / 2;
+  camera.updateProjectionMatrix();
+  ENV.ppu = h / viewH; ENV.viewH = viewH;
+  scene.fog.near = CAM_D - 0.6 * viewH; scene.fog.far = CAM_D + 5.2 * viewH;
+  updateCameraPose();
+}
+function updateCameraPose() {
+  const el = CFG.camElev * DEG;
+  camera.position.set(CAM_TGT.x + Math.cos(el) * Math.cos(camAz) * CAM_D, CAM_TGT.y + Math.sin(el) * CAM_D, CAM_TGT.z + Math.cos(el) * Math.sin(camAz) * CAM_D);
+  camera.lookAt(CAM_TGT);
+}
+function moveCamera(dt) {
+  if (CFG.camMode === 'orbit') camAz += CFG.camDir * CFG.camSpeed * DEG * dt;
+  else if (CFG.camMode === 'drift') { camT += dt; camAz = (CFG.camAngle + CFG.camSway * Math.sin(camT * CFG.camSpeed * DEG * 90 / CFG.camSway)) * DEG; }   // the same peak speed as the orbit
+  else { if (camAz === CFG.camAngle * DEG) return; camAz = CFG.camAngle * DEG; }
+  updateCameraPose();
+}
+/* the point of the plane y under the screen point (nx, ny in −1..1): an orthographic ray */
+const _gd = new V3();
+function groundAt(nx, ny, y, out) {
+  out.set(nx, ny, -1).unproject(camera); camera.getWorldDirection(_gd);
+  return out.addScaledVector(_gd, (y - out.y) / _gd.y);
+}
+
+/* ---- time of day & lighting ---- */
+const _white = new THREE.Color(0xffffff);
+function updateEnvironment() {
+  const sp = sunPosition(getNow(), CFG.lat, CFG.lon);
+  ENV.elev = sp.elev;
+  const k = skyAt(sp.elev);
+  const dirOf = (az, el) => new V3(Math.sin(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG), -Math.cos(az * DEG) * Math.cos(el * DEG));
+  const sunDir = dirOf(sp.az, Math.max(sp.elev, 7)), moonDir = dirOf(sp.az + 160, 42);
+  const dir = sunDir.lerp(moonDir, smoothstep(-2, -7, sp.elev)).normalize();
+  sunLight.position.copy(dir).multiplyScalar(900); sunLight.target.position.set(0, 0, 0);
+  sunLight.color.copy(k.sun); sunLight.intensity = k.si * LIGHT_K;
+  hemi.color.copy(k.hs); hemi.groundColor.copy(k.hg); hemi.intensity = k.hi * LIGHT_K;
+  scene.fog.color.copy(k.fog); renderer.setClearColor(k.fog);
+  water.material.color.copy(k.water); water.material.specular.copy(k.spec);
+  ENV.smokeTint.copy(k.smoke);
+  ENV.lightsOn = 1 - smoothstep(-3, 5, sp.elev);
+  ENV.night = 1 - smoothstep(-10, 1, sp.elev);
+  if (PIPE.bloom) PIPE.bloom.threshold.value = bloomThreshold();
+  sunLight.shadow.intensity = lerp(0.55, 1, smoothstep(-4, 12, sp.elev));   // the moon's shadows are faint
+  FX.foam.bright = lerp(0.13, 0.3, smoothstep(-8, 10, sp.elev));
+  WIN_LIT.emissive.setHex(0xffc27a).multiplyScalar(0.75 * ENV.lightsOn);
+  for (const l of floods) l.intensity = 0.42 * ENV.lightsOn * LIGHT_K;
+}
+function updateLights() {
+  for (const m of NAV_MATS) {
+    let a = m.userData.day ? Math.max(ENV.lightsOn, 0.55) : ENV.lightsOn; const b = m.userData.blink;
+    if (b) { const ph = ((T / b.period) + (b.phase || 0)) % 1; a *= ph < b.duty ? 1 : 0; }
+    m.opacity = a; m.size = m.userData.scale * ENV.ppu; m.userData.obj.visible = a > 0.005;   // not drawn at all while dark
+  }
+  FX.foam.mat.size = 1.5 * ENV.ppu;
+  flareLight.intensity = flareLight.userData.on ? lerp(0.3, 1.0, ENV.night) * flicker(1.3) * LIGHT_K * 9 : 0;
+}
+
+/* ---- the platform's life: the flare, the crane, the radar, foam round the legs ---- */
+const _fp = new V3(), _fv = new V3(), WIND = new V3(-2.2, 0, 0.9);
+let flameAcc = 0, smokeAcc = 0, legAcc = 0, capAcc = 0;
+/* a slewing part turns to a new heading now and then: s = { node, yaw, tgt, wait } */
+function slew(s, dt, rate, lo, hi, w0, w1) {
+  if (Math.abs(s.tgt - s.yaw) < 0.002) { if ((s.wait -= dt) <= 0) { s.tgt = s.yaw + rand(lo, hi) * (Math.random() < 0.5 ? -1 : 1); s.wait = rand(w0, w1); } }
+  else { s.yaw += clamp(s.tgt - s.yaw, -rate * dt, rate * dt); s.node.rotation.y = s.yaw; }
+}
+function updatePlatform(dt) {
+  let nFl = 0;
+  for (const P of PLATFORMS) {
+    for (const r of P.radars) r.rotation.y += dt * 1.6;
+    for (const c of P.cranes) slew(c, dt, 0.09, 0.3, 1.4, 6, 22);
+    for (const d of P.dishes) slew(d, dt, 0.05, 0.2, 1.0, 20, 60);
+    for (const t of P.turrets) { slew(t, dt, 0.35, 0.4, 2.2, 5, 18); t.gun.rotation.z = 0.2 + 0.15 * Math.sin(T * 0.21 + t.yaw); }
+    nFl += P.flares.length;
+  }
+  // the flares: a tongue of flame blown downwind, thin smoke above it
+  flameAcc += dt * 34 * nFl; smokeAcc += dt * 5 * nFl;
+  for (const P of PLATFORMS) for (const f of P.flares) {
+    for (let n = Math.floor(flameAcc / nFl); n > 0; n--) {
+      _fp.copy(f.p).addScaledVector(f.dir, rand(0, 0.8)); _fp.x += rand(-0.3, 0.3); _fp.z += rand(-0.3, 0.3);
+      _fv.copy(f.dir).multiplyScalar(rand(5, 9) * f.k).addScaledVector(WIND, rand(0.5, 1.1)); _fv.y += rand(1, 3);
+      FX.flame.spawn(_fp, { s0: rand(2.2, 3.4) * f.k, s1: rand(0.6, 1.4) * f.k, life: rand(0.35, 0.75), a0: 0.85, v: _fv, drag: 1.2, rise: 5, color: 0xffb060 });
+    }
+    for (let n = Math.floor(smokeAcc / nFl); n > 0; n--) {
+      _fp.copy(f.p).addScaledVector(f.dir, 3.5 * f.k); _fp.y += 2.5;
+      _fv.copy(WIND).multiplyScalar(rand(1.2, 1.8)); _fv.y = rand(2.5, 4);
+      FX.smoke.spawn(_fp, { s0: 3 * f.k, s1: rand(14, 22) * f.k, life: rand(5, 8), a0: 0.2, v: _fv, drag: 0.12, smoke: true });
+    }
+  }
+  if (nFl) { flameAcc -= Math.floor(flameAcc / nFl) * nFl; smokeAcc -= Math.floor(smokeAcc / nFl) * nFl; } else flameAcc = smokeAcc = 0;
+  // the sea round the legs: flecks washing off downstream; whitecaps over the visible sea
+  legAcc += dt * Math.min(26 * PLATFORMS.length, 220) * clamp(WAVE.amp, 0.3, 2);
+  while (legAcc > 1) {
+    legAcc--;
+    const l = pick(pick(PLATFORMS).legs), a = rand(0, TAU), r = l[2] + rand(0, 0.8);
+    FX.foam.emit(l[0] + Math.cos(a) * r, l[1] + Math.sin(a) * r, Math.cos(a) * rand(0.2, 1.1), Math.sin(a) * rand(0.2, 1.1), rand(2.5, 6));
+  }
+  capAcc += dt * Math.min(22 * (ENV.viewH / 125) ** 2, 260) * WAVE.amp;
+  while (capAcc > 1) {   // a short streak of flecks along a crest
+    capAcc--;
+    groundAt(rand(-1.1, 1.1), rand(-1.1, 1.1), 0, _fp);
+    const a = rand(-0.5, 0.5) + 2.0, cx = Math.cos(a), cz = Math.sin(a);
+    for (let i = 0, n = randi(3, 7); i < n; i++) { const s = rand(-4, 4); FX.foam.emit(_fp.x + cx * s + rand(-0.5, 0.5), _fp.z + cz * s + rand(-0.5, 0.5), rand(-0.3, 0.3), rand(-0.3, 0.3), rand(2, 5)); }
+  }
+}
+
+/* ---- main loop ---- */
+let frameDue = 0;
+function frame(ms) {
+  if (paused) { lastMs = ms; return; }
+  if (fpsLimit > 0) {
+    // due times advance in whole intervals, so the limit holds on any refresh rate (75 / 144 Hz…)
+    if (ms < frameDue - 2) return;
+    frameDue += 1000 / fpsLimit; if (frameDue <= ms) frameDue = ms + 1000 / fpsLimit;
+  }
+  // simulate the real elapsed time in sub-steps of at most 50 ms: low FPS limits don't slow the world down
+  const el = clamp((ms - lastMs) / 1000, 0, 0.25); lastMs = ms;
+  const n = Math.max(1, Math.ceil(el / 0.05)), dt = el / n;
+  for (let i = 0; i < n * TIME_SCALE; i++) step(dt);
+  if (CFG.shadows) fitShadow();
+  renderFrame();
+}
+/* The sun's shadow camera covers just the visible sea: the light-space bounds of the screen corners at sea level and
+   at the height of the tallest structure. Follows zoom, window size and the turning camera. */
+const _shc = new V3(), _shi = new THREE.Matrix4(), SCREEN_CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]], SHADOW_TOP = 80;
+function fitShadow() {
+  const sc = sunLight.shadow.camera;
+  camera.updateMatrixWorld();
+  _shi.lookAt(sunLight.position, sunLight.target.position, sc.up).setPosition(sunLight.position).invert();   // = the shadow camera's view
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const c of SCREEN_CORNERS) for (const y of [0, SHADOW_TOP]) {
+    groundAt(c[0], c[1], y, _shc).applyMatrix4(_shi);
+    x0 = Math.min(x0, _shc.x); x1 = Math.max(x1, _shc.x); y0 = Math.min(y0, _shc.y); y1 = Math.max(y1, _shc.y);
+  }
+  const m = 6;
+  if (Math.abs(sc.left - (x0 - m)) + Math.abs(sc.right - (x1 + m)) + Math.abs(sc.bottom - (y0 - m)) + Math.abs(sc.top - (y1 + m)) < 1) return;
+  sc.left = x0 - m; sc.right = x1 + m; sc.bottom = y0 - m; sc.top = y1 + m; sc.updateProjectionMatrix();
+}
+const TIME_SCALE = Math.max(1, Math.round(parseFloat(QS.get('ts') || '1')));
+let envTimer = 0;
+let splash = document.getElementById('splash');
+function step(dt) {
+  T += dt;
+  if (splash && shadersReady && T > 1.6) { const s = splash; splash = null; s.classList.add('off'); setTimeout(() => s.remove(), 700); }
+  WAVE.amp = CFG.waves / 100;
+  waveAdvance(dt);
+  waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
+  moveCamera(dt);
+  updatePlatform(dt);
+  FX.flame.update(dt);
+  FX.smoke.update(dt, ENV.smokeTint, camera);
+  FX.foam.update(dt, WAVE.flow);
+  updateLights();
+  envTimer -= dt; if (envTimer <= 0) { envTimer = 2; updateEnvironment(); }
+}
+
+init();

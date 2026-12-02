@@ -1,0 +1,355 @@
+'use strict';
+/* ===== The platform kit: the parts every platform and module is built from =====
+   1 unit = 1 m, y = 0 the sea, a platform's centre at its origin, its main deck 2·DECK_HALF square with its top at
+   MAIN_Y. Each part builds into the node it is given. While a platform is being built KIT holds its lights (flood /
+   red / green lists, made into point sprites by the builder), its flares and its helipads. Module builders: modules.js. */
+const PAL = { leg: 0xd2a021, splash: 0x4a4638, steel: 0x6c737b, deck: 0x7d838a, dark: 0x3b4046, white: 0xd6d9d2, red: 0xb5412d,
+  orange: 0xe2691c, green: 0x2c6a52, pipe: 0x9ea4aa, yellow: 0xdcae1e, rust: 0x80503a, glass: 0x14202c, black: 0x1b1d20,
+  olive: 0x59603f, sand: 0xb9ae8c, blue: 0x2f5f8a, teal: 0x2a8f7a };
+const DECK_HALF = 20, MAIN_Y = 24, CELLAR_Y = 17, GRID = 56;
+const KIT = { root: null, flood: [], red: [], green: [], flares: [], pads: [] };
+const flood = (x, y, z) => KIT.flood.push([x, y, z, 0xffdfae]), redLight = (x, y, z) => KIT.red.push([x, y, z, 0xff3020]);
+
+/* Lit windows: one material for every building (its emissive follows the dusk, updateEnvironment). Shared, but never
+   baked into vertex colours (userData.own). */
+const WIN_LIT = new THREE.MeshPhongMaterial({ color: 0x14202c, emissive: 0x000000, shininess: 70, specular: 0x7090b0, flatShading: true });
+WIN_LIT.userData = { shared: true, own: true };
+const WIN_DARK = () => M(PAL.glass, { shininess: 70, specular: 0x7090b0 });
+
+/* a horizontal cylinder along x (ax 0) or z (ax 2) */
+function hcyl(p, r, L, c, x, y, z, ax, seg) { const m = cyl(p, r, r, L, seg || 10, c, x, y, z); if (ax === 2) m.rotation.x = Math.PI / 2; else m.rotation.z = Math.PI / 2; return m; }
+function ball(p, r, c, x, y, z) { const m = shade(new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), mm(c))); m.position.set(x, y, z); p.add(m); return m; }
+
+/* A square truss from a to b ([x, y, z]), w0 wide at a and w1 at b, n bays; chords of radius r */
+const _lx = new V3(1, 0, 0), LAT_C = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+function lattice(p, a, b, w0, w1, c, n, r) {
+  const d = new V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length();
+  const g = node(p, 'truss', a[0], a[1], a[2]); g.quaternion.setFromUnitVectors(_lx, d.normalize());
+  const at = (t, k) => { const w = lerp(w0, w1, t) / 2; return [t * L, LAT_C[k][0] * w, LAT_C[k][1] * w]; };
+  for (let k = 0; k < 4; k++) strut(g, at(0, k), at(1, k), r, c);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {
+    const t0 = i / n, t1 = (i + 1) / n, k1 = (k + 1) % 4;
+    strut(g, (i + k) % 2 ? at(t0, k) : at(t0, k1), (i + k) % 2 ? at(t1, k1) : at(t1, k), r * 0.6, c);
+    strut(g, at(t1, k), at(t1, k1), r * 0.6, c);
+  }
+  return g;
+}
+
+/* The jacket: four legs with their bracing, from under the sea to yTop. Leaves root.userData.legs for the foam. */
+function jacket(root, p, half, yTop) {
+  const legs = [];
+  for (const [sx, sz] of LAT_C) {
+    const x = sx * half, z = sz * half;
+    cyl(p, 1.5, 1.7, yTop + 16, 12, PAL.leg, x, (yTop - 16) / 2, z);
+    cyl(p, 1.78, 1.86, 20, 12, PAL.splash, x, -7, z);                       // the splash zone, dark with growth
+    cyl(p, 1.95, 1.95, 0.5, 12, PAL.dark, x, yTop - 0.6, z);                // the collar under the deck
+    legs.push([x, z, 1.9]);
+  }
+  const y0 = 6, y1 = yTop - 3.5;
+  for (let k = 0; k < 4; k++) {
+    const a = LAT_C[k], b = LAT_C[(k + 1) % 4], ax = a[0] * half, az = a[1] * half, bx = b[0] * half, bz = b[1] * half;
+    for (const y of [y0, y1]) strut(p, [ax, y, az], [bx, y, bz], 0.5, PAL.leg, 8);
+    strut(p, [ax, y0, az], [bx, y1, bz], 0.36, PAL.leg, 8); strut(p, [bx, y0, bz], [ax, y1, az], 0.36, PAL.leg, 8);
+    strut(p, [ax, -14, az], [bx, y0, bz], 0.36, PAL.splash, 8); strut(p, [bx, -14, bz], [ax, y0, az], 0.36, PAL.splash, 8);
+  }
+  root.userData.legs = legs;
+}
+
+/* A deck: the plate with its top at y, an edge beam and the girders under it */
+function deckSlab(p, w, d, y, c, x, z) {
+  x = x || 0; z = z || 0;
+  box(p, w, 0.4, d, c || PAL.deck, x, y - 0.2, z);
+  box(p, w + 0.3, 1.3, 0.5, PAL.dark, x, y - 0.85, z + d / 2); box(p, w + 0.3, 1.3, 0.5, PAL.dark, x, y - 0.85, z - d / 2);
+  box(p, 0.5, 1.3, d + 0.3, PAL.dark, x + w / 2, y - 0.85, z); box(p, 0.5, 1.3, d + 0.3, PAL.dark, x - w / 2, y - 0.85, z);
+  for (let i = 1; i < 5; i++) box(p, w, 1.0, 0.4, PAL.steel, x, y - 0.9, z - d / 2 + i * d / 5);
+  for (let i = 1; i < 3; i++) box(p, 0.4, 0.8, d, PAL.steel, x - w / 2 + i * w / 3, y - 0.8, z);
+}
+/* A handrail along a polyline [[x, z], …] at deck level y */
+function railing(p, pts, y, c) {
+  c = c || PAL.yellow;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [x1, z1] = pts[i], [x2, z2] = pts[i + 1], L = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(L / 2.5));
+    for (let k = 0; k <= n; k++) { const x = lerp(x1, x2, k / n), z = lerp(z1, z2, k / n); strut(p, [x, y, z], [x, y + 1.15, z], 0.07, c); }
+    strut(p, [x1, y + 1.15, z1], [x2, y + 1.15, z2], 0.075, c); strut(p, [x1, y + 0.6, z1], [x2, y + 0.6, z2], 0.055, c);
+  }
+}
+const rect = (x, z, w, d) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2], [x - w / 2, z - d / 2]];
+/* A stair flight from (x, y0, z0) up to (x, y1, z1), w wide */
+function stairs(p, x, y0, z0, y1, z1, w) {
+  const dz = z1 - z0, dy = y1 - y0, L = Math.hypot(dz, dy), m = box(p, w, 0.18, L, PAL.steel, x, (y0 + y1) / 2, (z0 + z1) / 2);
+  m.rotation.x = -Math.atan2(dy, dz);
+  for (const s of [-1, 1]) strut(p, [x + s * w / 2, y0 + 1, z0], [x + s * w / 2, y1 + 1, z1], 0.06, PAL.yellow);
+}
+
+/* A building: floors of windows (some dark), a door on +z, a roof edge. Its roof is at y + h. c: the wall colour. */
+function block(p, x, y, z, w, h, d, floors, c) {
+  box(p, w, h, d, c || PAL.white, x, y + h / 2, z);
+  box(p, w + 0.5, 0.35, d + 0.5, PAL.steel, x, y + h + 0.17, z);
+  const fh = h / floors, dark = WIN_DARK();
+  for (let f = 0; f < floors; f++) {
+    const wy = y + f * fh + fh * 0.58;
+    for (const s of [-1, 1]) {
+      for (let i = 0, n = Math.floor(w / 2.2); i < n; i++) box(p, 1.3, 1.0, 0.12, Math.random() < 0.72 ? WIN_LIT : dark, x - w / 2 + (i + 0.5) * w / n, wy, z + s * (d / 2 + 0.03));
+      for (let i = 0, n = Math.floor(d / 2.2); i < n; i++) box(p, 0.12, 1.0, 1.3, Math.random() < 0.72 ? WIN_LIT : dark, x + s * (w / 2 + 0.03), wy, z - d / 2 + (i + 0.5) * d / n);
+    }
+    box(p, w + 0.16, 0.14, d + 0.16, PAL.steel, x, y + f * fh, z);          // the floor's belt
+  }
+  box(p, 1.1, 2.1, 0.14, PAL.red, x + w / 4, y + 1.05, z + d / 2 + 0.03);    // door
+  return y + h + 0.35;
+}
+/* plant on a roof at (x, y, z): air handling, a vent, an exhaust */
+function roofPlant(p, x, y, z) {
+  box(p, 2.6, 1.3, 2.0, PAL.steel, x, y + 0.65, z); box(p, 1.6, 1.0, 1.6, PAL.steel, x - 0.2, y + 0.5, z - 3);
+  cyl(p, 0.5, 0.5, 2.6, 8, PAL.dark, x + 1.2, y + 1.3, z - 5.5);
+}
+/* a control cab on a column: glass all round */
+function tower(p, x, y, z, h, w) {
+  w = w || 5; box(p, w * 0.6, h, w * 0.6, PAL.white, x, y + h / 2, z);
+  box(p, w + 0.6, 0.3, w + 0.6, PAL.steel, x, y + h + 0.15, z); box(p, w, 2.2, w, WIN_LIT, x, y + h + 1.4, z);
+  box(p, w + 0.8, 0.35, w + 0.8, PAL.steel, x, y + h + 2.7, z); strut(p, [x, y + h + 2.8, z], [x, y + h + 6, z], 0.06, PAL.dark);
+  redLight(x, y + h + 6.2, z);
+}
+
+/* A raised helideck: an octagon r wide with its top at y, markings, a safety net, trusses down to the feet in sup */
+function helideck(p, x, y, z, r, sup) {
+  const d = cyl(p, r, r, 0.45, 8, PAL.green, x, y - 0.22, z); d.rotation.y = Math.PI / 8;
+  const net = cyl(p, r + 1.5, r + 1.5, 0.08, 8, PAL.dark, x, y - 0.55, z); net.rotation.y = Math.PI / 8;
+  padMarks(p, x, y + 0.02, z, r, true);
+  for (const s of sup) {                                                    // each: [x, y, z] of a foot on the structure
+    strut(p, [x + (s[0] - x) * 0.25, y - 0.5, z + (s[2] - z) * 0.25], s, 0.3, PAL.steel, 6);
+    strut(p, [x, y - 0.5, z], s, 0.24, PAL.steel, 6);
+  }
+}
+/* a helipad's paint and perimeter lights at deck level y (a raised deck: oct; on a deck: a green disc under it) */
+function padMarks(p, x, y, z, r, oct) {
+  const g = node(p, 'marks', x, y, z);
+  if (!oct) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32).rotateX(-Math.PI / 2), markMat(PAL.green)); m.receiveShadow = true; g.add(m); }
+  deckRing(g, 0, 0, r * 0.62, r * 0.7, 0xe8e8e0, 0.01, 40);
+  if (oct) deckRing(g, 0, 0, r * 0.9, r * 0.94, 0xe8e8e0, 0.01, 8).rotation.y = Math.PI / 8; else deckRing(g, 0, 0, r * 0.95, r, 0xe8e8e0, 0.01, 40);
+  const hw = r * 0.2, hh = r * 0.3;
+  deckLine(g, -hw, -hh, -hw, hh, 0.7, 0xe2b024, 0.02); deckLine(g, hw, -hh, hw, hh, 0.7, 0xe2b024, 0.02); deckLine(g, -hw, 0, hw, 0, 0.7, 0xe2b024, 0.02);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; KIT.green.push([x + Math.cos(a) * r * 0.96, y + 0.25, z + Math.sin(a) * r * 0.96, 0x60ff90]); }
+  KIT.pads.push({ x, y, z, r });
+}
+/* a cross painted flat at height y (medical: green) */
+function crossMark(p, x, y, z, s, c) { deckLine(p, x - s, z, x + s, z, s * 0.62, c, y); deckLine(p, x, z - s, x, z + s, s * 0.62, c, y); }
+
+/* A pedestal crane. The pedestal is static; the node 'crane' (dynamic) slews: cab, A-frame, boom, hook. */
+function crane(root, x, y, z, len, c) {
+  c = c || PAL.orange;
+  const ph = 5 + len * 0.08; cyl(node(root, 'pedestal', x, y, z), 1.3, 1.6, ph, 10, PAL.white, 0, ph / 2, 0);
+  const g = node(root, 'crane', x, y + ph, z, true), el = 38 * DEG, tx = Math.cos(el) * len, ty = 2.2 + Math.sin(el) * len;
+  cyl(g, 1.9, 1.9, 0.6, 12, PAL.dark, 0, 0.3, 0);
+  box(g, 4.2, 2.8, 3.2, c, -0.6, 2.0, 0); box(g, 1.6, 1.5, 1.4, PAL.glass, 1.9, 2.2, 1.0);
+  box(g, 2.2, 2.2, 2.6, PAL.dark, -3.4, 1.8, 0);                              // counterweight
+  strut(g, [-1.6, 3.4, 1.0], [-0.4, 9.5, 0], 0.16, c); strut(g, [-1.6, 3.4, -1.0], [-0.4, 9.5, 0], 0.16, c);
+  strut(g, [1.2, 3.4, 0], [-0.4, 9.5, 0], 0.16, c);
+  lattice(g, [1.4, 2.2, 0], [tx, ty, 0], 1.7, 0.7, c, 9, 0.11);
+  strut(g, [-0.4, 9.5, 0], [tx - 1, ty + 0.3, 0], 0.05, PAL.black);          // pendant
+  const drop = Math.min(ty - 3, 14); strut(g, [tx, ty, 0], [tx, ty - drop, 0], 0.045, PAL.black);   // hoist line
+  box(g, 0.7, 1.1, 0.5, PAL.yellow, tx, ty - drop - 0.5, 0);
+  navLights(g, [[tx, ty + 0.6, 0, 0xff3020]], null, 2.2, { day: true });
+  g.rotation.y = rand(-0.5, 1.9);
+  return g;
+}
+/* A gantry crane spanning `span` along x, running `len` along z, h high */
+function gantry(p, x, y, z, span, len, h) {
+  for (const s of [-1, 1]) {
+    for (const e of [-1, 1]) { strut(p, [x + s * span / 2, y, z + e * len / 2], [x + s * span / 2, y + h, z + e * len / 2], 0.25, PAL.yellow); }
+    box(p, 0.5, 0.6, len + 1, PAL.yellow, x + s * span / 2, y + h, z);
+    strut(p, [x + s * span / 2, y, z - len / 2], [x + s * span / 2, y + h, z], 0.14, PAL.yellow); strut(p, [x + s * span / 2, y, z + len / 2], [x + s * span / 2, y + h, z], 0.14, PAL.yellow);
+  }
+  const bz = z + len * 0.18; box(p, span + 1.4, 1.2, 1.4, PAL.orange, x, y + h + 0.9, bz);
+  box(p, 1.6, 1.0, 1.6, PAL.dark, x - span * 0.15, y + h + 0.3, bz); strut(p, [x - span * 0.15, y + h, bz], [x - span * 0.15, y + h * 0.45, bz], 0.05, PAL.black);
+  box(p, 0.6, 0.8, 0.5, PAL.yellow, x - span * 0.15, y + h * 0.42, bz);
+}
+
+/* A drilling derrick on its drill floor: base w wide at (x, y, z), h tall. Conductors run down into the sea. */
+function derrick(p, x, y, z, w, h) {
+  box(p, w + 2, 3.2, w + 2, PAL.steel, x, y + 1.6, z); box(p, w + 2.6, 0.3, w + 2.6, PAL.dark, x, y + 3.35, z);
+  railing(p, rect(x, z, w + 2.4, w + 2.4), y + 3.5);
+  lattice(p, [x, y + 3.5, z], [x, y + 3.5 + h, z], w, 2.2, PAL.red, Math.round(h / 4), 0.17);
+  box(p, 3.4, 0.3, 3.4, PAL.dark, x, y + 3.5 + h, z); box(p, 2.0, 1.6, 2.0, PAL.steel, x, y + 4.4 + h, z);   // crown block
+  box(p, 3.0, 0.25, 3.0, PAL.dark, x + 0.4, y + 3.5 + h * 0.62, z);                                          // monkey board
+  strut(p, [x, y + 3.5 + h, z], [x, y + 9, z], 0.09, PAL.black); box(p, 1.0, 1.8, 1.0, PAL.yellow, x, y + 8.5, z);   // travelling block
+  box(p, 4.0, 2.6, 3.0, PAL.white, x - w / 2 - 2.6, y + 1.3, z + 1.5);                                       // driller's cabin
+  for (let i = 0; i < 6; i++) cyl(p, 0.34, 0.34, y + 14, 8, PAL.rust, x - 1.2 + (i % 3) * 1.2, (y - 14) / 2, z - 0.6 + Math.floor(i / 3) * 1.2);
+  for (let i = 0; i < 7; i++) hcyl(p, 0.11, w + 1.2, PAL.rust, x + w / 2 + 2.2, y + 0.3 + (i % 2) * 0.22, z - 2.4 + i * 0.3, 2, 6);   // pipe on the rack
+  redLight(x, y + 5.7 + h, z); flood(x, y + 3.5 + h * 0.4, z); flood(x, y + 3.5 + h * 0.75, z); flood(x - w / 2, y + 4.2, z + w / 2);
+}
+
+/* The flare: a truss leaning out from (x, y, z) along (dx, dz), len long, a gas line on it; k: the flame's size */
+function flareBoom(p, x, y, z, dx, dz, len, k) {
+  const el = 34 * DEG, q = Math.cos(el) * len / Math.hypot(dx, dz), tip = [x + dx * q, y + Math.sin(el) * len, z + dz * q];
+  const g = lattice(p, [x, y, z], tip, 2.6, 1.0, PAL.red, Math.round(len / 3.6), 0.13);
+  hcyl(g, 0.2, len + 1.5, PAL.pipe, len / 2 + 0.75, 0, 0, 0, 6);
+  cyl(g, 0.34, 0.26, 1.2, 8, PAL.dark, len + 1.4, 0, 0).rotation.z = Math.PI / 2;
+  const dir = new V3(tip[0] - x, tip[1] - y, tip[2] - z).normalize();
+  KIT.flares.push({ p: new V3(x, y, z).addScaledVector(dir, len + 2.2), dir, k: k || 1 });
+}
+/* a vertical stack r wide, h tall, banded; flame: its size (a small flare) or 0 */
+function stack(p, x, y, z, r, h, flame) {
+  cyl(p, r, r * 1.25, h, 10, PAL.dark, x, y + h / 2, z);
+  for (let i = 0; i < 2; i++) cyl(p, r * 1.04, r * 1.07, h * 0.1, 10, i ? PAL.white : PAL.red, x, y + h * (0.78 + i * 0.12), z);
+  redLight(x + r, y + h, z);
+  if (flame) KIT.flares.push({ p: new V3(x, y + h + 0.4, z), dir: new V3(0, 1, 0), k: flame });
+}
+
+/* The comms mast: a truss with dishes; the node 'radar' (dynamic) turns */
+function mast(root, p, x, y, z, h) {
+  lattice(p, [x, y, z], [x, y + h, z], 1.2 + h * 0.035, 0.6, PAL.white, Math.max(4, Math.round(h / 3)), 0.07 + h * 0.001);
+  for (const [a, yy, r] of [[0.6, 0.45, 0.9], [2.6, 0.62, 0.7], [4.4, 0.78, 0.55]]) {
+    const d = cyl(p, r, r * 0.3, 0.3, 10, PAL.white, x + Math.cos(a) * 0.9, y + h * yy, z + Math.sin(a) * 0.9);
+    d.rotation.z = Math.PI / 2; d.rotation.y = -a;
+  }
+  strut(p, [x, y + h, z], [x, y + h + 3, z], 0.05, PAL.dark);
+  radar(root, x, y + h + 0.5, z, 3.0);
+  redLight(x, y + h + 3.2, z); if (h > 24) redLight(x, y + h * 0.5, z);
+}
+function radar(root, x, y, z, w) {
+  const r = node(root, 'radar', x, y, z, true);
+  cyl(r, 0.25, 0.25, 0.5, 6, PAL.dark, 0, 0, 0); box(r, w, w * 0.17, w * 0.1, PAL.white, 0, 0.5, 0); r.rotation.y = rand(0, TAU);
+}
+function radome(p, x, y, z, r) { cyl(p, r * 0.7, r * 0.8, r * 0.5, 12, PAL.steel, x, y + r * 0.25, z); ball(p, r, PAL.white, x, y + r * 1.15, z); }
+/* a steerable dish r wide on a pedestal; the node 'dish' (dynamic) pans */
+function dishBig(root, x, y, z, r) {
+  const s = node(root, 'dishbase', x, y, z); cyl(s, r * 0.3, r * 0.42, r * 0.9, 10, PAL.white, 0, r * 0.45, 0);
+  const d = node(root, 'dish', x, y + r * 0.9, z, true);
+  box(d, r * 0.5, r * 0.5, r * 0.5, PAL.steel, 0, r * 0.25, 0);
+  const t = node(d, 'bowl', 0, r * 0.75, 0); t.rotation.z = -0.9;
+  cyl(t, r, r * 0.22, r * 0.36, 16, PAL.white, 0, r * 0.18, 0); strut(t, [0, 0.1, 0], [0, r * 0.9, 0], 0.07, PAL.dark); box(t, 0.5, 0.5, 0.5, PAL.dark, 0, r * 0.9, 0);
+  d.rotation.y = rand(0, TAU);
+}
+
+/* A free-fall lifeboat in its cradle, outboard of a deck edge (side: -1 / 1 along x) */
+function lifeboat(p, x, y, z, side) {
+  hcyl(p, 1.25, 6.2, PAL.orange, x, y, z, 2, 10);
+  const n = cyl(p, 0.2, 1.25, 1.5, 10, PAL.orange, x, y, z + 3.85); n.rotation.x = Math.PI / 2;
+  const s = cyl(p, 0.7, 1.25, 0.9, 10, PAL.orange, x, y, z - 3.55); s.rotation.x = -Math.PI / 2;
+  box(p, 1.5, 0.7, 1.9, PAL.orange, x, y + 1.3, z - 1.6); box(p, 1.52, 0.3, 1.2, PAL.glass, x, y + 1.42, z - 1.4);
+  for (const dz of [-2.2, 2.2]) { strut(p, [x - side * 2.2, y + 2.8, z + dz], [x, y + 2.8, z + dz], 0.14, PAL.steel); strut(p, [x, y + 2.8, z + dz], [x, y + 1.2, z + dz], 0.05, PAL.black); strut(p, [x - side * 2.2, y - 1.4, z + dz], [x - side * 2.2, y + 2.8, z + dz], 0.14, PAL.steel); }
+}
+function container(p, x, y, z, rot, c, len) {
+  const g = node(p, 'box', x, y, z); g.rotation.y = rot || 0; len = len || 6.1;
+  box(g, len, 2.6, 2.44, c, 0, 1.3, 0); box(g, 0.08, 2.4, 2.2, PAL.dark, len / 2 + 0.02, 1.3, 0);
+  for (let i = 1; i < 6; i++) box(g, 0.1, 2.5, 2.5, c, -len / 2 + i * len / 6, 1.3, 0);
+}
+const BOX_COLS = [0x2f5f8a, 0xa8482e, 0x4c7a4a, 0xc9c4b4, 0x8a8f96, 0xb98a2c];
+/* a stack of containers: nx along x, nz rows, up to nh high (ragged) */
+function stackYard(p, x, y, z, nx, nz, nh) {
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) for (let h = 0, n = randi(Math.max(1, nh - 1), nh); h < n; h++)
+    container(p, x + (i - (nx - 1) / 2) * 6.5, y + h * 2.6, z + (k - (nz - 1) / 2) * 2.8, rand(-0.02, 0.02), pick(BOX_COLS));
+}
+/* A vessel lying on saddles along z (ax 2) or x */
+function vessel(p, x, y, z, r, L, c, ax) {
+  const g = node(p, 'vessel', x, y, z); if (ax === 0) g.rotation.y = Math.PI / 2;
+  hcyl(g, r, L, c, 0, r + 0.5, 0, 2, 12);
+  for (const s of [-1, 1]) { const e = cyl(g, r * 0.55, r, r * 0.5, 12, c, 0, r + 0.5, s * (L / 2 + r * 0.25)); e.rotation.x = s * Math.PI / 2; box(g, r * 1.7, 0.6, 0.5, PAL.dark, 0, 0.3, s * L * 0.3); }
+}
+/* a storage tank standing on the deck */
+function tankV(p, x, y, z, r, h, c) {
+  cyl(p, r, r, h, 18, c || PAL.white, x, y + h / 2, z); cyl(p, r * 0.12, r, r * 0.2, 18, c || PAL.white, x, y + h + r * 0.1, z);
+  cyl(p, r + 0.12, r + 0.12, 0.3, 18, PAL.dark, x, y + h - 0.5, z); cyl(p, r + 0.12, r + 0.12, 0.3, 18, PAL.dark, x, y + 0.3, z);
+  box(p, 0.7, h, 0.18, PAL.yellow, x, y + h / 2, z + r + 0.1); railing(p, [[x - r * 0.5, z + r * 0.8], [x + r * 0.5, z + r * 0.8]], y + h, PAL.yellow);
+}
+function sphereTank(p, x, y, z, r) {
+  ball(p, r, PAL.white, x, y + r + 2.2, z); cyl(p, r * 1.02, r * 1.02, 0.25, 14, PAL.steel, x, y + r + 2.2, z);
+  for (const [sx, sz] of LAT_C) strut(p, [x + sx * r * 0.75, y, z + sz * r * 0.75], [x + sx * r * 0.62, y + r + 2.2, z + sz * r * 0.62], 0.22, PAL.steel, 6);
+  strut(p, [x, y + 2 * r + 2.2, z], [x, y + 2 * r + 3.4, z], 0.12, PAL.yellow);
+}
+/* a process column r wide, h tall: platforms round it, a line down its side */
+function column(p, x, y, z, r, h, c) {
+  cyl(p, r, r, h, 12, c || PAL.pipe, x, y + h / 2, z); cyl(p, r * 0.3, r, r * 0.6, 12, c || PAL.pipe, x, y + h + r * 0.3, z);
+  cyl(p, r * 1.15, r * 1.25, 1.2, 12, PAL.dark, x, y + 0.6, z);
+  for (const t of [0.34, 0.6, 0.86]) cyl(p, r + 1.0, r + 1.0, 0.14, 12, PAL.steel, x, y + h * t, z);
+  strut(p, [x + r + 0.3, y, z], [x + r + 0.3, y + h, z], 0.16, PAL.yellow, 6); strut(p, [x, y + h + r * 0.6, z], [x + r + 0.3, y + h, z], 0.14, PAL.yellow, 6);
+  box(p, 0.45, h * 0.86, 0.14, PAL.dark, x - r - 0.1, y + h * 0.43, z);          // ladder
+  flood(x, y + h * 0.62, z + r + 1);
+}
+/* a shed with a pitched roof (ridge along x), a big door on +z */
+function shed(p, x, y, z, w, d, h, c) {
+  box(p, w, h, d, c || PAL.sand, x, y + h / 2, z);
+  taper(p, w + 0.8, h * 0.32, d + 0.8, PAL.steel, x, y + h + h * 0.16, z, 1, 0.06);
+  box(p, w * 0.42, h * 0.78, 0.14, PAL.dark, x - w * 0.18, y + h * 0.39, z + d / 2 + 0.04);
+  for (let i = 0, n = Math.floor(w / 3); i < n; i++) box(p, 1.4, 0.7, 0.12, i % 3 ? WIN_LIT : WIN_DARK(), x - w / 2 + (i + 0.5) * w / n, y + h * 0.82, z - d / 2 - 0.03);
+  flood(x - w * 0.18, y + h * 0.9, z + d / 2 + 0.6);
+}
+/* a hangar: a low arched roof, its door open on +z */
+function hangar(p, x, y, z, w, d, h) {
+  box(p, w, h, d, PAL.white, x, y + h / 2, z);
+  const r = hcyl(p, w / 2, d + 0.6, PAL.steel, x, y + h, z, 2, 16); r.scale.set(1, 1, 0.3);
+  box(p, w * 0.82, h * 0.9, 0.14, PAL.black, x, y + h * 0.45, z + d / 2 + 0.04);
+  flood(x - w * 0.3, y + h + 0.4, z + d / 2 + 0.5); flood(x + w * 0.3, y + h + 0.4, z + d / 2 + 0.5);
+}
+function windsock(p, x, y, z) { strut(p, [x, y, z], [x, y + 5, z], 0.07, PAL.white); const m = cyl(p, 0.42, 0.18, 1.8, 8, PAL.orange, x + 0.9, y + 4.9, z); m.rotation.z = -Math.PI / 2 + 0.25; }
+
+/* A gun mount: a barbette (static), the node 'turret' (dynamic, yaw) with the node 'gun' (dynamic, pitch) */
+function turret(root, x, y, z) {
+  cyl(node(root, 'barbette', x, y, z), 2.3, 2.6, 2.2, 12, PAL.steel, 0, 1.1, 0);
+  const t = node(root, 'turret', x, y + 2.2, z, true);
+  taper(t, 3.6, 2.0, 3.0, PAL.olive, 0, 1.0, 0, 0.7, 0.75); box(t, 0.8, 0.6, 0.8, PAL.dark, -0.8, 2.3, 0.6);
+  const g = node(t, 'gun', 1.3, 1.1, 0, true); hcyl(g, 0.16, 5.2, PAL.dark, 2.6, 0, 0, 0, 8); hcyl(g, 0.3, 1.2, PAL.olive, 0.5, 0, 0, 0, 8);
+  g.rotation.z = 0.2; t.rotation.y = rand(0, TAU);
+}
+/* a box launcher on a pedestal, canted up (static) */
+function launcher(p, x, y, z, rot) {
+  cyl(p, 0.9, 1.1, 1.8, 10, PAL.steel, x, y + 0.9, z);
+  const g = node(p, 'cells', x, y + 2.6, z); g.rotation.y = rot || 0; g.rotation.z = 0.5;
+  box(g, 4.6, 1.8, 3.0, PAL.olive, 0, 0, 0);
+  for (let i = 0; i < 8; i++) box(g, 0.1, 0.62, 0.62, PAL.dark, 2.32, -0.42 + Math.floor(i / 4) * 0.84, -1.05 + (i % 4) * 0.7);
+}
+
+/* a supply boat moored alongside, L long, its bow towards +x (sits on the mean sea level) */
+function boat(p, x, z, L, rot) {
+  const g = node(p, 'boat', x, 0, z); g.rotation.y = rot || 0; const b = L * 0.16;
+  prism(g, [[-L / 2, -b], [L * 0.28, -b], [L / 2, 0], [L * 0.28, b], [-L / 2, b]], -1.2, 3.0, PAL.blue);
+  prism(g, [[-L / 2 + 0.4, -b + 0.4], [L * 0.26, -b + 0.4], [L / 2 - 1.4, 0], [L * 0.26, b - 0.4], [-L / 2 + 0.4, b - 0.4]], 1.8, 0.2, PAL.rust);
+  box(g, L * 0.2, 4.6, b * 1.5, PAL.white, L * 0.18, 4.2, 0); box(g, L * 0.2 + 0.1, 0.9, b * 1.5 + 0.1, WIN_LIT, L * 0.18, 5.6, 0);
+  box(g, L * 0.16, 0.3, b * 1.3, PAL.steel, L * 0.18, 6.6, 0); strut(g, [L * 0.18, 6.7, 0], [L * 0.18, 10, 0], 0.08, PAL.white);
+  container(g, -L * 0.2, 2.0, 0, 0, pick(BOX_COLS)); container(g, -L * 0.2, 2.0, 2.7 - b, 0, pick(BOX_COLS), 3.0);
+  KIT.red.push([x + Math.cos(rot || 0) * L * 0.18, 10.2, z - Math.sin(rot || 0) * L * 0.18, 0xfff0d0]);
+}
+/* A boat landing: a low deck w along x, d out from the platform's +z edge, on piles, with fenders and stairs up */
+function pier(p, w, d) {
+  const y = 5.5, z0 = DECK_HALF - 3, zc = z0 + d / 2;
+  box(p, w, 0.5, d, PAL.steel, 0, y - 0.25, zc); box(p, w + 0.4, 1.0, 0.5, PAL.dark, 0, y - 0.7, z0 + d);
+  for (let i = 0, n = Math.max(2, Math.round(w / 8)); i < n; i++) {
+    const x = -w / 2 + 1 + i * (w - 2) / (n - 1);
+    cyl(p, 0.6, 0.6, 22, 8, PAL.splash, x, y - 11, z0 + d - 1); cyl(p, 0.55, 0.55, 3.4, 8, PAL.black, x, y - 1.6, z0 + d + 0.5);   // pile, fender
+    cyl(p, 0.3, 0.38, 0.8, 8, PAL.yellow, x, y + 0.4, z0 + d - 1.2);                                                         // bollard
+  }
+  railing(p, [[-w / 2, z0 + 1], [-w / 2, z0 + d - 2.2]], y); railing(p, [[w / 2, z0 + 1], [w / 2, z0 + d - 2.2]], y);
+  stairs(p, w / 2 - 2, y, z0 + d * 0.7, CELLAR_Y, z0 + 1.2, 1.4);
+  flood(-w / 2 + 1, y + 4, z0 + d - 1); flood(w / 2 - 1, y + 4, z0 + d - 1);
+}
+
+/* A gangway between two platforms a grid step apart: built along +x from this platform's edge, GRID − 2·DECK_HALF long */
+function buildBridge() {
+  const g = new THREE.Group(), L = GRID - DECK_HALF * 2, x0 = DECK_HALF, y = MAIN_Y - 0.6;
+  box(g, L + 0.6, 0.25, 2.6, PAL.steel, x0 + L / 2, y, 0);
+  lattice(g, [x0 - 0.3, y - 1.3, 0], [x0 + L + 0.3, y - 1.3, 0], 2.2, 2.2, PAL.leg, 5, 0.12);
+  railing(g, [[x0, -1.25], [x0 + L, -1.25]], y + 0.12); railing(g, [[x0, 1.25], [x0 + L, 1.25]], y + 0.12);
+  for (let i = 0; i < 3; i++) hcyl(g, 0.2, L + 1, i === 1 ? PAL.yellow : PAL.pipe, x0 + L / 2, y - 2.7, -0.55 + i * 0.55, 0, 6);
+  return modelDone(g);
+}
+
+/* What every platform stands on: the jacket, the cellar deck with its plant, the main deck with its rail */
+function platformBase(g) {
+  const H = DECK_HALF;
+  jacket(g, node(g, 'jacket'), H - 3.5, CELLAR_Y - 1.3);
+  const cellar = node(g, 'cellar');
+  deckSlab(cellar, H * 2 - 4, H * 2 - 4, CELLAR_Y, PAL.steel);
+  railing(cellar, rect(0, 0, H * 2 - 4, H * 2 - 4), CELLAR_Y);
+  for (const x of [-12, 0, 12]) for (const z of [-12, 0, 12]) if (x || z) box(cellar, 0.7, MAIN_Y - CELLAR_Y - 0.4, 0.7, PAL.dark, x, (MAIN_Y + CELLAR_Y - 0.4) / 2, z);
+  vessel(cellar, -8, CELLAR_Y, 9, 1.5, 8, PAL.white); vessel(cellar, -3.5, CELLAR_Y, 9, 1.2, 7, PAL.pipe);
+  box(cellar, 7, 3.2, 5, PAL.green, 7, CELLAR_Y + 1.6, 10); box(cellar, 5, 2.6, 4, PAL.steel, -9, CELLAR_Y + 1.3, -8);
+  for (let i = 0; i < 4; i++) hcyl(cellar, 0.22, 30, i % 2 ? PAL.yellow : PAL.pipe, 0, CELLAR_Y + 4.6 + (i % 2) * 0.5, 3.2 + i * 0.6, 0, 6);
+  for (let i = 0; i < 3; i++) hcyl(cellar, 0.2, 26, PAL.pipe, 14 + i * 0.6, CELLAR_Y + 4.4, 1, 2, 6);
+  stairs(cellar, H - 1.2, CELLAR_Y, -4, MAIN_Y, 5, 1.4);
+  const main = node(g, 'main');
+  deckSlab(main, H * 2, H * 2, MAIN_Y);
+  railing(main, rect(0, 0, H * 2, H * 2), MAIN_Y);
+  for (const [x, z] of [[0, H - 2.5], [-H + 2.5, 0], [H - 2.5, 0], [0, -H + 2.5]]) flood(x, CELLAR_Y + 4, z);
+  flood(-H + 1, MAIN_Y + 5, H - 1); flood(H - 1, MAIN_Y + 5, H - 1); flood(-H + 1, MAIN_Y + 5, -H + 1); flood(H - 1, MAIN_Y + 5, -H + 1);
+  return main;
+}

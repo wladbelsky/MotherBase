@@ -22,7 +22,7 @@ test('BUILD shows ghost sites; a site opens the list of modules; a click on one 
   await click(wp, 1, 0);
   let card = await wp.run(() => ({ shown: !document.getElementById('card').hidden, rows: [...document.querySelectorAll('#card .row')].map(r => [r.querySelector('b').textContent, r.disabled, r.className.replace('row', '').trim()]) }));
   expect(card.shown).toBe(true);
-  expect(card.rows.length, 'every module but Command').toBe(12);
+  expect(card.rows.length, 'every module but Command').toBe(13);
   expect(card.rows.find(r => r[0] === 'Drilling rig')).toEqual(['Drilling rig', true, 'poor']);
   expect(card.rows.find(r => r[0] === 'Refinery')).toEqual(['Refinery', true, 'locked']);
   expect(await wp.run(() => document.querySelector('#card .row.locked .what').textContent)).toContain('Needs');

@@ -138,7 +138,7 @@ const RAID = {
   /* ---- fire ---- */
   onBeat(band, k) {
     if (this.phase !== 'wave' || this.t >= RAID_LEN) return;
-    if (band === 'low') { this.lastLow = AUD.t; this.volley(k); if (k > 1.9) this.salvo(); }
+    if (band === 'low') { this.lastLow = AUD.t; this.volley(k); if (k > 1.9) this.salvo(); IRON.onBeat(k); }
     else if (band === 'mid') this.incoming();
   },
   /* the attack helicopters up over the base fire with the turrets: a burst from the nose at the nearest raider */

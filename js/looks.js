@@ -8,7 +8,7 @@
    A scheme: `pal` — values for the paint roles of the kit's PAL (leg, white, sand, olive, orange, green…); a
    helicopter scheme: C / C2 / T for every type ('stock' keeps each type's own). A camouflage: a `style` (blotch,
    splinter, stripes, dazzle, digital, weather), three colours, a scale; `sw` are the swatch's colours in the card. */
-const LOOK_SLOTS = ['base', 'heli', 'camo', 'camoH'];
+const LOOK_SLOTS = ['base', 'heli', 'camo', 'camoH', 'frame'];
 const LOOKS = {
   base: {
     stock:    { name: 'Yard yellow', free: true, pal: {}, sw: [0xd2a021, 0xd6d9d2, 0xe2691c] },
@@ -49,6 +49,16 @@ const LOOKS = {
     ironwork:  { name: 'Ironwork', special: true, style: 'digital', cols: [0x5a5550, 0x2f2c2a, 0x8a5a3a], scale: 0.42, sw: [0x5a5550, 0x2f2c2a, 0x8a5a3a] },
     tiger:     { name: 'Tiger', price: 30000, style: 'stripes', cols: [0xb9a171, 0x4c3f2a, 0x8a7a52], scale: 0.14, sw: [0xb9a171, 0x4c3f2a, 0x8a7a52] }
   },
+  /* the Iron Frame's skins (hull, shade, frame, glow over FRAME_PAL). They are not shown, and cannot be chosen, until
+     the machine is at the base (the user, 2026-12-03: no spoilers in the menu) */
+  frame: {
+    stock:    { name: 'Factory white', free: true, sw: [0xe4e8ec, 0x23272c, 0x45e6ff] },
+    graphite: { name: 'Graphite', need: { repelled: 30 }, hull: 0x4a5058, shade: 0x343a41, frame: 0x16181b, glow: 0xff7a2a, sw: [0x4a5058, 0x16181b, 0xff7a2a] },
+    abyss:    { name: 'Abyss', need: { rating: 2000 }, hull: 0x1f3a5c, shade: 0x162b45, frame: 0x0e1218, glow: 0x7dffb0, sw: [0x1f3a5c, 0x0e1218, 0x7dffb0] },
+    hazard:   { name: 'Hazard', price: 60000, hull: 0xdcae1e, shade: 0xb98a18, frame: 0x1b1d20, glow: 0xff5a1f, sw: [0xdcae1e, 0x1b1d20, 0xff5a1f] },
+    crimson:  { name: 'Crimson', need: { days: 30 }, hull: 0xa3241f, shade: 0x7a1b18, frame: 0x1b1d20, glow: 0xffe08a, sw: [0xa3241f, 0x1b1d20, 0xffe08a] },
+    bone:     { name: 'Bone', price: 120000, hull: 0xe8dccb, shade: 0xc9b99a, frame: 0x3a2f28, glow: 0xff4fd0, sw: [0xe8dccb, 0x3a2f28, 0xff4fd0] }
+  },
   camoH: {
     none:     { name: 'Plain', free: true, sw: [] },
     blotch:   { name: 'Woodland', need: { flown: 20 }, style: 'blotch', cols: [0x55604a, 0x3a4334, 0x7a7f5c], scale: 0.55, sw: [0x55604a, 0x3a4334, 0x7a7f5c] },
@@ -66,13 +76,14 @@ const LOOKS = {
 const LOOK_NEED = { platforms: n => `${n} platforms standing`, flown: n => `${n} contracts flown`, repelled: n => `${n} raids held off`, days: n => `${n} ${n === 1 ? 'day' : 'days'} of running`, rating: n => `base rating ${n}` };
 
 Object.assign(SIM, {
-  lookInit(S) { S.look = { base: 'stock', heli: 'stock', camo: 'none', camoH: 'none', got: [] }; },
+  lookInit(S) { S.look = { base: 'stock', heli: 'stock', camo: 'none', camoH: 'none', frame: 'stock', got: [] }; },
   /* what the milestones are counted from */
   lookStat(S) { return { platforms: S.cells.filter(c => c.lvl > 0).length, flown: S.ops.flown, repelled: S.raid ? S.raid.repelled : 0, days: (S.stats.played + S.stats.offline) / 86400, rating: this.rating(S) }; },
   lookPrice(S, slot, id) { const L = LOOKS[slot] && LOOKS[slot][id]; return L && L.price ? this.round(L.price * this.prog(S).cost) : 0; },
   /* an entry's state: { open } or { open: false, why: 'need' (what, need, have) | 'price' (price) } */
   lookState(S, slot, id) {
     const L = LOOKS[slot] && LOOKS[slot][id]; if (!L) return { open: false, why: 'unknown' };
+    if (slot === 'frame' && !(S.frame && S.frame.home)) return { open: false, why: 'hidden' };   // no Iron Frame yet: nothing of it in the menu
     if (L.free || S.look.got.includes(slot + '.' + id)) return { open: true };
     if (L.special) return { open: false, why: 'special' };                       // a special contract's reward (js/glory.js)
     if (L.price) return { open: false, why: 'price', price: this.lookPrice(S, slot, id) };

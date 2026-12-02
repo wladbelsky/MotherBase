@@ -338,6 +338,42 @@ const MODULES = {
       box(d, 5, 0.5, 0.6, PAL.yellow, 11, Y + 2.6, -11); for (const s of [-1, 1]) taper(d, 0.6, 1.8, 0.6, PAL.yellow, 11 + s * 2.4, Y + 3.6, -11, 0.3, 0.3);
       for (const [lx, lz] of [[6, -6], [16, -16]]) lampPost(d, lx, Y, lz, 3.6);
     });
+  } },
+
+  /* the Iron Frame's bay: the machine stands in the sea off the +z edge (js/iron.js: 34 m out, facing +x), so that
+     edge is its service front — a portal crane with a boom out over it and lines down to its back, a gallery at
+     shoulder height; behind: the works, stores of armour, coolant, the control room. More of each with the level. */
+  framebay: { name: 'Iron Frame bay', build(g, d, lvl) {
+    const top = Y + 25.5;
+    stg(() => {                                              // the portal and its boom
+      for (const s of [-1, 1]) { lattice(d, [s * 6.5, Y, 14.5], [s * 6.5, top, 14.5], 3.4, 2.4, PAL.steel, 9, 0.15); box(d, 4.2, 0.6, 4.2, PAL.dark, s * 6.5, Y + 0.3, 14.5); }
+      box(d, 17, 1.8, 2.6, PAL.yellow, 0, top + 0.9, 14.5); for (let k = -3; k <= 3; k++) box(d, 0.9, 1.82, 2.62, k % 2 ? PAL.black : PAL.yellow, k * 2.2, top + 0.9, 14.5);
+      lattice(d, [-1.4, top + 1.6, 12], [-1.4, top + 1.6, 40], 2.6, 1.8, PAL.yellow, 9, 0.13); box(d, 2.6, 1.6, 3.2, PAL.dark, -1.4, top + 0.4, 33.5);   // the boom, its trolley
+      for (const [cx, cz] of [[-3.6, 32.6], [-3.6, 35.4]]) { strut(d, [-1.4, top - 0.4, 33.5], [cx, Y + 12.5, cz], 0.07, PAL.black); box(d, 0.7, 0.9, 0.7, PAL.yellow, cx, Y + 12.2, cz); }   // lines down to its back
+      strut(d, [-6.5, top, 14.5], [-1.4, top + 1.6, 26], 0.16, PAL.steel); strut(d, [6.5, top, 14.5], [-1.4, top + 1.6, 26], 0.16, PAL.steel);
+      flood(-5, top - 0.6, 15.9); flood(5, top - 0.6, 15.9); flood(-1.4, top + 0.6, 39); redLight(-1.4, top + 2.6, 40); redLight(0, top + 2.1, 14.5);
+    }, true);
+    stg(() => {                                              // the gallery at its shoulders, along the edge
+      box(d, 30, 0.3, 2.2, PAL.steel, 0, Y + 8, H + 1.6); railing(d, [[-15, H + 2.6], [15, H + 2.6]], Y + 8.15); railing(d, [[-15, H + 0.6], [15, H + 0.6]], Y + 8.15);
+      for (const x of [-14, -9, 9, 14]) { strut(d, [x, Y, H - 0.6], [x, Y + 8, H + 0.8], 0.16, PAL.steel); strut(d, [x, Y, H - 0.6], [x, Y + 8, H + 2.4], 0.1, PAL.steel); }
+      stairs(d, -17.6, Y, 9, Y + 8, H + 1.2, 1.2); box(d, 2.2, 0.25, 3.4, PAL.yellow, 0, Y + 8.2, H + 4.2);            // the brow out towards it
+      for (const x of [-12, 12]) flood(x, Y + 9.6, H + 2.6);
+    }, true);
+    stg(() => { block(d, -11.5, Y, -11, 13, 8, 13, 2, PAL.white); box(d, 6.5, 6, 0.16, PAL.black, -11.5, Y + 3, -4.42); box(d, 7, 0.4, 0.3, PAL.yellow, -11.5, Y + 6.2, -4.5); roofPlant(d, -13, Y + 8, -12); roofPlant(d, -8, Y + 8, -9); flood(-14, Y + 7, -4.2); flood(-9, Y + 7, -4.2); });   // the works
+    stg(() => {                                              // the control room, looking out at the machine
+      block(d, -12.5, Y, 8.6, 7, 7.5, 7, 2, PAL.white); box(d, 8.2, 2.6, 8.2, PAL.white, -12.5, Y + 8.8, 8.6); box(d, 8.3, 1.3, 8.3, WIN_LIT, -12.5, Y + 9.1, 8.6); box(d, 8.8, 0.3, 8.8, PAL.dark, -12.5, Y + 10.25, 8.6);
+      strut(d, [-14.5, Y + 10.4, 6.6], [-14.5, Y + 15, 6.6], 0.07, PAL.white); redLight(-14.5, Y + 15.2, 6.6); if (lvl >= 2) radar(g, -11, Y + 10.9, 9.6, 2.6);
+    });
+    stg(() => {                                              // stores: spare armour on racks, coolant, power
+      for (let k = 0; k < 2 + lvl; k++) { const m = box(d, 5.2, 0.35, 3.0, k % 2 ? PAL.white : PAL.pipe, 9.5 + (k % 2) * 0.6, Y + 2.2 + k * 0.5, -13.2); m.rotation.z = 0.5; }
+      for (const s of [-1, 1]) strut(d, [8.2, Y, -13.2 + s * 1.2], [11.6, Y + 4.4, -13.2 + s * 1.2], 0.14, PAL.steel);
+      prism(d, [[5.2, -8.6], [12.4, -7.6], [5.6, -6.4]], Y + 0.3, 0.9, PAL.white); box(d, 8, 0.3, 3.2, PAL.dark, 8.6, Y + 0.15, -7.6);   // a spare blade on its pallet
+      tankV(d, 16, Y, -15.5, 1.5, 5, PAL.white); tankV(d, 16, Y, -11.2, 1.5, 5, PAL.teal); pipeRun(d, [[16, Y + 0.5, -9.6], [16, Y + 0.5, -6.4], [16, Y - 1.2, -6.4]], 0.18, PAL.teal); pipeRun(d, [[8.6, Y - 1.2, 11], [8.6, Y + 0.5, 11], [8.6, Y + 0.5, 14.5], [8.6, Y + 6, 14.5]], 0.18, PAL.teal);   // coolant: down through the deck, up again at the portal
+      box(d, 3.4, 2.6, 2.6, PAL.green, 5.4, Y + 1.3, -16.5); box(d, 3.4, 2.6, 2.6, PAL.green, 9.4, Y + 1.3, -17.2); forklift(d, 6.4, Y, -4.2, 2.8); drums(d, 17.2, Y, 4.6, 4, PAL.blue); reel(d, 4.6, Y, 8.4, 1.2, 0.2);
+      if (lvl >= 2) { crane(g, 14, Y, 8.4, 22, PAL.orange); pipeStack(d, 12.6, Y, 4.4, 6, 3); }
+      if (lvl >= 3) { for (let k = 0; k < 6; k++) { box(d, 0.9, 0.9, 5.2, PAL.olive, 10.6 + (k % 3) * 1.05, Y + 0.6 + Math.floor(k / 3) * 1.0, 16.2); box(d, 0.7, 0.7, 0.5, PAL.red, 10.6 + (k % 3) * 1.05, Y + 0.6 + Math.floor(k / 3) * 1.0, 18.9); }   // reloads for its pod
+        tankV(d, 12.4, Y, -15.8, 1.3, 4.2, PAL.white); lampPost(d, 18.6, Y, -3.6, 5); lampPost(d, -18.6, Y, 3.6, 5); }
+    });
   } }
 };
 const MODULE_KEYS = Object.keys(MODULES);

@@ -151,7 +151,7 @@ function linkBase() {
   const at = (i, j) => PLATFORMS.find(p => p.i === i && p.j === j);
   for (const P of PLATFORMS) for (const gt of P.gates) if (gt) gt.visible = true;
   for (const P of PLATFORMS) for (const [di, dj] of [[1, 0], [0, 1]]) {
-    const Q = at(P.i + di, P.j + dj); if (!Q || !P.deck || !Q.deck || (dj && P.key === 'dock')) continue;   // a gangway needs a deck at both ends
+    const Q = at(P.i + di, P.j + dj); if (!Q || !P.deck || !Q.deck || (dj && DEFS[P.key] && DEFS[P.key].pier)) continue;   // a gangway needs a deck at both ends
     P.gates[dj ? 2 : 0].visible = false; Q.gates[dj ? 3 : 1].visible = false;   // the rail opens where the gangway lands
     const b = buildBridge(); b.position.copy(P.group.position); if (dj) b.rotation.y = -Math.PI / 2; scene.add(b); BRIDGES.push(b);
   }
@@ -177,7 +177,7 @@ function layoutBase(spec, lvl) {
   else if (kind === 'build' && MODULES[key]) { const n = stageCount(key), w = Math.ceil(n / 2); for (let k = 0; k < n; k++) addPlatform(key, 1, (k % w) - (w >> 1), Math.floor(k / w) * 2, { upto: k }); }   // every building stage, in two rows
   else if (kind === 'works' && MODULES[key]) addPlatform(key, lvl, 0, 0, { works: true });
   else if (kind === 'demo') {
-    const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1], hangar: [-2, 0], beacon: [-2, -1] };
+    const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1], hangar: [-2, 0], beacon: [-2, -1], framebay: [-1, 2] };
     for (const k of MODULE_KEYS) addPlatform(k, lvl, cells[k][0], cells[k][1], {});
   } else addPlatform('command', 1, 0, 0, {});
   linkBase();
@@ -440,7 +440,7 @@ function step(dt) {
   WAVE.amp = Math.min(CFG.waves / 100 * WEATHER.waveMul, WAVE_MAX);
   waveAdvance(dt);
   waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
-  if (!warming) { AUD.update(dt); GAME.step(dt, Date.now()); HELIS.update(dt); SHIPS.update(dt); RAID.update(dt); UI.update(dt); RADIO.update(dt); }
+  if (!warming) { AUD.update(dt); GAME.step(dt, Date.now()); HELIS.update(dt); SHIPS.update(dt); IRON.update(dt); RAID.update(dt); UI.update(dt); RADIO.update(dt); }
   moveCamera(dt);
   updatePlatform(dt);
   FX.flame.update(dt);

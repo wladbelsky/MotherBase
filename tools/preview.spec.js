@@ -7,7 +7,7 @@ const fs = require('fs');
 const { test } = require('../tests/support/harness');
 
 test.setTimeout(5 * 60 * 1000);
-const KEYS = ['command', 'rig', 'refinery', 'storage', 'hangar', 'helipad', 'quarters', 'workshop', 'comms', 'medbay', 'defence', 'dock', 'beacon'];
+const KEYS = ['command', 'rig', 'refinery', 'storage', 'hangar', 'helipad', 'quarters', 'workshop', 'comms', 'medbay', 'defence', 'dock', 'beacon', 'framebay'];
 const SHOTS = {
   'screens day': '?hour=13', 'screens day-close': '?hour=11&zoom=210&az=120', 'screens morning': '?hour=7.4&az=200',
   'screens flare': '?hour=12&az=300&zoom=190', 'screens gates': '?hour=13&base=row:quarters&lvl=2&az=150&zoom=210',
@@ -19,6 +19,7 @@ const SHOTS = {
   'weather storm night': '?hour=23&base=one:dock&lvl=3&weather=storm&az=70', 'weather rain': '?hour=16&weather=rain&base=row:rig',
   'weather fog': '?hour=9&weather=fog&base=demo&lvl=1', 'weather overcast': '?hour=13&weather=overcast',
   'ship moored': '?hour=11&base=one:dock&lvl=2&zoom=150&az=60', 'ship moored 3': '?hour=16&base=one:dock&lvl=3&zoom=140&az=120', 'ship night': '?hour=23&base=one:dock&lvl=1&zoom=150&az=75',
+  'iron bay': '?hour=11&base=one:framebay&lvl=2&zoom=120&az=60', 'iron bay 3': '?hour=16&base=one:framebay&lvl=3&zoom=120&az=120', 'iron bay night': '?hour=23&base=one:framebay&lvl=3&zoom=120&az=75',
   'base 3 night':'?hour=23&base=demo&lvl=3&az=225', 'base 3 back': '?hour=14&base=demo&lvl=3&az=315'
 };
 for (const k of KEYS) SHOTS['row ' + k] = `?hour=${k === 'dock' ? 11 : 12.5}&base=row:${k}&zoom=118&az=${k === 'dock' ? 100 : 118}`;
@@ -138,8 +139,8 @@ test('ui raid', async ({ wp }) => {
 // the Iron Frame (concept) in the showroom: the model, and each move at a few moments
 for (const [name, q] of [['model-front', 'f=idle&ft=0&az=40'], ['model-back', 'f=idle&ft=0&az=215'], ['model-side', 'f=idle&ft=0&view=side'], ['model-night', 'f=idle&ft=2&az=40&night=1'],
   ['walk-1', 'f=walk&ft=0.6&view=side'], ['walk-2', 'f=walk&ft=2.4&view=side'], ['walk-3', 'f=walk&ft=4.6&az=60'], ['strike-1', 'f=strike&ft=1.5&az=60'], ['strike-2', 'f=strike&ft=2.2&az=60'],
-  ['duck-1', 'f=duck&ft=5&az=70'], ['duck-2', 'f=duck&ft=9&az=70'], ['duck-3', 'f=duck&ft=11.6&az=70'], ['duck-4', 'f=duck&ft=11.6&view=side'], ['duck-5', 'f=duck&ft=17&az=70'],
-  ['vault-1', 'f=vault&ft=6&az=70'], ['vault-2', 'f=vault&ft=7.2&az=70'], ['vault-3', 'f=vault&ft=8&az=70'], ['vault-4', 'f=vault&ft=8&view=side'], ['vault-5', 'f=vault&ft=9.4&az=70'], ['vault-6', 'f=vault&ft=10.2&az=70']])
+  ['duck-1', 'f=duck&ft=3&az=70'], ['duck-2', 'f=duck&ft=6&az=70'], ['duck-3', 'f=duck&ft=8.4&az=70'], ['duck-4', 'f=duck&ft=8.4&view=side'], ['duck-5', 'f=duck&ft=13&az=70'],
+  ['vault-1', 'f=vault&ft=3&az=70'], ['vault-2', 'f=vault&ft=4.2&az=70'], ['vault-3', 'f=vault&ft=5&az=70'], ['vault-4', 'f=vault&ft=5&view=side'], ['vault-5', 'f=vault&ft=6.4&az=70'], ['vault-6', 'f=vault&ft=7.2&az=70']])
   test('frame ' + name, async ({ page }) => {
     await page.goto(`/showroom.html?gl=webgl2&${q}`);
     await page.waitForFunction(() => typeof SHOW !== 'undefined' && SHOW.ready, null, { timeout: 60000 });
@@ -147,6 +148,24 @@ for (const [name, q] of [['model-front', 'f=idle&ft=0&az=40'], ['model-back', 'f
     fs.mkdirSync('test-results', { recursive: true });
     fs.writeFileSync(`test-results/frame-${name}.jpg`, Buffer.from(await page.evaluate(() => { showFrame(); return renderer.domElement.toDataURL('image/jpeg', 0.9).split(',')[1]; }), 'base64'));
   });
+
+// the Iron Frame in the scene: at its bay, taking a gangway each way, in a raid
+test('iron walk', async ({ wp }) => {
+  await wp.boot({ query: '?hour=15&az=60&zoom=150' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.frame.home = true;
+    S.cells.push({ i: -1, j: 0, key: 'framebay', lvl: 2, job: null }, { i: 0, j: 1, key: 'storage', lvl: 2, job: null }, { i: 1, j: 0, key: 'rig', lvl: 2, job: null }, { i: 1, j: 1, key: 'quarters', lvl: 2, job: null }, { i: 2, j: 0, key: 'refinery', lvl: 2, job: null });
+    GAME.sync(); CFG.hudHide = 0; });
+  await wp.sim(2); fs.mkdirSync('test-results', { recursive: true });
+  await wp.run(() => { VIEW.px = -40; VIEW.pz = 30; viewPlace(); updateCamera(); }); await wp.snap('test-results/iron-stand.jpg');
+  await wp.run(() => { IRON.go(1); VIEW.px = 30; VIEW.pz = 30; viewPlace(); updateCamera(); });
+  const shot = { vault: 0, duck: 0 };
+  for (let k = 0; k < 400 && (shot.vault < 1 || shot.duck < 1); k++) {
+    await wp.sim(0.25); const v = await wp.run(() => { const T = IRON.trip, L = T && T.legs[T.n]; return L ? { kind: L.kind, x: IRON.g.position.x, y: IRON.g.position.y + FRAME_SEA } : null; }); if (!v) break;
+    const gx = Math.round(v.x / 76) * 76; if (Math.abs(v.x - gx) > 4 || !(v.kind in shot) || shot[v.kind]) continue;
+    shot[v.kind]++; await wp.run(x => { VIEW.px = x; VIEW.pz = 30; viewPlace(); updateCamera(); }, gx); await wp.snap(`test-results/iron-${v.kind}.jpg`);
+  }
+  await wp.sim(4); await wp.snap('test-results/iron-wade.jpg');
+});
 
 // the paint shop: a base in a scheme with a camouflage, the helicopters in theirs, the PAINT card
 for (const [name, base, camo, heli, camoH, q] of [['coral', 'coral', 'none', 'rescue', 'none', '?hour=13&az=140'], ['navy-splinter', 'navy', 'splinter', 'sea', 'splinter', '?hour=10&az=130'], ['dazzle', 'arctic', 'dazzle', 'black', 'dazzle', '?hour=16&az=150'], ['desert-tiger', 'desert', 'tiger', 'sand', 'tiger', '?hour=9&az=120'], ['weathered', 'stock', 'weathered', 'olive', 'blotch', '?hour=14&az=135'], ['sea-midnight', 'midnight', 'sea', 'stock', 'none', '?hour=12&az=145'],

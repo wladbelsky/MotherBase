@@ -8,7 +8,8 @@ test('forty minutes of everything at once leave no more geometry, textures, obje
   await wp.run(() => {
     const S = GAME.S; S.res.money = 4e5; S.res.mat = 900; S.res.fuel = 600;
     S.cells.push({ i: 1, j: 0, key: 'storage', lvl: 2, job: null }, { i: 0, j: 1, key: 'dock', lvl: 2, job: null }, { i: -1, j: 0, key: 'helipad', lvl: 3, job: null }, { i: 0, j: -1, key: 'defence', lvl: 2, job: null },
-      { i: 1, j: -1, key: 'rig', lvl: 2, job: null }, { i: -1, j: -1, key: 'hangar', lvl: 2, job: null }, { i: 2, j: 0, key: 'refinery', lvl: 2, job: null }, { i: -2, j: 0, key: 'quarters', lvl: 2, job: null }, { i: 1, j: 1, key: 'medbay', lvl: 1, job: null });
+      { i: 1, j: -1, key: 'rig', lvl: 2, job: null }, { i: -1, j: -1, key: 'hangar', lvl: 2, job: null }, { i: 2, j: 0, key: 'refinery', lvl: 2, job: null }, { i: -2, j: 0, key: 'quarters', lvl: 2, job: null }, { i: 1, j: 1, key: 'medbay', lvl: 1, job: null }, { i: -1, j: 1, key: 'framebay', lvl: 2, job: null }, { i: 0, j: 2, key: 'rig', lvl: 1, job: null });
+    S.frame.home = true;                                     // the Iron Frame walks its row now and then (gangways at (0,1)–(0,2) and (1,1)–… to take)
     for (const s of LOOK_SLOTS) for (const id in LOOKS[s]) S.look.got.push(s + '.' + id);
     GAME.sync(); for (const t of ['medium', 'heavy', 'attack']) GAME.cmd('buyHeli', -1, 0, t); for (const t of ['light', 'medium', 'medium', 'heavy']) GAME.cmd('buyHeli', -1, -1, t);
     S.res.money = 3e4;                                       // enough for repairs and fuel, the player builds nothing

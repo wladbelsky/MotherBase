@@ -61,7 +61,7 @@ function showFrame() {
     else if (/^disc/.test(o.name)) o.visible = SHOW.spin; else if (/^blades/.test(o.name)) o.visible = !SHOW.spin;
   });
   if (SHOW.F) {
-    const loop = { duck: 23, vault: 17 }[SHOW.frame], t = SHOW.ft != null ? SHOW.ft : (SHOW.t += 1 / 60), o = FRAME.pose(SHOW.F.userData.F, SHOW.frame, loop ? t % loop : t);
+    const loop = { duck: FRAME.dur('duck'), vault: FRAME.dur('vault') }[SHOW.frame], t = SHOW.ft != null ? SHOW.ft : (SHOW.t += 1 / 60), o = FRAME.pose(SHOW.F.userData.F, SHOW.frame, loop ? t % loop : t);
     SHOW.F.position.set(SHOW.frame === 'walk' ? 0 : o.x, -FRAME_SEA + o.y, 0);   // the walk is shown on the spot
   }
   renderer.render(scene, camera);

@@ -19,11 +19,12 @@ test('the Iron Frame: a few thousand triangles; it walks on the bottom, wades un
   for (let t = 0; t < 14; t += 0.35) { const w = await at('walk', t); expect(Math.min(...w.feet), 't=' + t).toBeGreaterThan(-14.9); expect(Math.min(...w.feet), 't=' + t).toBeLessThan(-13.2); }
   const a = await at('walk', 3), b = await at('walk', 10), a2 = await at('walk', 3); expect((b.x - a.x) / 7).toBeGreaterThan(3); expect((b.x - a.x) / 7).toBeLessThan(9); expect(a2).toEqual(a);
   // under: everything below a gangway's underside (23.2 m over the sea) while it is beneath it; standing again on the far side
-  let under = 0; for (let t = 0; t < 23; t += 0.25) { const d = await at('duck', t); if (Math.abs(d.x) < 9) { under++; expect(d.top, 'x=' + d.x.toFixed(1)).toBeLessThan(22.6); } expect(Math.min(...d.feet)).toBeGreaterThan(-14.9); }
-  expect(under).toBeGreaterThan(8); expect((await at('duck', 0.5)).top).toBeGreaterThan(36); expect((await at('duck', 22)).top).toBeGreaterThan(36);
+  let under = 0; for (let t = 0; t < 16.8; t += 0.25) { const d = await at('duck', t); if (Math.abs(d.x) < 9) { under++; expect(d.top, 'x=' + d.x.toFixed(1)).toBeLessThan(22.6); } expect(Math.min(...d.feet)).toBeGreaterThan(-14.9); }
+  expect(under).toBeGreaterThan(8); expect((await at('duck', 0.5)).top).toBeGreaterThan(36); expect((await at('duck', 16.6)).top).toBeGreaterThan(36); expect((await at('duck', 0)).x).toBeCloseTo(-38, 3); expect((await at('duck', 16.875)).x).toBeGreaterThan(37.5);
   // over: its feet clear a gangway's rail (26.5 m over the sea) while it is above it, on the jets; it lands on the bottom
-  let over = 0, jets = 0; for (let t = 5; t < 12; t += 0.1) { const v = await at('vault', t); if (Math.abs(v.x) < 4) { over++; expect(v.low, 'x=' + v.x.toFixed(1)).toBeGreaterThan(26.5); } if (v.jets) jets++; }
+  let over = 0, jets = 0; for (let t = 2; t < 9; t += 0.1) { const v = await at('vault', t); if (Math.abs(v.x) < 4) { over++; expect(v.low, 'x=' + v.x.toFixed(1)).toBeGreaterThan(26.5); } if (v.jets) jets++; }
   expect(over).toBeGreaterThan(3); expect(jets).toBeGreaterThan(10);
-  const land = await at('vault', 13); expect(Math.min(...land.feet)).toBeLessThan(-13.2); expect(land.x).toBeGreaterThan(26); expect(land.jets).toBe(false);
+  const land = await at('vault', 10); expect(Math.min(...land.feet)).toBeLessThan(-13.2); expect(land.x).toBeGreaterThan(26); expect(land.jets).toBe(false);
+  expect((await at('vault', 0)).x).toBeCloseTo(-38, 3); expect((await at('vault', 10.9)).x).toBeCloseTo(38, 1);
   expect(errors).toEqual([]);
 });

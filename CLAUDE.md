@@ -50,9 +50,10 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 11. **Endgame**: the Iron Frame and its bay, the second field, the special contract chain, the monument, the base
     rating (see "Endgame"). **Done so far**: the rating and ranks, the lighthouse (the monument), the chain of special
     contracts (`js/glory.js`), and the **Iron Frame's concept** (`js/frame.js`: the model and its moves, in the
-    showroom only — `showroom.html?f=walk`). **Waiting for the user's word on the concept**; then: the bay module,
-    the contract that brings the machine home, the machine in the scene (wading between platforms, vaulting or
-    ducking at gangways, fighting in raids), the second field.
+    showroom — `showroom.html?f=walk`), accepted by the user after three passes; then **the Iron Frame in the game**:
+    its bay (`framebay`), the three contracts that bring it home, the machine at the base (`js/iron.js`: its stand,
+    its walk along the row over and under the gangways, its part in raids), its skins. **Left: the second field**
+    (asked of the user whether it is still wanted now that a base goes to 80 platforms and the view moves).
 
 **Undecided, to come back to (the user, 2026-12-02: "I'll think about it")**: unique named people in the roster as
 nods. Not characters of existing games, films or series (not even renamed). What was offered: (1) characters out of
@@ -267,7 +268,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → glory → save → game → helis → ship → paint → audio → raid → radio → ui → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → glory → save → game → helis → ship → frame → iron → paint → audio → raid → radio → ui → spike → main`.
 
 | File | Contents |
 |---|---|
@@ -295,7 +296,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market, flight operations, the crew: departments and the roster in pages), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
 | `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`; the view: `VIEW`, `viewPlace`, `viewPan`, `viewZoom`, `viewHome`, `viewKeep`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
-| `js/frame.js` | **the Iron Frame, a concept** (loaded by the showroom only): `buildFrame` (a tree of joints), `FRAME.pose(F, kind, t)` — idle, walk, duck, vault, strike; `FRAME_SEA`, `FRAME_DIM`, `FRAME_MOVES` |
+| `js/iron.js` | `IRON`: the Iron Frame at the base — `bay`, `here`, `make` / `drop` (a skin: the model again), `plan` (the cells of a walk: walk / vault / duck), `go(dir, from)`, `onBeat` (a missile from the pod), `splash`, `update`; `IRON_OFF`, `IRON_REACH`, `IRON_REST`, `IRON_ARM` |
+| `js/frame.js` | **the Iron Frame's model and moves** (the game and the showroom): `buildFrame` (a tree of joints), `FRAME.pose(F, kind, t)` — idle, walk, duck, vault, strike; `FRAME_SEA`, `FRAME_DIM`, `FRAME_MOVES` |
 | `js/showroom.js`, `showroom.html` | one model on a plain background: buttons for module, level, helicopter (`?h=heavy`), view, night, `spin`; `SHOW.info` |
 | `project.json` | Wallpaper Engine: title, properties (`applyUserProperties` in main.js reads each) |
 | `tests/`, `tools/test.ps1` | Playwright in Docker (SwiftShader, WebGL 2 backend); `tools/preview.spec.js` renders the review sheets |
@@ -449,7 +451,27 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   shuffles under the gangway (everything under 22.6 m over the sea), comes up. **vault**: crouches, 3.6 s in the
   air on two jets with its legs tucked (its feet 26.5 m and more over the sea above the gangway), lands deep, walks
   on. **strike**: a swat with the right arm. Tested in `tests/frame.spec.js`; sheets `-g "frame "`.
-  Not in the game yet: no bay, no path between platforms, no splashes or jet flame sprites, no fighting.
+- **The Iron Frame in the game.** `framebay` (one only, `pier: true` like the dock: its +z side is kept to the sea —
+  `DEFS[key].pier` is what `canBuild`, the BUILD sites and `linkBase` read now; 150 k / 950 k / 5 M, asks for Command
+  3 and a Workshop 2): a portal crane with a boom out over the machine, a gallery at its shoulders, the works, the
+  control room, stores of armour. Three more special contracts once it stands (Iron Rumour, Clear Water, Iron Tide —
+  `need: { framebay: 1, … }`); the last has `frame: true`: `S.frame.home` (`SIM_V` 8, `MIGRATE[7]`), event `frame`.
+  From then on `SIM.frameGuard` adds the bay's `frame` (6 / 9 / 13) to `defence` — nothing while the bay is knocked
+  out — and the rating counts 300. It cannot be lost.
+- **At the base** (`IRON`, view only): it stands in the sea `IRON_OFF` 34 m off the bay's middle, facing +x. **Its
+  walk** is along that line — the water between its row and the next, which every gangway of the row crosses. The
+  way is cut into cells of 76 m (`FRAME.LEN`): where a gangway crosses, the cell is a `vault` or a `duck` drawn at
+  random, elsewhere a plain walk; `IRON_REACH` 4 cells at most, never past a dock (its pier and ship), never where
+  no platform stands; a turn, and back the same way. The moves fit a cell exactly and hand the stride's phase on
+  (`FRAME.pose(F, kind, t, ph0)` → `ph`). It goes by itself every `IRON_REST` 5–10 min, and walks in from the far
+  end when it first comes home. In a raid it stays at its stand, turns to the nearest raider, sends a missile from
+  its pod on a strong low beat (`IRON.onBeat` from `RAID.onBeat`) and swats what comes within `IRON_ARM` 62 m. Foam
+  where it wades, flame under a vault, a ring of spray where it lands. The supply ships' lane (49.5 m) passes clear
+  of it (it reaches 42.5 m).
+- **Its skins** (`LOOKS.frame`, the slot `frame` in `S.look`): hull / shade / frame / glow over `FRAME_PAL`
+  (`buildFrame(pal)`; a change builds the model again). **Kept out of sight until the machine is home** (the user:
+  no spoilers): `lookState` answers `hidden`, the PAINT card has no IRON FRAME tab before that.
+- Not done: the machine does not leave its row, cross to another, or fight away from its stand; no arrival by barge.
 
 ### The supply ship, the last properties, the long run (stage 10)
 - **The dock's materials come by ship.** Nothing about it is stored: `SIM.shipAt(S, cell)` reads the ship's place
@@ -670,7 +692,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=25`.
+  (WE's CEF caches aggressively). Current: `v=26`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

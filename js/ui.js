@@ -10,7 +10,7 @@ const GIVES = {
   oil: v => `+${v} oil / min`, refine: v => `refines ${v} oil / min`, cap: v => `stores ${fmt(v.oil)} oil · ${fmt(v.fuel)} fuel · ${fmt(v.mat)} materials`,
   limit: v => `up to ${v} platforms`, bays: v => `bases ${v} ${v === 1 ? 'helicopter' : 'helicopters'}`, staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
   discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
-  guard: v => `defence ${v}`, glory: v => `+${v} base rating`, mat_in: v => `+${v} materials / min by ship`, hold: v => `the ship takes ${fmt(v)} oil`
+  guard: v => `defence ${v}`, frame: v => `the Iron Frame: defence +${v}`, glory: v => `+${v} base rating`, mat_in: v => `+${v} materials / min by ship`, hold: v => `the ship takes ${fmt(v)} oil`
 };
 const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one may stand', busy: 'Work in progress', max: 'Top level', down: 'Out of action', alert: 'Standing by for the raid', empty: '', unknown: '' };
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
@@ -125,7 +125,7 @@ const UI = {
     if (S.cells.length >= SIM.limit(S)) return out;
     for (const c of S.cells) for (const [a, b] of SIDES) {
       const i = c.i + a, j = c.j + b, k = i + ',' + j; if (seen.has(k) || SIM.at(S, i, j)) continue; seen.add(k);
-      const south = SIM.at(S, i, j - 1); if (south && south.key === 'dock') continue;       // a dock's pier side
+      const south = SIM.at(S, i, j - 1); if (south && DEFS[south.key].pier) continue;       // a dock's pier side
       out.push({ i, j });
     }
     return out;
@@ -202,6 +202,7 @@ const UI = {
       const d = DEFS[cell.key];
       h = head(d.name.toUpperCase(), cell.lvl ? 'level ' + cell.lvl : 'under construction');
       if (cell.lvl) h += '<div class="lines">' + gives(cell.key, cell.lvl).map(s => `<div>${s}</div>`).join('') + '</div>';
+      if (cell.key === 'framebay' && cell.lvl) h += `<div class="note">${S.frame.home ? 'The Iron Frame is home. It stands with the base in every raid.' : 'The cradle is empty. Special contracts will lead to the machine.'}</div>`;
       if (cell.key === 'dock') { const a = SIM.shipAt(S, cell); if (a) h += `<div class="note">Supply ship: ${a.st === 'moored' ? 'alongside — leaves in ' : 'due in '}${fmtTime(a.left)}</div>`; }
       if (cell.down && !cell.job) {
         const r = SIM.canRepair(S, c.i, c.j), cost = SIM.repairCost(S, cell);
@@ -233,7 +234,7 @@ const UI = {
       h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
       for (const k of S.board) {
         const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)), x = hs[0], s = x && SIM.sortie(S, x, k), ok = x && S.res.fuel >= s.fuel, can = S.helis.some(x => SIM.fits(x, k));
-        const rw = r => Object.keys(r).map(q => q === 'saga' ? LOOKS[SAGA[r[q]].look[0]][SAGA[r[q]].look[1]].name + ' paint' : q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
+        const rw = r => Object.keys(r).map(q => q === 'saga' ? (SAGA[r[q]].frame ? 'the Iron Frame' : SAGA[r[q]].look ? LOOKS[SAGA[r[q]].look[0]][SAGA[r[q]].look[1]].name + ' paint' : 'a lead') : q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
         h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}><b${k.kind === 'special' ? ' class="gold"' : ''}>${k.kind === 'special' ? '★ ' + SAGA[k.leg].name : CONTRACTS[k.kind].name}</b>` +
           `<span class="what">${x ? `${HELI[x.type].name} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli.map(t => HELI[t].name).join(' or ') : HELI.attack.name)}</span>` +
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
@@ -241,7 +242,7 @@ const UI = {
       h += '</div>';
       if (S.saga.step < SAGA.length && !S.board.some(k => k.kind === 'special') && !S.helis.some(x => x.c && x.c.kind === 'special')) {   // the next special contract: what it waits for
         const L = SAGA[S.saga.step], m = SIM.sagaMissing(S);
-        h += `<div class="note">★ ${L.name} — ${m.length ? 'asks for ' + m.map(q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : `${DEPTS[q.d].name} at level ${q.need}`).join(', ') : S.t < S.saga.at ? 'word is expected in ' + fmtTime(S.saga.at - S.t) : 'on its way'}</div>`;
+        h += `<div class="note">★ ${L.name} — ${m.length ? 'asks for ' + m.map(q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : q.what === 'module' ? `the ${DEFS[q.key].name}` : `${DEPTS[q.d].name} at level ${q.need}`).join(', ') : S.t < S.saga.at ? 'word is expected in ' + fmtTime(S.saga.at - S.t) : 'on its way'}</div>`;
       }
     } else if (c.type === 'crew') {
       const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay' };
@@ -262,8 +263,9 @@ const UI = {
       h += `</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay</div>`;
     }
     else if (c.type === 'paint') {
-      const base = c.tab === 'base', slots = base ? [['base', 'COLOUR SCHEME'], ['camo', 'CAMOUFLAGE']] : [['heli', 'COLOUR SCHEME'], ['camoH', 'CAMOUFLAGE']];
-      h = head('PAINT SHOP', 'looks only') + `<div class="sub">${base ? 'THE BASE' : 'THE HELICOPTERS'}<button class="mini${base ? ' on' : ''}" data-act="ptab" data-tab="base">BASE</button><button class="mini${base ? '' : ' on'}" data-act="ptab" data-tab="heli">HELICOPTERS</button></div>`;
+      const home = !!(S.frame && S.frame.home); if (c.tab === 'frame' && !home) c.tab = 'base';               // the Iron Frame's tab: only once it is here
+      const base = c.tab === 'base', fr = c.tab === 'frame', slots = base ? [['base', 'COLOUR SCHEME'], ['camo', 'CAMOUFLAGE']] : fr ? [['frame', 'ARMOUR']] : [['heli', 'COLOUR SCHEME'], ['camoH', 'CAMOUFLAGE']];
+      h = head('PAINT SHOP', 'looks only') + `<div class="sub">${base ? 'THE BASE' : fr ? 'THE IRON FRAME' : 'THE HELICOPTERS'}<button class="mini${base ? ' on' : ''}" data-act="ptab" data-tab="base">BASE</button><button class="mini${base || fr ? '' : ' on'}" data-act="ptab" data-tab="heli">HELICOPTERS</button>${home ? `<button class="mini${fr ? ' on' : ''}" data-act="ptab" data-tab="frame">IRON FRAME</button>` : ''}</div>`;
       for (const [slot, title] of slots) {
         h += `<div class="sub">${title}</div><div class="sws">`;
         for (const id in LOOKS[slot]) {

@@ -12,7 +12,9 @@
    pelvis → legL / legR → shinL / shinR → footL / footR; jetL / jetR on the back (lit in a vault).
    FRAME.pose(F, kind, t) sets every joint for the move `kind` at time t and returns where the root is:
    { x (m along its path), y (m up: a vault), jets }. Pure: the same t gives the same pose. Moves: idle, walk,
-   duck (wades under a gangway at x = 0), vault (jumps one on its jets), strike (a swat with the right arm). */
+   duck (wades under a gangway at x = 0), vault (jumps one on its jets), strike (a swat with the right arm).
+   duck and vault each take up FRAME.LEN 76 m — one cell of the grid, the gangway in its middle — so a walk along a
+   row is a chain of them (js/iron.js). buildFrame(pal): a skin's colours over FRAME_PAL. */
 const FRAME_SEA = 14, FRAME_DIM = { thigh: 14.5, shin: 13.5, foot: 2, hipY: 30 };
 const FRAME_PAL = { hull: 0xe4e8ec, shade: 0xaeb6bf, frame: 0x23272c, joint: 0x4a5159, glow: 0x45e6ff };
 /* a plate: the outline `pts` [[x, y], …] in the side view, `depth` thick across (z), centred on z. Its edges are
@@ -27,8 +29,9 @@ function fPlate(p, pts, depth, c, z, x, y, bev) {
 function fPlateX(p, pts, depth, c, x, bev) { const m = fPlate(p, pts, depth, c, 0, 0, 0, bev); m.geometry.rotateY(Math.PI / 2); m.position.x = x || 0; return m; }
 /* a lit line: not merged, not shaded (its own material: the few of them are a draw call each) */
 function fGlow(p, w, h, d, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: FRAME_PAL.glow, fog: false })); m.position.set(x, y, z); m.userData.own = true; p.add(m); return m; }
-function buildFrame() {
-  const g = new THREE.Group(), D = FRAME_DIM, C = FRAME_PAL, zc = (m) => { m.rotation.x = Math.PI / 2; return m; };
+function buildFrame(pal) {
+  const g = new THREE.Group(), D = FRAME_DIM, C = Object.assign({}, FRAME_PAL, pal), glowOf = FRAME_PAL.glow; FRAME_PAL.glow = C.glow;
+  const zc = (m) => { m.rotation.x = Math.PI / 2; return m; };
   const pelvis = node(g, 'pelvis', 0, D.hipY, 0, true);
   fPlate(pelvis, [[-2.4, 1.4], [2.2, 1.8], [3.2, -0.2], [0.6, -2.6], [-1.8, -1.6]], 5.2, C.frame);                 // a keel of a hip
   fPlate(pelvis, [[1.4, 1.7], [3.6, 0.6], [1.8, -3.0]], 2.0, C.hull); zc(cyl(pelvis, 1.3, 1.3, 9.2, 16, C.joint, 0, -0.6, 0));
@@ -84,7 +87,7 @@ function buildFrame() {
     taper(torso, 1.6, 2.6, 1.8, C.joint, -4.9, 8.6, s * 2.3, 1.5, 1.4).rotation.z = Math.PI - 0.25;              // the nozzles
     F.arm.push(arm); F.fore.push(fore); F.leg.push(leg); F.shin.push(shin); F.foot.push(foot); F.jet.push(jet);
   }
-  modelDone(g); g.userData.F = F;
+  FRAME_PAL.glow = glowOf; modelDone(g); g.userData.F = F;
   return g;
 }
 const FRAME = {
@@ -106,28 +109,33 @@ const FRAME = {
     F.pelvis.position.y = reach + D.foot + 0.6 - (q.drop || 0);   // the lower foot stands on the bottom
     F.torso.rotation.set(0, q.twist || 0, -(q.lean || 0)); F.head.rotation.y = q.head || 0;
   },
-  pose(F, kind, t) {
+  LEN: 76,                 // m a move at a gangway takes up: a cell of the grid, the gangway in its middle
+  /* how long a move lasts (s); a plain walk: the time over LEN */
+  dur(kind) { const v = this.stride(this.A) / this.WALK; return kind === 'duck' ? this.LEN / (0.8 * v) : kind === 'vault' ? 2 + 1.2 + 3.6 + 1.4 + 0.7 + 2 : this.LEN / v; },
+  /* ph0: the walk's phase the move starts at (so strides run on from one move into the next); the result's `ph` is the phase now */
+  pose(F, kind, t, ph0) {
+    ph0 = ph0 || 0;
     const A = this.A, T = this.WALK, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
     const walk = (ph, amp, c) => {                          // c: how far crouched (0–1): thighs forward, knees deep
       const L = this.step(ph, amp), R = this.step(ph + 0.5, amp), h = 1.27 * c, sw = Math.sin(ph * 2 * Math.PI);
       return { hip: [L[0] + h, R[0] + h], knee: [L[1] + 2 * h, R[1] + 2 * h], lean: 0.06 + 1.25 * c, twist: 0.09 * sw * (1 - c), arm: [-0.3 * sw * (1 - c) + 2.2 * c, 0.3 * sw * (1 - c) + 2.2 * c], elbow: [0.35 + 0.45 * c, 0.35 + 0.45 * c], head: 0.1 * Math.sin(t * 0.7) };
     };
-    const out = { x: 0, y: 0, jets: false }, v = this.stride(A) / T;
+    const out = { x: 0, y: 0, jets: false, ph: ph0 }, v = this.stride(A) / T;
     if (kind === 'idle') this.set(F, { hip: [0.05, -0.05], knee: [0.12, 0.12], lean: 0.03 + 0.02 * Math.sin(t * 0.9), twist: 0.12 * Math.sin(t * 0.35), arm: [0.08 * Math.sin(t * 0.6), -0.08 * Math.sin(t * 0.6)], elbow: [0.25, 0.25], head: 0.6 * Math.sin(t * 0.45) });
-    else if (kind === 'walk') { this.set(F, walk(t / T, A, 0)); out.x = v * t; }
-    else if (kind === 'duck') {                             // 20 s: wade up, go down to the chest, shuffle under, come up
-      const x = -52 + v * 0.8 * t, c = sm(-34, -16, x) * (1 - sm(14, 32, x));
-      this.set(F, walk(t / T * (1 + 0.6 * c), A * (1 - 0.55 * c), c)); out.x = x;
+    else if (kind === 'walk') { out.ph = ph0 + t / T; this.set(F, walk(out.ph, A, 0)); out.x = v * t; }
+    else if (kind === 'duck') {                             // 17 s over a cell: wade up, go down to the chest, shuffle under, come up
+      const x = -this.LEN / 2 + v * 0.8 * t, c = sm(-31, -15, x) * (1 - sm(14, 30, x));
+      out.ph = ph0 + t / T * (1 + 0.6 * c); this.set(F, walk(out.ph, A * (1 - 0.55 * c), c)); out.x = x;
     } else if (kind === 'vault') {                          // walk up, crouch, 3.6 s in the air on the jets, land deep, walk on
-      const t0 = 5, t1 = 6.2, t2 = 9.8, t3 = 11.2, x0 = -26, x1 = 26;
-      if (t < t0) { this.set(F, walk(t / T, A, 0)); out.x = x0 - v * (t0 - t); }
-      else if (t < t1) { const c = 0.55 * sm(t0, t1, t), q = walk(t0 / T, A * (1 - c / 0.55), c); q.arm = [-0.7 * c / 0.55, -0.7 * c / 0.55]; this.set(F, q); out.x = x0; }
+      const t0 = 2, t1 = 3.2, t2 = 6.8, t3 = 8.2, x0 = -this.LEN / 2 + v * t0, x1 = -x0;
+      if (t < t0) { out.ph = ph0 + t / T; this.set(F, walk(out.ph, A, 0)); out.x = x0 - v * (t0 - t); }
+      else if (t < t1) { const c = 0.55 * sm(t0, t1, t), q = walk(ph0 + t0 / T, A * (1 - c / 0.55), c); q.arm = [-0.7 * c / 0.55, -0.7 * c / 0.55]; this.set(F, q); out.x = x0; }
       else if (t < t2) {
         const u = (t - t1) / (t2 - t1), tuck = Math.sin(Math.min(1, u * 1.6) * Math.PI / 2) * (1 - sm(0.8, 1, u) * 0.5);
         this.set(F, { hip: [0.5 + 0.6 * tuck, 0.35 + 0.6 * tuck], knee: [1.0 + 1.0 * tuck, 0.9 + 1.0 * tuck], lean: 0.35, twist: 0, arm: [1.5 * tuck, 1.5 * tuck], elbow: [0.5, 0.5], head: 0 });
         out.x = x0 + (x1 - x0) * u; out.y = 4 * 44 * u * (1 - u); out.jets = u < 0.6;
       } else if (t < t3) { const c = 0.7 * (1 - sm(t2, t3, t)) * Math.min(1, (t - t2) * 4 + 0.4), q = walk(0.25, 0, c); q.arm = [0.4 * c, 0.4 * c]; this.set(F, q); out.x = x1; }
-      else { this.set(F, walk((t - t3) / T + 0.25, A * sm(t3, t3 + 1.5, t), 0)); out.x = x1 + v * Math.max(0, t - t3 - 0.7); }
+      else { out.ph = (t - t3) / T + 0.25; this.set(F, walk(out.ph, A * sm(t3, t3 + 1.5, t), 0)); out.x = x1 + v * Math.max(0, t - t3 - 0.7); }
     } else if (kind === 'strike') {                         // a 5 s loop: wind up over the shoulder, swat down across, recover
       const p = t % 5, up = sm(0.3, 1.5, p) * (1 - sm(1.7, 2.0, p)), hit = sm(1.7, 2.0, p) * (1 - sm(2.6, 4.2, p));
       this.set(F, { hip: [0.12 + 0.1 * hit, -0.12], knee: [0.2 + 0.25 * hit, 0.15], lean: -0.08 * up + 0.3 * hit, twist: -0.5 * up + 0.6 * hit, arm: [0.3 * hit, 2.7 * up + 0.9 * hit], elbow: [0.4, 1.1 * up + 0.2], out: [0.06, 0.1 + 0.5 * up], head: -0.2 * up + 0.2 * hit });

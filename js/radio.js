@@ -26,7 +26,8 @@ const RADIO = {
       case 'wounded': return e.raid ? null : `${this.list(S, e.ids, n => n.name)} taken to the medbay.`;
       case 'recovered': { const n = this.nm(S, e.id); return n ? `${n.name} is back on duty.` : null; }
       case 'promoted': { const n = this.nm(S, e.id); return n ? `${n.name} made ${GRADES[e.g - 1]}.` : null; }
-      case 'saga': { const L = SAGA[e.leg]; return `Special contract done — ${L.name}. The ${LOOKS[L.look[0]][L.look[1]].name} paint is ours.`; }
+      case 'saga': { const L = SAGA[e.leg]; return `Special contract done — ${L.name}.` + (L.look ? ` The ${LOOKS[L.look[0]][L.look[1]].name} paint is ours.` : ''); }
+      case 'frame': return 'All hands: the Iron Frame is coming home.';
       case 'shipin': return 'Supply ship alongside the dock.';
       case 'shipout': return e.oil ? `Supply ship away with ${fmt(e.oil)} oil — $${fmt(e.money)}.` : 'Supply ship has cast off.';
       case 'dept': return `${DEPTS[e.d].name} is now level ${e.lvl}.`;

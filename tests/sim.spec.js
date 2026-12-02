@@ -104,7 +104,7 @@ test('the rating is read off the base; it names the rank and opens looks; the li
 test('special contracts: one at a time when the base is up to it, a particular helicopter, a look nobody can buy; a failed one comes back', () => {
   const { SIM, SAGA, SAGA_WAIT, SAGA_RETRY, DEPTS, LOOKS } = load(), S = quiet(SIM, 9);
   expect(S.saga).toEqual({ step: 0, at: SAGA_WAIT }); expect(SIM.lookState(S, 'camoH', 'ghost')).toEqual({ open: false, why: 'special' }); expect(SIM.setLook(S, 'camoH', 'ghost').ok).toBe(false); expect(SIM.buyLook(S, 'camoH', 'ghost').ok).toBe(false);
-  for (const L of SAGA) expect(LOOKS[L.look[0]][L.look[1]].special, L.name).toBe(true);
+  for (const L of SAGA) if (L.look) expect(LOOKS[L.look[0]][L.look[1]].special, L.name).toBe(true);
   SIM.tick(S, SAGA_WAIT + 60); expect(S.board.some(c => c.kind === 'special'), 'not before the base is up to it').toBe(false);
   expect(SIM.sagaMissing(S).map(m => m.what).sort()).toEqual(['dept', 'rating']);
   for (let k = 1; k < 8; k++) S.cells.push({ i: k, j: 0, key: 'quarters', lvl: 3, job: null }); for (let k = 0; k < 6; k++) SIM.enlist(S, 3, 4);   // Intel to level 2 and over
@@ -125,6 +125,28 @@ test('special contracts: one at a time when the base is up to it, a particular h
   SIM.tick(S, SAGA_WAIT + 60); expect(S.board.some(c => c.kind === 'special'), 'the next asks for more').toBe(false); expect(SIM.sagaMissing(S).length).toBeGreaterThan(0);
   // the last one done: no more offered
   S.saga.step = SAGA.length; S.saga.at = 0; SIM.tick(S, 60); expect(S.board.some(c => c.kind === 'special')).toBe(false); expect(SIM.sagaMissing(S)).toEqual([]);
+});
+
+test('the Iron Frame: its bay, the three contracts that bring it home, what it adds to the defence, its skins kept out of sight until then', () => {
+  const { SIM, SAGA, DEFS, LOOKS, SAVE, SIM_V } = load(), S = quiet(SIM, 4);
+  expect(S.frame).toEqual({ home: false }); expect(SIM.frameGuard(S)).toBe(0);
+  for (const id in LOOKS.frame) expect(SIM.lookState(S, 'frame', id), id).toEqual({ open: false, why: 'hidden' });
+  rich(S); SIM.at(S, 0, 0).lvl = 3; S.cells.push({ i: 1, j: 0, key: 'workshop', lvl: 2, job: null });
+  expect(SIM.build(S, 0, -1, 'framebay').why, 'it keeps its +z side to the sea, as a dock does').toBe('pier');
+  expect(SIM.build(S, -1, 0, 'framebay').ok).toBe(true); expect(SIM.canBuild(S, -1, 1, 'rig').why).toBe('pier'); expect(SIM.canBuild(S, -2, 0, 'framebay').why).toBe('unique');
+  S.saga.step = 4; S.saga.at = 0; for (let d = 0; d < 6; d++) for (let k = 0; k < 6; k++) SIM.enlist(S, d, 5);
+  expect(SIM.sagaMissing(S), 'the bay is still going up').toEqual([{ what: 'module', key: 'framebay', need: 1, have: 0 }]);
+  finish(SIM, S); S.saga.at = 0; SIM.tick(S, 10); expect(S.board.find(c => c.kind === 'special')).toMatchObject({ leg: 4 });
+  const d0 = SIM.defence(S), r0 = SIM.rating(S), chance = SIM.repelChance(S);
+  let ev = []; SIM.sagaDone(S, 4, ev); SIM.sagaDone(S, 5, ev); expect(S.frame.home).toBe(false); expect(ev.map(e => e.type)).toEqual(['saga', 'saga']); expect(ev[0].look).toBe(null);
+  ev = []; SIM.sagaDone(S, 6, ev); expect(ev.map(e => e.type)).toEqual(['saga', 'frame']); expect(S.frame.home).toBe(true); expect(S.saga.step).toBe(SAGA.length);
+  expect(SIM.defence(S) - d0).toBe(DEFS.framebay.frame[0]); expect(SIM.repelChance(S)).toBeGreaterThan(chance); expect(SIM.rating(S) - r0).toBe(3 * 80 + 300);
+  SIM.at(S, -1, 0).down = true; expect(SIM.frameGuard(S), 'its bay knocked out: it is not served').toBe(0); delete SIM.at(S, -1, 0).down;
+  expect(SIM.lookState(S, 'frame', 'stock').open).toBe(true); expect(SIM.setLook(S, 'frame', 'stock').ok).toBe(true); expect(SIM.lookState(S, 'frame', 'hazard')).toMatchObject({ open: false, why: 'price' });
+  expect(SIM.valid(S)).toBe(true);
+  // a save from before it
+  const old = JSON.parse(JSON.stringify(SIM.create(T0, 2))); old.v = 7; delete old.frame; delete old.look.frame;
+  const m = SAVE.migrated(old); expect(m.v).toBe(SIM_V); expect(m.frame).toEqual({ home: false }); expect(m.look.frame).toBe('stock'); expect(SIM.valid(m)).toBe(true);
 });
 
 test('where a platform may go: next to one, not on one, not over the limit, not at a dock\'s pier', () => {
@@ -299,7 +321,7 @@ test('restore, reset and the save code', () => {
   expect(SAVE.importCode(code.slice(0, -1) + (code.endsWith('0') ? '1' : '0'), SIM.valid).error).toBe('checksum');
   expect(SAVE.importCode('hello', SIM.valid).error).toBe('format');
   expect(SAVE.importCode(SAVE.exportCode({ v: 1 }), SIM.valid).error).toBe('state');
-  expect(code.length, 'a new game fits a text property comfortably').toBeLessThan(2000);
+  expect(code.length, 'a new game fits a text property comfortably').toBeLessThan(2200);
 });
 
 // ---- flight operations (js/ops.js) ----
@@ -535,7 +557,7 @@ test('with people the game is still the same whatever the step; a save from befo
   expect(SIM.valid(old)).toBe(true);
   SAVE.write(old, T0); SAVE.use(st);
   const r = SAVE.load(T0 + 1000, SIM.valid);
-  expect(r.migrated).toBe(true); expect(r.state.v).toBe(SIM_V); expect(SIM_V).toBe(7); expect(r.state.saga.step).toBe(0); expect(r.state.look).toEqual({ base: 'stock', heli: 'stock', camo: 'none', camoH: 'none', got: [] }); expect(r.state.raid.mode).toBe('losses'); expect(r.state.raid.max).toBe(2); expect(r.state.auto).toEqual({ mode: 'assist', doc: 'balanced' }); expect(SIM.valid(r.state)).toBe(true);
+  expect(r.migrated).toBe(true); expect(r.state.v).toBe(SIM_V); expect(SIM_V).toBe(8); expect(r.state.saga.step).toBe(0); expect(r.state.frame).toEqual({ home: false }); expect(r.state.look).toEqual({ base: 'stock', heli: 'stock', camo: 'none', camoH: 'none', frame: 'stock', got: [] }); expect(r.state.raid.mode).toBe('losses'); expect(r.state.raid.max).toBe(2); expect(r.state.auto).toEqual({ mode: 'assist', doc: 'balanced' }); expect(SIM.valid(r.state)).toBe(true);
   expect(r.state.staff.length).toBe(7); expect(r.state.people).toEqual({ n: 7, reserve: 2 }); expect(r.state.helis[0].crew).toEqual([]);
   expect(new Set(r.state.staff.map(p => p.id)).size).toBe(7);
   const bad = JSON.parse(JSON.stringify(r.state)); bad.staff[0].d = 9; expect(SIM.valid(bad)).toBe(false);
@@ -694,7 +716,7 @@ test('the autopilot fills free bays once building is paid for; an old save keeps
 
 test('looks: free ones at once, the rest at milestones or for money; choosing one that is locked is refused', () => {
   const { SIM, LOOKS, LOOK_SLOTS } = load(), S = quiet(SIM, 8);
-  expect(S.look).toEqual({ base: 'stock', heli: 'stock', camo: 'none', camoH: 'none', got: [] }); expect(LOOK_SLOTS).toEqual(['base', 'heli', 'camo', 'camoH']);
+  expect(S.look).toEqual({ base: 'stock', heli: 'stock', camo: 'none', camoH: 'none', frame: 'stock', got: [] }); expect(LOOK_SLOTS).toEqual(['base', 'heli', 'camo', 'camoH', 'frame']);
   for (const slot of LOOK_SLOTS) { expect(Object.values(LOOKS[slot]).filter(L => L.free).length, slot + ': something free').toBeGreaterThanOrEqual(1);
     for (const id in LOOKS[slot]) { const L = LOOKS[slot][id]; expect(!!L.free + !!L.need + !!L.price + !!L.special, `${slot}.${id}: one way in`).toBe(1); expect(L.name.length).toBeGreaterThan(2); expect(L.sw.every(Number.isInteger)).toBe(true); if (slot.startsWith('camo') && id !== 'none') expect(L.cols.length).toBe(3); } }
   expect(SIM.lookState(S, 'base', 'slate')).toEqual({ open: true }); expect(SIM.setLook(S, 'base', 'slate').ok).toBe(true); expect(S.look.base).toBe('slate');

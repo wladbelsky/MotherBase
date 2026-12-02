@@ -56,6 +56,12 @@ class Wallpaper {
     if (!splash) await this.page.evaluate(() => { document.getElementById('splash').style.display = 'none'; });
     return this;
   }
+  /* reload the page: localStorage is kept (what the game saved is loaded again) */
+  async reload() {
+    await this.page.reload();
+    await this.page.waitForFunction(() => typeof shadersAll !== 'undefined' && shadersAll, null, { timeout: 60000, polling: 50 });
+    await this.page.evaluate(() => { document.getElementById('splash').style.display = 'none'; });
+  }
   run(fn, arg) { return this.page.evaluate(fn, arg); }
   sim(sec) { return this.page.evaluate(s => __t.sim(s), sec); }
   /* one frame of the canvas into a JPEG file */

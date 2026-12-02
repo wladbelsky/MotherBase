@@ -17,6 +17,7 @@ if (QS.has('cam')) CFG.camMode = QS.get('cam');
 if (QS.has('camspeed')) CFG.camSpeed = parseFloat(QS.get('camspeed'));
 if (QS.has('waves')) CFG.waves = parseFloat(QS.get('waves'));
 if (QS.has('weather')) CFG.weather = QS.get('weather');
+if (QS.has('prog')) CFG.progression = QS.get('prog');
 if (QS.has('wint')) CFG.weatherInt = parseFloat(QS.get('wint'));
 if (QS.has('bloom')) CFG.bloom = QS.get('bloom') !== '0';
 if (QS.has('shadows')) CFG.shadows = QS.get('shadows') !== '0';
@@ -37,12 +38,13 @@ window.wallpaperPropertyListener = {
     if (has('weatherintensity')) { CFG.weatherInt = p.weatherintensity.value; WEATHER.intensity = CFG.weatherInt / 100; }
     if (has('shadows')) CFG.shadows = p.shadows.value;
     if (has('bloom')) CFG.bloom = p.bloom.value;
+    if (has('progression')) { CFG.progression = p.progression.value; if (GAME.on) GAME.setProgression(CFG.progression); }
     if (has('savecode')) SPIKE.code(p.savecode.value);
     if (has('spike')) SPIKE.show(p.spike.value);
     applySettings();
   },
   applyGeneralProperties(p) { if (p.fps !== undefined) fpsLimit = p.fps; },
-  setPaused(v) { paused = v; }
+  setPaused(v) { paused = v; if (v) GAME.save(Date.now()); }
 };
 function applySettings() {
   if (!ready) return;
@@ -83,12 +85,13 @@ function init() {
   FX.foam = new Foam(scene, 9000);
   WEATHER.init(scene); WEATHER.setKind(CFG.weather); WEATHER.intensity = CFG.weatherInt / 100;
   if (WEATHER.kind !== 'auto') Object.assign(WEATHER.cur, WEATHER.tgt);   // a chosen weather is there from the first frame
-  layoutBase(QS.get('base') || 'start', clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3));
+  // a test layout (?base=) shows models only; otherwise the game: its save decides what stands
+  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else GAME.init(Date.now());
 
   ready = true;
   window.addEventListener('resize', resize);
   applySettings(); resize(); updateEnvironment();
-  for (let i = 0; i < 200; i++) step(0.05);   // the sea and the flare already in motion when the splash lifts
+  warming = true; for (let i = 0; i < 200; i++) step(0.05); warming = false;   // the sea and the flare already in motion when the splash lifts (no game time passes)
   T = 0;
   // three's own animation loop: it also advances the node frame (shadow maps and other per-frame nodes update once per frame)
   const start = () => { shadersReady = true; renderer.setAnimationLoop(frame); };
@@ -144,7 +147,7 @@ function layoutBase(spec, lvl) {
   while (PLATFORMS.length) removePlatform(PLATFORMS[0]);
   const [kind, key] = spec.split(':');
   if (kind === 'row' && MODULES[key]) for (let l = 1; l <= 3; l++) addPlatform(key, l, l - 2, 0, { well: false });
-  else if (kind === 'one' && MODULES[key]) addPlatform(key, lvl, 0, 0, {});
+  else if (kind === 'one' && (MODULES[key] || key === 'site')) addPlatform(key, lvl, 0, 0, {});
   else if (kind === 'demo') {
     const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1] };
     for (const k of MODULE_KEYS) addPlatform(k, lvl, cells[k][0], cells[k][1], {});
@@ -366,7 +369,7 @@ function fitShadow() {
   sc.left = x0 - m; sc.right = x1 + m; sc.bottom = y0 - m; sc.top = y1 + m; sc.updateProjectionMatrix();
 }
 const TIME_SCALE = Math.max(1, Math.round(parseFloat(QS.get('ts') || '1')));
-let envTimer = 0;
+let envTimer = 0, warming = false;
 let splash = document.getElementById('splash');
 function step(dt) {
   T += dt;
@@ -374,6 +377,7 @@ function step(dt) {
   WAVE.amp = Math.min(CFG.waves / 100 * WEATHER.waveMul, WAVE_MAX);
   waveAdvance(dt);
   waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
+  if (!warming) GAME.step(dt, Date.now());
   moveCamera(dt);
   updatePlatform(dt);
   FX.flame.update(dt);

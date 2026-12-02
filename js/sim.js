@@ -1,0 +1,204 @@
+'use strict';
+/* ===== SIM: the game's economy as a pure, deterministic state machine =====
+   No THREE, no DOM, no Date, no Math.random: everything is a function of the state (plain JSON, what the save holds)
+   and the time passed in. So the same code runs a frame (SIM.tick(S, 0.05)), an offline catch-up (SIM.resume) and
+   the tests in Node. The view reads the state and the events tick returns; it never writes the state itself — the
+   player's actions go through SIM.build / upgrade / buy / setProgression / setSell, each returning { ok, why }.
+   **Every cost, duration and requirement goes through SIM.cost / SIM.time / SIM.need**, which apply the progression
+   difficulty (PROGRESSION) — never a bare number where it is used. */
+
+const SIM_V = 1;                      // the state's schema version (SAVE migrates older ones, js/save.js)
+
+/* Progression difficulty: multipliers on what is asked for — costs, durations, thresholds. Never on income. */
+const PROGRESSION = {
+  relaxed:  { name: 'Relaxed',  cost: 0.6, time: 0.5, need: 0.75 },
+  standard: { name: 'Standard', cost: 1.0, time: 1.0, need: 1.0 },
+  long:     { name: 'Long',     cost: 1.6, time: 2.0, need: 1.25 },
+  marathon: { name: 'Marathon', cost: 2.5, time: 4.0, need: 1.5 }
+};
+
+/* The market: what a unit sells for; materials can be bought dear (the dock and the helicopters bring them cheap) */
+const PRICE = { oil: 3, fuel: 9, mat: 12 };
+const REFINE = 2;                     // oil per unit of fuel
+
+/* Modules: per level [1, 2, 3] — money, mat (materials), time (s to build / upgrade), and what the level gives:
+   oil (per min), refine (oil per min turned into fuel), cap (storage added: oil, fuel, mat), mat (materials per min),
+   and numbers the later stages read (helis, staff, speed / discount, offline hours, tier, heal, guard).
+   need: what must stand first — { platforms, <module key>: level }. */
+const DEFS = {
+  command:  { name: 'Command', unique: true,
+    money: [0, 3000, 40000], mat: [0, 150, 1200], time: [0, 900, 7200],
+    oil: [10, 14, 20], cap: [{ oil: 400, fuel: 100, mat: 150 }, { oil: 900, fuel: 250, mat: 400 }, { oil: 2000, fuel: 600, mat: 1000 }],
+    limit: [6, 12, 20], slots: [3, 4, 6], helis: [1, 1, 2],
+    need: [null, { platforms: 4 }, { platforms: 9 }] },
+  rig:      { name: 'Drilling rig', money: [250, 1500, 7000], mat: [20, 80, 300], time: [150, 900, 4800], oil: [30, 80, 200] },
+  refinery: { name: 'Refinery', money: [900, 4500, 20000], mat: [60, 200, 700], time: [300, 1500, 7200], refine: [20, 60, 160], need: [{ rig: 1 }, null, null] },
+  storage:  { name: 'Storage', money: [400, 2200, 11000], mat: [40, 160, 600], time: [180, 1200, 5400],
+    cap: [{ oil: 1500, fuel: 400, mat: 300 }, { oil: 4500, fuel: 1200, mat: 900 }, { oil: 12000, fuel: 3200, mat: 2400 }] },
+  helipad:  { name: 'Helipad', money: [700, 3500, 16000], mat: [50, 180, 650], time: [240, 1200, 6000], helis: [1, 2, 3] },
+  quarters: { name: 'Quarters', money: [500, 2800, 13000], mat: [50, 200, 700], time: [240, 1500, 6600], staff: [12, 30, 70] },
+  workshop: { name: 'Workshop', money: [1200, 6000, 26000], mat: [80, 280, 900], time: [360, 1800, 7800], speed: [1.15, 1.3, 1.5], discount: [0.05, 0.1, 0.15], need: [{ command: 2 }, null, null] },
+  comms:    { name: 'Comms', money: [1000, 5200, 24000], mat: [60, 220, 800], time: [300, 1800, 7200], offline: [24, 48, 72], tier: [1, 2, 3], need: [{ command: 2 }, null, null] },
+  medbay:   { name: 'Medbay', money: [800, 4000, 18000], mat: [50, 180, 650], time: [300, 1500, 6600], heal: [1.5, 2.5, 4], need: [{ quarters: 1 }, null, null] },
+  defence:  { name: 'Defence', money: [1500, 7500, 32000], mat: [120, 400, 1300], time: [420, 2100, 9000], guard: [1, 2.5, 5], need: [{ command: 2 }, null, null] },
+  dock:     { name: 'Dock', money: [1100, 5500, 25000], mat: [70, 240, 850], time: [360, 1800, 7800], mat_in: [4, 10, 24], need: [{ storage: 1 }, null, null] }
+};
+/* a platform's base under any module: dearer with every platform standing */
+const BASE = { money: 250, mat: 20, time: 120, growth: 1.6, matGrowth: 1.35, timeGrowth: 1.2, timeMax: 3600 };
+const OFFLINE_H = 8;                  // hours credited at most without Comms
+const SIM_STEP = 30;                  // a long stretch is simulated in steps of at most this (s)
+
+const SIM = {
+  /* ---- a new game ---- */
+  create(now, seed) {
+    return { v: SIM_V, created: now, lastSeen: now, t: 0, rng: (seed >>> 0) || 1, prog: 'standard',
+      res: { money: 300, oil: 0, fuel: 0, mat: 40 },
+      sell: { oil: 0.1, fuel: 0.5 },                       // the share of the capacity kept in stock; what is over it is sold as it comes
+      cells: [{ i: 0, j: 0, key: 'command', lvl: 1, job: null }],   // job: { to (level), left, total } while it is built / upgraded
+      stats: { earned: 0, spent: 0, sold: { oil: 0, fuel: 0 }, built: 1, played: 0, offline: 0 },
+      ext: {} };                                           // room for what later stages add (helicopters, staff, cosmetics, prestige)
+  },
+  /* deterministic random numbers kept in the state (mulberry32) */
+  random(S) { let s = S.rng = (S.rng + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; },
+
+  /* ---- reading the state ---- */
+  at(S, i, j) { return S.cells.find(c => c.i === i && c.j === j) || null; },
+  working(c) { return c.lvl > 0; },                        // a platform still being built does nothing yet (lvl 0)
+  level(S, key) { let l = 0; for (const c of S.cells) if (c.key === key && c.lvl > l) l = c.lvl; return l; },   // the highest standing
+  count(S, key) { let n = 0; for (const c of S.cells) if (!key || c.key === key) n++; return n; },
+  /* the sum of a per-level number over every working module */
+  sum(S, field) { let v = 0; for (const c of S.cells) { const d = DEFS[c.key][field]; if (d && c.lvl > 0) v += d[c.lvl - 1]; } return v; },
+  best(S, field, none) { let v = none; for (const c of S.cells) { const d = DEFS[c.key][field]; if (d && c.lvl > 0 && (v === none || d[c.lvl - 1] > v)) v = d[c.lvl - 1]; } return v; },
+  cap(S) { const cap = { oil: 0, fuel: 0, mat: 0 }; for (const c of S.cells) { const d = DEFS[c.key].cap; if (d && c.lvl > 0) for (const k in cap) cap[k] += d[c.lvl - 1][k]; } return cap; },
+  /* per minute: what is drawn, refined, delivered */
+  rates(S) { return { oil: this.sum(S, 'oil'), refine: this.sum(S, 'refine'), mat: this.sum(S, 'mat_in') }; },
+  limit(S) { return this.best(S, 'limit', 1); },
+  offlineCap(S) { return this.best(S, 'offline', OFFLINE_H) * 3600; },
+  worth(S) { return S.stats.spent; },
+
+  /* ---- the progression difficulty: the only place costs, durations and thresholds are scaled ---- */
+  prog(S) { return PROGRESSION[S.prog] || PROGRESSION.standard; },
+  round(v) { return v < 100 ? Math.ceil(v) : Math.ceil(v / 10) * 10; },
+  /* what a module's level costs: { money, mat }. lvl 1 on a new site includes the platform's base. */
+  cost(S, key, lvl, newSite) {
+    const d = DEFS[key], p = this.prog(S), disc = 1 - this.best(S, 'discount', 0), n = S.cells.length;
+    let money = d.money[lvl - 1], mat = d.mat[lvl - 1];
+    if (newSite) { money += BASE.money * Math.pow(BASE.growth, n - 1); mat += BASE.mat * Math.pow(BASE.matGrowth, n - 1); }
+    return { money: this.round(money * p.cost * disc), mat: this.round(mat * p.cost * disc) };
+  },
+  time(S, key, lvl, newSite) {
+    const d = DEFS[key], n = S.cells.length;
+    let t = d.time[lvl - 1]; if (newSite) t += Math.min(BASE.time * Math.pow(BASE.timeGrowth, n - 1), BASE.timeMax);
+    return Math.ceil(t * this.prog(S).time);
+  },
+  /* a threshold (platforms standing, later: department levels) under the difficulty */
+  need(S, v) { return Math.max(1, Math.ceil(v * this.prog(S).need)); },
+  /* what a level still asks for, as text keys: [] when its requirements are met */
+  missing(S, key, lvl) {
+    const need = DEFS[key].need && DEFS[key].need[lvl - 1], out = [];
+    if (need) for (const k in need) {
+      if (k === 'platforms') { const v = this.need(S, need[k]); if (S.cells.filter(c => c.lvl > 0).length < v) out.push({ what: 'platforms', need: v }); }
+      else if (this.level(S, k) < need[k]) out.push({ what: k, need: need[k] });
+    }
+    return out;
+  },
+  afford(S, c) { return S.res.money >= c.money && S.res.mat >= c.mat; },
+
+  /* ---- actions ---- */
+  /* may a platform with this module go up at (i, j)? Next to one that stands; the dock keeps its +z side (j + 1) free */
+  canBuild(S, i, j, key) {
+    const d = DEFS[key]; if (!d) return { ok: false, why: 'unknown' };
+    if (d.unique) return { ok: false, why: 'unique' };
+    if (this.at(S, i, j)) return { ok: false, why: 'taken' };
+    if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => this.at(S, i + a, j + b))) return { ok: false, why: 'apart' };
+    const south = this.at(S, i, j - 1); if (south && south.key === 'dock') return { ok: false, why: 'pier' };
+    if (key === 'dock' && this.at(S, i, j + 1)) return { ok: false, why: 'pier' };
+    if (S.cells.length >= this.limit(S)) return { ok: false, why: 'limit' };
+    const miss = this.missing(S, key, 1); if (miss.length) return { ok: false, why: 'need', miss };
+    const cost = this.cost(S, key, 1, true); if (!this.afford(S, cost)) return { ok: false, why: 'cost', cost };
+    return { ok: true, cost, time: this.time(S, key, 1, true) };
+  },
+  build(S, i, j, key) {
+    const r = this.canBuild(S, i, j, key); if (!r.ok) return r;
+    this.pay(S, r.cost);
+    S.cells.push({ i, j, key, lvl: 0, job: { to: 1, left: r.time, total: r.time } });
+    return r;
+  },
+  canUpgrade(S, i, j) {
+    const c = this.at(S, i, j); if (!c) return { ok: false, why: 'empty' };
+    if (c.job) return { ok: false, why: 'busy' };
+    if (c.lvl >= 3) return { ok: false, why: 'max' };
+    const miss = this.missing(S, c.key, c.lvl + 1); if (miss.length) return { ok: false, why: 'need', miss };
+    const cost = this.cost(S, c.key, c.lvl + 1, false); if (!this.afford(S, cost)) return { ok: false, why: 'cost', cost };
+    return { ok: true, cost, time: this.time(S, c.key, c.lvl + 1, false) };
+  },
+  /* an upgrade keeps the module working at its old level until it is done */
+  upgrade(S, i, j) {
+    const r = this.canUpgrade(S, i, j); if (!r.ok) return r;
+    this.pay(S, r.cost); this.at(S, i, j).job = { to: this.at(S, i, j).lvl + 1, left: r.time, total: r.time };
+    return r;
+  },
+  pay(S, c) { S.res.money -= c.money; S.res.mat -= c.mat; S.stats.spent += c.money + c.mat * PRICE.mat; },
+  /* buy materials at the market price, as many as there is room and money for; returns how many */
+  buy(S, n) {
+    const room = Math.max(0, this.cap(S).mat - S.res.mat); n = Math.floor(Math.min(n, room, S.res.money / PRICE.mat));
+    if (n <= 0) return { ok: false, why: room <= 0 ? 'full' : 'cost' };
+    S.res.mat += n; S.res.money -= n * PRICE.mat; return { ok: true, n };
+  },
+  /* the difficulty may change at any time: prices and times of what is not started yet follow, a job under way keeps
+     the terms it started with (its `left` is not touched) */
+  setProgression(S, name) { if (!PROGRESSION[name]) return { ok: false, why: 'unknown' }; S.prog = name; return { ok: true }; },
+  setSell(S, res, share) { if (!(res in S.sell)) return { ok: false, why: 'unknown' }; S.sell[res] = Math.min(1, Math.max(0, share)); return { ok: true }; },
+
+  /* ---- time ---- */
+  /* advance by dt seconds; events (what the view and the radio feed show) are appended to `ev` and returned:
+     { type: 'built' | 'upgraded', i, j, key, lvl } */
+  tick(S, dt, ev) {
+    ev = ev || [];
+    while (dt > 1e-9) {
+      let h = Math.min(dt, SIM_STEP);
+      const speed = this.best(S, 'speed', 1);
+      for (const c of S.cells) if (c.job && c.job.left / speed < h) h = Math.max(c.job.left / speed, 1e-6);   // stop at the next job's end: rates change there
+      this.produce(S, h);
+      for (const c of S.cells) {
+        if (!c.job) continue;
+        c.job.left -= h * speed;
+        if (c.job.left <= 1e-6) { const was = c.lvl; c.lvl = c.job.to; c.job = null; if (!was) S.stats.built++; ev.push({ type: was ? 'upgraded' : 'built', i: c.i, j: c.j, key: c.key, lvl: c.lvl }); }
+      }
+      S.t += h; S.stats.played += h; dt -= h;
+    }
+    return ev;
+  },
+  /* h seconds of production at the rates as they stand: draw oil, refine, take deliveries, sell what overflows */
+  produce(S, h) {
+    const r = this.rates(S), cap = this.cap(S), R = S.res, m = h / 60;
+    R.oil += r.oil * m;                                    // nothing drawn is lost: what does not fit is sold below
+    const feed = Math.min(r.refine * m, R.oil);
+    R.oil -= feed; R.fuel += feed / REFINE;
+    if (R.mat < cap.mat) R.mat = Math.min(cap.mat, R.mat + r.mat * m);   // deliveries stop when the store is full (a stock over it is left alone)
+    for (const k of ['oil', 'fuel']) {
+      const keep = cap[k] * Math.min(1, S.sell[k]); if (R[k] <= keep) continue;
+      const n = R[k] - keep; R[k] = keep; R.money += n * PRICE[k]; S.stats.earned += n * PRICE[k]; S.stats.sold[k] += n;
+    }
+  },
+  /* the game comes back at `now` (ms): credit the time away, capped; clock guards — a clock set back credits nothing
+     and never moves lastSeen back. Returns the summary for "while you were away". */
+  resume(S, now) {
+    const away = Math.max(0, (now - S.lastSeen) / 1000), dt = Math.min(away, this.offlineCap(S));
+    const before = { money: S.res.money, oil: S.res.oil, fuel: S.res.fuel, mat: S.res.mat };
+    const ev = dt > 0 ? this.tick(S, dt, []) : [];
+    S.stats.played -= dt; S.stats.offline += dt;            // time away is counted apart
+    S.lastSeen = Math.max(S.lastSeen, now);
+    const gain = {}; for (const k in before) gain[k] = S.res[k] - before[k];
+    return { away, credited: dt, capped: away > dt, gain, events: ev };
+  },
+  /* called while the game runs: keeps lastSeen at the present (never back) */
+  seen(S, now) { if (now > S.lastSeen) S.lastSeen = now; },
+
+  /* a state that came from outside (a save, an import) is sane enough to run */
+  valid(S) {
+    return !!S && typeof S === 'object' && Number.isInteger(S.v) && S.res && ['money', 'oil', 'fuel', 'mat'].every(k => Number.isFinite(S.res[k]) && S.res[k] >= 0)
+      && Array.isArray(S.cells) && S.cells.length > 0 && S.cells.every(c => DEFS[c.key] && Number.isInteger(c.i) && Number.isInteger(c.j) && c.lvl >= 0 && c.lvl <= 3)
+      && S.cells.some(c => c.key === 'command') && Number.isFinite(S.lastSeen) && !!PROGRESSION[S.prog] && !!S.stats && !!S.sell;
+  }
+};

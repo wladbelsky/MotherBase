@@ -211,6 +211,14 @@ const MODULES = {
   } }
 };
 const MODULE_KEYS = Object.keys(MODULES);
+/* a platform whose module is still being built: the bare deck, a crane, materials, the frame going up */
+const SITE = { name: 'Building site', build(g, d) {
+  crane(g, 14.5, Y, 14.5, 20, PAL.yellow); stackYard(d, 9.5, Y, -9, 2, 2, 1);
+  for (let i = 0; i < 6; i++) box(d, 7, 0.35, 1.2, i % 2 ? PAL.rust : PAL.steel, -9.5 + (i % 2), Y + 0.2 + Math.floor(i / 2) * 0.4, 9 + (i % 2) * 4);
+  for (const [x, z] of [[-15, -15], [-5, -15], [-15, -5], [-5, -5]]) strut(d, [x, Y, z], [x, Y + 7, z], 0.22, PAL.rust);
+  for (const y of [3.5, 7]) { strut(d, [-15, Y + y, -15], [-5, Y + y, -15], 0.18, PAL.rust); strut(d, [-15, Y + y, -5], [-5, Y + y, -5], 0.18, PAL.rust); strut(d, [-15, Y + y, -15], [-15, Y + y, -5], 0.18, PAL.rust); strut(d, [-5, Y + y, -15], [-5, Y + y, -5], 0.18, PAL.rust); }
+  box(d, 3, 2.4, 2.4, PAL.yellow, -15, Y + 1.2, 5); flood(-10, Y + 8, -10);
+} };
 /* a covered bridge between two blocks at height y, from (x0, z0) to (x1, z1): straight, or a dog-leg (x first) */
 function skyBridge(p, x0, z0, x1, z1, y) {
   const seg = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az), alongX = Math.abs(bx - ax) > Math.abs(bz - az);
@@ -225,7 +233,7 @@ function buildPlatform(key, lvl, o) {
   const g = new THREE.Group(), nav0 = NAV_MATS.length;
   KIT.root = g; KIT.flood = []; KIT.red = []; KIT.green = []; KIT.flares = []; KIT.pads = [];
   const deck = platformBase(g);
-  MODULES[key].build(g, deck, lvl, o || {});
+  (MODULES[key] || SITE).build(g, deck, lvl, o || {});
   navLights(g, KIT.flood, null, 3.0);
   if (KIT.green.length) navLights(g, KIT.green, null, 1.3);
   if (KIT.red.length) navLights(g, KIT.red, { period: 1.6, duty: 0.5, phase: Math.random() }, 2.6, { day: true });

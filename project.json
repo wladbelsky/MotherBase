@@ -121,6 +121,18 @@
 				"value": 100,
 				"condition": "weather.value != 'off'"
 			},
+			"progression": {
+				"order": 30,
+				"text": "Progression (costs, build times, requirements)",
+				"type": "combo",
+				"value": "standard",
+				"options": [
+					{ "label": "Relaxed", "value": "relaxed" },
+					{ "label": "Standard", "value": "standard" },
+					{ "label": "Long", "value": "long" },
+					{ "label": "Marathon", "value": "marathon" }
+				]
+			},
 			"shadows": {
 				"order": 40,
 				"text": "Shadows",

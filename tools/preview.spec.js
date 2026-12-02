@@ -11,7 +11,8 @@ const KEYS = ['command', 'rig', 'refinery', 'storage', 'helipad', 'quarters', 'w
 const SHOTS = {
   'screens day': '?hour=13', 'screens day-close': '?hour=11&zoom=210&az=120', 'screens morning': '?hour=7.4&az=200',
   'screens flare': '?hour=12&az=300&zoom=190', 'screens gates': '?hour=13&base=row:quarters&lvl=2&az=150&zoom=210',
-  'screens night':'?hour=23.5&zoom=120', 'screens night-close': '?hour=1&zoom=210&az=300',
+  'screens site': '?hour=14&base=one:site&zoom=170&az=120',
+  'screens night': '?hour=23.5&zoom=120', 'screens night-close': '?hour=1&zoom=210&az=300',
   'base 1': '?hour=12&base=demo&lvl=1', 'base 2': '?hour=15&base=demo&lvl=2&az=45', 'base 3': '?hour=10&base=demo&lvl=3',
   'weather storm': '?hour=14&weather=storm&zoom=120', 'weather storm base': '?hour=11&base=demo&lvl=2&weather=storm&az=100',
   'weather storm night': '?hour=23&base=one:dock&lvl=3&weather=storm&az=70', 'weather rain': '?hour=16&weather=rain&base=row:rig',

@@ -8,8 +8,8 @@ they earn. Isometric three.js scene (WebGPU, WebGL 2 fallback), progress kept in
 ![Day](screenshots/day.jpg)
 ![Night](screenshots/night.jpg)
 
-**Status:** the scene and the models (stages 1–2 of 9): the sea, day and night, the camera, eleven kinds of platform
-at three levels each. No game yet — no economy, interface, helicopters or saving. The design and the staged plan are
+**Status:** stages 1–3 of 11: the scene (sea, weather, day and night), eleven kinds of platform at three levels each,
+the economy's core and saving. There is no interface yet — the game is played from the browser console. The design and the staged plan are
 in [CLAUDE.md](CLAUDE.md).
 
 ## Looking at it

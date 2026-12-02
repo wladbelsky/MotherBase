@@ -13,7 +13,8 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **stages 1–2 done — the scene and the models. No game yet** (no economy, UI, helicopters, saving).
+Status: **stages 1–3 done — the scene, the models, the economy's core and saving. No interface yet**: the game
+runs and saves, but it is played from the console (`GAME.build(1, 0, 'rig')`); helicopters, staff and music come later.
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage show the screenshots and STOP. Move to the next stage only when the user says so.**
@@ -27,7 +28,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
    Weather (asked for early by the user, done with stage 2): `js/weather.js` — off / auto / clear / overcast / rain /
    fog / storm; the storm is a heavy sea with nothing harmed.
 3. **`SIM` core and saving**: A/B slots, snapshots, migrations, the progression difficulty (see "Progression
-   difficulty") — tests without graphics.
+   difficulty") — done: `js/sim.js`, `js/save.js`, `js/game.js`, tested in Node (`tests/sim.spec.js`) and in the
+   page (`tests/game.spec.js`).
 4. **Building**: ghost sites, cards, the construction animation, the top bar.
 5. **Helicopters, contracts, unloading, the dispatcher.**
 6. **Personnel**: departments, the name generator, the roster, the radio feed.
@@ -242,7 +244,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → save → game → spike → main`.
 
 | File | Contents |
 |---|---|
@@ -252,6 +254,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/weather.js` | `WEATHER` (kinds `WEATHER_KINDS`, the blend `cur` → `tgt`, `apply` bends the sky palette, `update`: lightning, fog range, rain), `Rain` (an InstancedMesh pool sized by the frame), `WAVE_MAX` |
 | `js/platform.js` | **the kit**: `PAL`, `DECK_HALF` / `MAIN_Y` / `CELLAR_Y` / `GRID`, `KIT` (the lights, flares and pads of the platform being built: `flood()`, `redLight()`), `WIN_LIT`; parts `lattice`, `jacket`, `deckSlab`, `railing`, `stairs`, `block`, `roofPlant`, `tower`, `helideck`, `padMarks`, `crossMark`, `crane`, `gantry`, `derrick`, `flareBoom`, `stack`, `mast`, `radar`, `radome`, `dishBig`, `lifeboat`, `container`, `stackYard`, `vessel`, `tankV`, `sphereTank`, `column`, `shed`, `hangar`, `windsock`, `turret`, `launcher`, `boat`, `pier`; `buildBridge`, `platformBase` |
 | `js/modules.js` | `MODULES[key] = { name, build(g, deck, lvl, o) }` (command, rig, refinery, storage, helipad, quarters, workshop, comms, medbay, defence, dock), `buildPlatform(key, lvl, o)` → `{ group, key, lvl, legs, flares, pads, cranes, radars, dishes, turrets, navMats }`, `disposePlatform` |
+| `js/sim.js` | **the economy, pure** (no THREE / DOM / Date / Math.random): `SIM_V`, `PROGRESSION`, `PRICE`, `REFINE`, `DEFS` (every module's numbers per level), `BASE` (a platform's base), `SIM`: `create`, reading (`at`, `level`, `count`, `sum`, `best`, `cap`, `rates`, `limit`, `offlineCap`), **`cost` / `time` / `need` / `missing`** (the only place the difficulty is applied), actions (`canBuild` / `build`, `canUpgrade` / `upgrade`, `buy`, `setProgression`, `setSell`), `tick`, `produce`, `resume`, `seen`, `valid`, `random` |
+| `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
+| `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
 | `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
 | `js/showroom.js`, `showroom.html` | one module on a plain background: buttons for module, level, view, night; `SHOW.info` |
@@ -290,6 +295,30 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - New against the siblings: the scene changes for good (building) → re-merge only the platform that changed; a turning
   camera → check `fitShadow` and the clustered lights at any azimuth.
 
+### How the game runs (stage 3)
+- **`SIM` owns the rules, the state is plain JSON, the view only reads.** The state: `{ v, created, lastSeen, t, rng,
+  prog, res: { money, oil, fuel, mat }, sell: { oil, fuel }, cells: [{ i, j, key, lvl, job }], stats, ext }`.
+  `lvl` 0 = a platform still being built; `job = { to, left, total }` while building / upgrading (an upgrade keeps
+  the module working at its old level). `ext` is the room for later stages (helicopters, staff, cosmetics, prestige).
+- **A cost, a duration, a threshold is never a bare number where it is used**: `SIM.cost(S, key, lvl, newSite)`,
+  `SIM.time(…)`, `SIM.need(S, v)`. They apply `PROGRESSION[S.prog]` (and the workshop's discount). A change of
+  difficulty leaves a job under way alone. Income is never scaled.
+- Production (`produce`): oil drawn → refined (`REFINE` 2 oil per fuel) → **what is over the stock kept
+  (`S.sell`: a share of the capacity, oil 0.1, fuel 0.5) is sold as it comes**, so nothing is lost and income starts
+  at once. Materials: from the dock (per min) up to the store's capacity, or bought at `PRICE.mat` (dear). Storage
+  matters for materials (a level-3 module asks for more than the command platform holds) and for the fuel reserve.
+- `tick(S, dt)` stops at every job's end (rates change there), in steps of `SIM_STEP` 30 s at most, so a frame, an
+  hour and three days give the same result; it returns events (`built`, `upgraded`).
+- Numbers to tune live in `DEFS` / `BASE` / `PRICE` only. Pace at `standard`: the first rig is affordable ~10 min in.
+  Command level sets the platform limit (6 / 12 / 20) and asks for platforms standing (4 / 9) to upgrade.
+- Time away (`SIM.resume`): capped by `offlineCap` (8 h; Comms 24 / 48 / 72), a clock set back credits nothing and
+  never moves `lastSeen` back. `GAME.away` holds the summary (shown from stage 7).
+- **A new field in the state = a new `SIM_V` and a `SAVE.MIGRATIONS[old]`**; `SIM.valid` must still accept it.
+- `?base=` test layouts run without the game (`GAME.on` false): nothing loaded, nothing saved. `?prog=long` and the
+  WE property `progression` set the difficulty (the property wins over the save).
+- Console: `GAME.S`, `GAME.build(i, j, key)`, `GAME.upgrade(i, j)`, `GAME.buy(n)`, `GAME.exportCode()`,
+  `GAME.importCode(code)`, `SAVE.snapshots()`, `GAME.restore(key)`, `GAME.reset()`.
+
 ## Running & testing
 - Browser preview: `python -m http.server 8769` in this folder → `http://localhost:8769/` (and `/showroom.html`). URL
   parameters: `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit` / `drift`, `?camspeed=3`, `?waves=150`, `?weather=storm` / `?wint=150`, `?bloom=0`,
@@ -304,7 +333,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=5`.
+  (WE's CEF caches aggressively). Current: `v=6`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

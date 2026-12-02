@@ -1,0 +1,157 @@
+'use strict';
+/* ===== UI: the top bar, BUILD mode with its ghost sites, the cards =====
+   Wallpaper Engine passes clicks and mouse movement only: no wheel, no keyboard — so everything is a click target and
+   a card holds what fits without scrolling. English only. The UI reads GAME.S through SIM and acts through GAME; it
+   keeps no game state of its own. Off with a test layout (?base=) and with ?hud=0. */
+const fmt = v => { v = Math.floor(v); const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : a >= 1e4 ? (v / 1e3).toFixed(1) + 'k' : String(v); };
+const fmtTime = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${String(m).padStart(2, '0')}m` : m ? `${m}m ${String(s % 60).padStart(2, '0')}s` : `${s}s`; };
+/* what a module's level gives, as short lines */
+const GIVES = {
+  oil: v => `+${v} oil / min`, refine: v => `refines ${v} oil / min`, cap: v => `stores ${fmt(v.oil)} oil · ${fmt(v.fuel)} fuel · ${fmt(v.mat)} materials`,
+  limit: v => `up to ${v} platforms`, helis: v => `${v} helicopter${v > 1 ? 's' : ''}`, staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
+  discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
+  guard: v => `defence ${v}`, mat_in: v => `+${v} materials / min`
+};
+const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one', busy: 'Work in progress', max: 'Top level', empty: '', unknown: '' };
+function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
+function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
+function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
+
+const UI = {
+  on: false, mode: null, card: null, sel: null, ghosts: [], ghostMat: null, t: 0, idle: 0, hidden: false, el: {},
+  init() {
+    if (!GAME.on || QS.get('hud') === '0') return;
+    const $ = id => document.getElementById(id);
+    this.el = { hud: $('hud'), bar: $('bar'), build: $('buildBtn'), card: $('card'), hint: $('hint') };
+    this.el.hud.hidden = false; this.on = true;
+    this.el.build.onclick = e => { e.stopPropagation(); this.setMode(this.mode === 'build' ? null : 'build'); };
+    this.el.card.onclick = e => e.stopPropagation();
+    this.el.bar.onclick = e => { e.stopPropagation(); const k = e.target.closest('[data-res]'); if (k && k.dataset.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); };
+    document.getElementById('c').addEventListener('click', e => this.click(e.clientX, e.clientY));
+    addEventListener('mousemove', () => { this.idle = 0; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
+    this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
+    this.refresh();
+  },
+  /* ---- frame ---- */
+  update(dt) {
+    if (!this.on) return;
+    this.idle += dt; if (!this.hidden && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
+    if (this.mode === 'build') for (const g of this.ghosts) g.material.opacity = 0.4 + 0.2 * Math.sin(T * 3);
+    if ((this.t -= dt) <= 0) { this.t = 0.25; this.refresh(); }
+  },
+  refresh() {
+    const S = GAME.S, r = S.res, cap = SIM.cap(S), rt = SIM.rates(S), jobs = S.cells.filter(c => c.job).length;
+    const cell = (k, label, val, sub) => `<div class="res" data-res="${k}"><span class="lbl">${label}</span><b>${val}</b><i>${sub}</i></div>`;
+    this.el.bar.innerHTML = cell('money', 'FUNDS', '$' + fmt(r.money), '') + cell('oil', 'OIL', fmt(r.oil), `/ ${fmt(cap.oil)} · +${rt.oil}/min`) +
+      cell('fuel', 'FUEL', fmt(r.fuel), `/ ${fmt(cap.fuel)}` + (rt.refine ? ` · +${rt.refine / REFINE}/min` : '')) +
+      cell('mat', 'MATERIALS', fmt(r.mat), `/ ${fmt(cap.mat)}` + (rt.mat ? ` · +${rt.mat}/min` : ' · buy')) +
+      cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} in work` : ''));
+    this.el.build.classList.toggle('on', this.mode === 'build');
+    // something affordable to build: a mark on the button
+    this.el.build.classList.toggle('can', this.mode !== 'build' && this.sites().length > 0 && MODULE_KEYS.some(k => { const c = SIM.cost(S, k, 1, true); return !DEFS[k].unique && !SIM.missing(S, k, 1).length && SIM.afford(S, c); }));
+    if (this.card) this.draw();
+  },
+  /* ---- BUILD mode: ghost outlines where a platform may go ---- */
+  sites() {
+    const S = GAME.S, out = [], seen = new Set();
+    if (S.cells.length >= SIM.limit(S)) return out;
+    for (const c of S.cells) for (const [a, b] of SIDES) {
+      const i = c.i + a, j = c.j + b, k = i + ',' + j; if (seen.has(k) || SIM.at(S, i, j)) continue; seen.add(k);
+      const south = SIM.at(S, i, j - 1); if (south && south.key === 'dock') continue;       // a dock's pier side
+      out.push({ i, j });
+    }
+    return out;
+  },
+  setMode(m) {
+    this.mode = m; this.close();
+    for (const g of this.ghosts) { g.removeFromParent(); g.geometry.dispose(); } this.ghosts.length = 0;
+    if (m === 'build') {
+      const sites = this.sites();
+      for (const s of sites) { const g = this.ghost(); g.position.set(s.i * GRID, 0, s.j * GRID); g.userData.site = s; scene.add(g); this.ghosts.push(g); }
+      this.hint(sites.length ? 'Pick a site' : GAME.S.cells.length >= SIM.limit(GAME.S) ? WHY.limit : 'No free site');
+    } else this.hint('');
+    this.refresh();
+  },
+  /* a ghost site: the deck's outline with corner posts down to the sea (one small mesh) */
+  ghost() {
+    const H = DECK_HALF, parts = [], add = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); parts.push(g); };
+    for (const s of [-1, 1]) { add(H * 2, 0.6, 0.8, 0, MAIN_Y, s * H); add(0.8, 0.6, H * 2, s * H, MAIN_Y, 0); add(8, 0.4, 0.5, 0, MAIN_Y, s * 2); add(0.5, 0.4, 8, s * 2, MAIN_Y, 0); }
+    for (const [sx, sz] of LAT_C) add(0.8, MAIN_Y, 0.8, sx * (H - 3.5), MAIN_Y / 2, sz * (H - 3.5));
+    const pos = [], nor = []; for (const g of parts) { const n = g.toNonIndexed(); pos.push(n.attributes.position.array); nor.push(n.attributes.normal.array); n.dispose(); g.dispose(); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(concatF32(pos), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(concatF32(nor), 3));
+    const m = new THREE.Mesh(geo, this.ghostMat); m.renderOrder = 6; return m;
+  },
+  hint(s) { this.el.hint.textContent = s; this.el.hint.hidden = !s; },
+  /* ---- clicks on the scene ---- */
+  /* the cell under a screen point: the deck plane first, then the sea (a click on a tall building lands a little off
+     its deck; the nearest platform within reach wins) */
+  cellAt(x, y) {
+    const nx = x / innerWidth * 2 - 1, ny = -(y / innerHeight * 2 - 1), p = new V3(); let best = null, bd = 1e9;
+    for (const h of [MAIN_Y, MAIN_Y + 12, 0]) {
+      groundAt(nx, ny, h, p);
+      const i = Math.round(p.x / GRID), j = Math.round(p.z / GRID), d = Math.max(Math.abs(p.x - i * GRID), Math.abs(p.z - j * GRID));
+      if (d < DECK_HALF + 2 && d < bd && (SIM.at(GAME.S, i, j) || this.ghosts.some(g => g.userData.site.i === i && g.userData.site.j === j))) { bd = d; best = { i, j }; }
+      if (best && h === MAIN_Y) break;
+    }
+    return best;
+  },
+  click(x, y) {
+    if (!this.on) return;
+    const c = this.cellAt(x, y);
+    if (!c) { if (this.card) this.close(); else if (this.mode) this.setMode(null); return; }
+    const cell = SIM.at(GAME.S, c.i, c.j);
+    if (cell) { if (this.mode) this.setMode(null); this.open({ type: 'platform', i: c.i, j: c.j }, x, y); }
+    else if (this.mode === 'build') this.open({ type: 'site', i: c.i, j: c.j }, x, y);
+  },
+  /* ---- cards ---- */
+  open(card, x, y) { this.card = card; this.el.card.hidden = false; this.draw(); this.place(x, y); },
+  close() { this.card = null; this.el.card.hidden = true; },
+  place(x, y) {   // beside the click, inside the window, above the taskbar strip
+    const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
+    e.style.left = clamp(x + 18, 8, innerWidth - w - 8) + 'px'; e.style.top = clamp(y - h / 2, 44, innerHeight - h - CFG.hudBottom - 8) + 'px';
+  },
+  draw() {
+    const S = GAME.S, c = this.card, e = this.el.card; let h = '';
+    const head = (t, sub) => `<div class="hd"><b>${t}</b><span>${sub || ''}</span><button data-act="close">×</button></div>`;
+    if (c.type === 'site') {
+      h = head('NEW PLATFORM', `site ${c.i}, ${c.j}`) + '<div class="list">';
+      for (const k of MODULE_KEYS) {
+        if (DEFS[k].unique) continue;
+        const r = SIM.canBuild(S, c.i, c.j, k), cost = SIM.cost(S, k, 1, true), locked = r.why === 'need' || r.why === 'pier' || r.why === 'limit';
+        h += `<button class="row${r.ok ? '' : locked ? ' locked' : ' poor'}" data-act="build" data-key="${k}"${r.ok ? '' : ' disabled'}><b>${DEFS[k].name}</b>` +
+          `<span class="what">${locked ? (r.why === 'need' ? needText(r.miss) : WHY[r.why]) : gives(k, 1)[0] || ''}</span>` +
+          `<span class="cost">${costHtml(S, cost)} · ${fmtTime(SIM.time(S, k, 1, true))}</span></button>`;
+      }
+      h += '</div>';
+    } else if (c.type === 'platform') {
+      const cell = SIM.at(S, c.i, c.j); if (!cell) { this.close(); return; }
+      const d = DEFS[cell.key];
+      h = head(d.name.toUpperCase(), cell.lvl ? 'level ' + cell.lvl : 'under construction');
+      if (cell.lvl) h += '<div class="lines">' + gives(cell.key, cell.lvl).map(s => `<div>${s}</div>`).join('') + '</div>';
+      if (cell.job) {
+        const p = 1 - cell.job.left / cell.job.total;
+        h += `<div class="job"><span>${cell.lvl ? 'Upgrading to level ' + cell.job.to : `Building — stage ${stageOf(cell.key, cell.job) + 1} of ${stageCount(cell.key)}`}</span><span>${fmtTime(cell.job.left / SIM.best(S, 'speed', 1))}</span></div><div class="prog"><i style="width:${(p * 100).toFixed(1)}%"></i></div>`;
+      } else if (cell.lvl < 3) {
+        const r = SIM.canUpgrade(S, c.i, c.j), cost = SIM.cost(S, cell.key, cell.lvl + 1, false), next = gives(cell.key, cell.lvl + 1);
+        h += `<div class="next"><span class="lbl">LEVEL ${cell.lvl + 1}</span>${next.map(s => `<div>${s}</div>`).join('')}</div>` +
+          `<button class="act${r.ok ? '' : ' poor'}" data-act="upgrade"${r.ok ? '' : ' disabled'}>UPGRADE <span class="cost">${costHtml(S, cost)} · ${fmtTime(SIM.time(S, cell.key, cell.lvl + 1, false))}</span></button>` +
+          (r.why === 'need' ? `<div class="note">${needText(r.miss)}</div>` : '');
+      } else h += '<div class="note">Top level</div>';
+    } else if (c.type === 'market') {
+      const room = Math.max(0, Math.floor(SIM.cap(S).mat - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat));
+      h = head('MATERIALS', `$${PRICE.mat} each`) + `<div class="note">The dock and the helicopters bring them far cheaper.</div><div class="btns">` +
+        [10, 50, 250].map(n => `<button class="act${max >= n ? '' : ' poor'}" data-act="buy" data-n="${n}"${max >= n ? '' : ' disabled'}>+${n}<span class="cost">$${fmt(n * PRICE.mat)}</span></button>`).join('') +
+        `<button class="act${max > 0 ? '' : ' poor'}" data-act="buy" data-n="${max}"${max > 0 ? '' : ' disabled'}>MAX<span class="cost">${max}</span></button></div>` +
+        (room <= 0 ? '<div class="note">The store is full — build Storage.</div>' : '');
+    }
+    if (e.innerHTML !== h) { e.innerHTML = h; for (const b of e.querySelectorAll('[data-act]')) b.onclick = ev => { ev.stopPropagation(); this.act(b.dataset); }; }
+  },
+  act(d) {
+    const c = this.card;
+    if (d.act === 'close') this.close();
+    else if (d.act === 'build') { if (GAME.build(c.i, c.j, d.key).ok) this.setMode(null); }
+    else if (d.act === 'upgrade') { GAME.upgrade(c.i, c.j); this.draw(); }
+    else if (d.act === 'buy') { GAME.buy(+d.n); this.draw(); }
+    this.refresh();
+  }
+};

@@ -121,6 +121,20 @@
 				"value": 100,
 				"condition": "weather.value != 'off'"
 			},
+			"hudscale": {
+				"order": 31,
+				"text": "Interface size, %",
+				"type": "slider",
+				"min": 70,
+				"max": 200,
+				"value": 100
+			},
+			"hudautohide": {
+				"order": 32,
+				"text": "Hide the interface while the mouse is still",
+				"type": "bool",
+				"value": true
+			},
 			"progression": {
 				"order": 30,
 				"text": "Progression (costs, build times, requirements)",

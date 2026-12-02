@@ -11,7 +11,8 @@ const KEYS = ['command', 'rig', 'refinery', 'storage', 'helipad', 'quarters', 'w
 const SHOTS = {
   'screens day': '?hour=13', 'screens day-close': '?hour=11&zoom=210&az=120', 'screens morning': '?hour=7.4&az=200',
   'screens flare': '?hour=12&az=300&zoom=190', 'screens gates': '?hour=13&base=row:quarters&lvl=2&az=150&zoom=210',
-  'screens site': '?hour=14&base=one:site&zoom=170&az=120',
+  'build command': '?hour=14&base=build:command&az=125', 'build refinery': '?hour=11&base=build:refinery&az=125', 'build quarters works': '?hour=15&base=works:quarters&lvl=2&zoom=150&az=150',
+  'build rig night': '?hour=23&base=build:rig&az=125',
   'screens night': '?hour=23.5&zoom=120', 'screens night-close': '?hour=1&zoom=210&az=300',
   'base 1': '?hour=12&base=demo&lvl=1', 'base 2': '?hour=15&base=demo&lvl=2&az=45', 'base 3': '?hour=10&base=demo&lvl=3',
   'weather storm': '?hour=14&weather=storm&zoom=120', 'weather storm base': '?hour=11&base=demo&lvl=2&weather=storm&az=100',
@@ -25,4 +26,21 @@ for (const [name, query] of Object.entries(SHOTS)) test(name, async ({ wp }) => 
   await wp.sim(8);
   fs.mkdirSync('test-results', { recursive: true });
   await wp.shot(`test-results/${name.replace(/ /g, '-')}.jpg`);
+});
+
+// the interface over the scene: BUILD mode with a site's card, a platform's card, a base mid-build
+test('ui build', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  await wp.run(() => { GAME.S.res.money = 2600; GAME.S.res.mat = 140; GAME.build(0, 1, 'storage'); __t.sim(400); GAME.S.res.money = 1450; });
+  await wp.page.click('#buildBtn'); await wp.run(() => __t.render());
+  const p = await wp.run(() => { const v = new V3(GRID, MAIN_Y, 0).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });
+  await wp.page.mouse.click(p.x, p.y);
+  fs.mkdirSync('test-results', { recursive: true }); await wp.snap('test-results/ui-build.jpg');
+});
+test('ui card', async ({ wp }) => {
+  await wp.boot({ query: '?hour=16&az=120' });
+  await wp.run(() => { GAME.S.res.money = 9000; GAME.S.res.mat = 400; let r = GAME.build(1, 0, 'rig'); __t.sim(r.time + 2); GAME.build(0, 1, 'helipad'); GAME.build(-1, 0, 'quarters'); __t.sim(170); GAME.upgrade(1, 0); __t.sim(200); __t.render(); });
+  const p = await wp.run(() => { const v = new V3(0, MAIN_Y, GRID).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });
+  await wp.page.mouse.click(p.x, p.y);
+  fs.mkdirSync('test-results', { recursive: true }); await wp.snap('test-results/ui-card.jpg');
 });

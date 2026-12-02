@@ -1,36 +1,63 @@
-// The game in the page: the scene follows the state, the state survives a reload, a broken save is recovered
+// The game in the page: the scene follows the state, a platform goes up stage by stage, the state survives a
+// reload, a broken save is recovered
 const { test, expect } = require('./support/harness');
-const view = () => PLATFORMS.map(p => `${p.i},${p.j}:${p.key}${p.lvl}`).sort();
+const view = () => PLATFORMS.map(p => `${p.i},${p.j}:${p.key}${p.lvl}${p.stage != null ? '@' + p.stage : ''}${p.works ? '+works' : ''}`).sort();
 
-test('a platform goes up as a building site, becomes its module, and an upgrade swaps the model', async ({ wp }) => {
+test('a platform goes up stage by stage, becomes its module, and an upgrade puts works on the standing model', async ({ wp }) => {
   await wp.boot();
   expect(await wp.run(view)).toEqual(['0,0:command1']);
   expect(await wp.run(() => GAME.build(1, 0, 'rig').why)).toBe('cost');
   const r = await wp.run(() => { GAME.S.res.money = 1e6; GAME.S.res.mat = 1e6; return GAME.build(1, 0, 'rig'); });
   expect(r.ok).toBe(true);
-  expect(await wp.run(view)).toEqual(['0,0:command1', '1,0:site1']);
-  expect(await wp.run(() => BRIDGES.length)).toBe(1);
-  await wp.sim(r.time + 2);
+  expect(await wp.run(view)).toEqual(['0,0:command1', '1,0:rig1@0']);
+  expect(await wp.run(() => BRIDGES.length), 'no gangway to bare legs').toBe(0);
+  const n = await wp.run(() => stageCount('rig'));
+  expect(n).toBeGreaterThanOrEqual(7);
+  const seen = [];
+  for (let t = 0; t < r.time - 1; t += r.time / 40) {
+    await wp.sim(r.time / 40);
+    const s = await wp.run(() => { const P = PLATFORMS.find(p => p.i === 1); return { stage: P.stage, deck: P.deck, bridges: BRIDGES.length, scaf: !!P.group.getObjectByName('ship') }; });
+    if (s.stage == null) break;
+    if (seen[seen.length - 1] !== s.stage) seen.push(s.stage);
+    expect(s.bridges, 'a gangway once the deck is on').toBe(s.stage >= 2 ? 1 : 0);
+    expect(s.scaf, 'the works barge is alongside').toBe(true);
+  }
+  expect(seen).toEqual([...Array(n).keys()].slice(seen[0]));
+  await wp.sim(r.time / 20 + 2);
   expect(await wp.run(view)).toEqual(['0,0:command1', '1,0:rig1']);
-  expect(await wp.run(() => GAME.events.map(e => e.type))).toEqual(['built']);
+  expect(await wp.run(() => ({ ev: GAME.events.map(e => e.type), ship: !!PLATFORMS.find(p => p.i === 1).group.getObjectByName('ship') }))).toEqual({ ev: ['built'], ship: false });
   const u = await wp.run(() => GAME.upgrade(1, 0));
-  expect(await wp.run(view), 'the old model stands while it is upgraded').toEqual(['0,0:command1', '1,0:rig1']);
+  expect(await wp.run(view), 'the old model stands, with works on it').toEqual(['0,0:command1', '1,0:rig1+works']);
   await wp.sim(u.time + 2);
   expect(await wp.run(view)).toEqual(['0,0:command1', '1,0:rig2']);
   expect(await wp.run(() => { __t.render(); return BOUNDS.viewH; })).toBeGreaterThan(125);
 });
 
-test('the base is still there after a reload, with the time away credited', async ({ wp }) => {
+test('a platform looks the same every time it is rebuilt', async ({ wp }) => {
   await wp.boot();
-  await wp.run(() => { GAME.S.res.money = 1e6; GAME.S.res.mat = 1e6; GAME.build(0, 1, 'storage'); GAME.build(-1, 0, 'helipad'); });
-  await wp.sim(1200);
-  const before = await wp.run(() => ({ view: PLATFORMS.map(p => `${p.i},${p.j}:${p.key}${p.lvl}`).sort(), money: GAME.S.res.money, seq: SAVE.seq }));
+  const sig = () => { const P = PLATFORMS[0]; let n = 0, s = 0; P.group.traverse(o => { if (o.isMesh) { const p = o.geometry.attributes.position; n += p.count; for (let i = 0; i < p.array.length; i += 31) s += p.array[i]; } }); return [n, Math.round(s)]; };
+  const a = await wp.run(sig);
+  await wp.run(() => { const P = PLATFORMS[0]; removePlatform(P); addPlatform('command', 1, 0, 0, {}); linkBase(); });
+  expect(await wp.run(sig)).toEqual(a);
+  await wp.reload();
+  expect(await wp.run(sig)).toEqual(a);
+});
+
+test('the base is still there after a reload, with the time away credited and a build where its time puts it', async ({ wp }) => {
+  await wp.boot();
+  const j = await wp.run(() => { GAME.S.res.money = 1e6; GAME.S.res.mat = 1e6; GAME.build(0, 1, 'storage'); GAME.build(-1, 0, 'helipad'); GAME.S.sell.oil = 0; return GAME.build(0, -1, 'refinery'); });
+  expect(j.why, 'a refinery needs a rig').toBe('need');
+  await wp.sim(60);
+  const before = await wp.run(() => ({ view: PLATFORMS.map(p => `${p.i},${p.j}:${p.key}${p.lvl}`).sort(), stage: PLATFORMS.find(p => p.key === 'storage').stage, money: GAME.S.res.money }));
   expect(before.view).toEqual(['-1,0:helipad1', '0,0:command1', '0,1:storage1']);
+  await wp.reload();
+  expect(await wp.run(() => PLATFORMS.find(p => p.key === 'storage').stage), 'the same stage after a reload').toBe(before.stage);
   await wp.page.clock.setFixedTime(new Date('2026-06-21T14:00:00Z'));   // two hours later
   await wp.reload();
-  const after = await wp.run(() => ({ view: PLATFORMS.map(p => `${p.i},${p.j}:${p.key}${p.lvl}`).sort(), money: GAME.S.res.money, away: GAME.away, recovered: GAME.recovered }));
-  expect(after.view).toEqual(before.view);
+  const after = await wp.run(() => ({ view: PLATFORMS.map(p => `${p.i},${p.j}:${p.key}${p.lvl}${p.stage != null ? '@' : ''}`).sort(), money: GAME.S.res.money, away: GAME.away, recovered: GAME.recovered }));
+  expect(after.view, 'both were finished while away').toEqual(['-1,0:helipad1', '0,0:command1', '0,1:storage1']);
   expect(after.away.credited).toBe(7200);
+  expect(after.away.events.length).toBe(2);
   expect(after.money, 'two hours of the well').toBeGreaterThan(before.money + 3000);
   expect(after.recovered).toBe(false);
 });
@@ -49,7 +76,7 @@ test('a broken save is set aside and the snapshot comes back; the save code roun
   // ?base= shows models only
   await wp.run(() => { GAME.S.res.money = 777; GAME.save(Date.now(), true); });
   await wp.boot({ query: '?base=demo&lvl=1' });
-  expect(await wp.run(() => ({ on: GAME.on, n: PLATFORMS.length }))).toEqual({ on: false, n: 11 });
+  expect(await wp.run(() => ({ on: GAME.on, n: PLATFORMS.length, hud: document.getElementById('hud').hidden }))).toEqual({ on: false, n: 11, hud: true });
   await wp.sim(30);
   await wp.boot();
   expect(await wp.run(() => GAME.S.res.money)).toBeGreaterThanOrEqual(777);

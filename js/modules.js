@@ -2,223 +2,248 @@
 /* ===== Modules: what stands on a platform's main deck =====
    MODULES[key] = { name, build(g, deck, lvl, o) }: build fills the main deck (x, z in −20..20, the deck at Y) for
    level 1–3 from the kit (platform.js). A new module is an entry here; a level differs in what it puts down, never in
-   code of its own elsewhere. buildPlatform(key, lvl) → a platform: { group, key, lvl, legs, flares, pads, cranes,
-   radars, dishes, turrets, ships, gates }. The pier of the dock goes out over the +z edge.
+   code of its own elsewhere. buildPlatform(key, lvl, o) → a platform: { group, key, lvl, legs, flares, pads, cranes,
+   radars, dishes, turrets, ships, gates, stage, stages, deck }. The pier of the dock goes out over the +z edge.
    **The walkways stay clear**: nothing stands on the deck within AISLE / 2 (2 m) of the x or the z axis — people
    cross a platform from any gate to any other. What has to cross a walkway goes overhead (a pipe rack, a covered
-   bridge between two blocks, a raised helideck). tests/modules.spec.js checks it with rays. */
+   bridge between two blocks, a raised helideck). tests/modules.spec.js checks it with rays.
+   **Building stages**: each thing that goes up as one step is wrapped in stg(() => { … }), in building order — big
+   structures first, yard and small things last. A platform under construction is the same build stopped after stage
+   k (o.upto), the stage in work wrapped in scaffolding; so what is shared between stages is declared outside them. */
 const Y = MAIN_Y, H = DECK_HALF;
 const MODULES = {
   /* command: accommodation with the helideck over its corner, the mast; with o.well the base's first small well */
   command: { name: 'Command', build(g, d, lvl, o) {
-    const floors = 2 + lvl, qx = -11, qz = -10.5, qw = 16, qd = 14, qh = floors * 3.5;
-    const roof = block(node(g, 'quarters'), qx, Y, qz, qw, qh, qd, floors);
-    roofPlant(d, qx + qw / 2 - 2.4, roof, qz + qd / 2 - 2);
-    railing(d, [[qx - qw / 2, qz + qd / 2], [qx + qw / 2, qz + qd / 2], [qx + qw / 2, qz - qd / 2]], roof, PAL.white);
-    const hx = -19, hz = -19, hy = roof + 2.9;
-    helideck(node(g, 'helideck'), hx, hy, hz, 10.5, [[qx - 6, roof, qz - 5], [qx + 2, roof, qz - 5], [qx - 6, roof, qz + 3], [-H, Y - 1, -H + 6], [-H + 6, Y - 1, -H]]);
-    stairs(d, qx + 1.5, roof, qz + 2, hy - 0.4, qz - 3, 1.2);
-    mast(g, node(g, 'mast'), qx + 5.5, roof, qz + 4.5, 9 + lvl * 4);
-    if (lvl >= 2) radome(d, qx - 4.5, roof, qz + 4.5, 2.1);
-    if (lvl >= 3) { tower(d, qx + 5.5, roof, qz - 4, 4, 5.5); radome(d, qx - 0.5, roof, qz + 5, 1.5); }
-    flood(qx + qw / 2, roof - 1, qz + qd / 2); flood(qx - qw / 2, roof - 1, qz + qd / 2);
-    for (let i = 0; i < 2; i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
+    const floors = 2 + lvl, qx = -11, qz = -10.5, qw = 16, qd = 14, qh = floors * 3.5, roof = Y + qh + 0.35, hy = roof + 2.9;
+    stg(() => {
+      block(node(g, 'quarters'), qx, Y, qz, qw, qh, qd, floors);
+      roofPlant(d, qx + qw / 2 - 2.4, roof, qz + qd / 2 - 2);
+      railing(d, [[qx - qw / 2, qz + qd / 2], [qx + qw / 2, qz + qd / 2], [qx + qw / 2, qz - qd / 2]], roof, PAL.white);
+      flood(qx + qw / 2, roof - 1, qz + qd / 2); flood(qx - qw / 2, roof - 1, qz + qd / 2);
+    });
+    stg(() => {
+      helideck(node(g, 'helideck'), -19, hy, -19, 10.5, [[qx - 6, roof, qz - 5], [qx + 2, roof, qz - 5], [qx - 6, roof, qz + 3], [-H, Y - 1, -H + 6], [-H + 6, Y - 1, -H]]);
+      stairs(d, qx + 1.5, roof, qz + 2, hy - 0.4, qz - 3, 1.2);
+    });
     if (o.well !== false) {
-      derrick(node(g, 'derrick'), 11, Y, -10, 7 + lvl * 0.5, 22 + lvl * 2);
-      flareBoom(node(g, 'flare'), H - 1, Y - 1.2, -H + 1, 1, -1, 32, 0.9);
-      pipeRun(d, [[11, Y + 4.4, -14.6], [11, Y + 4.4, -17.6], [17.4, Y + 1.6, -17.6], [18.2, Y + 0.6, -18.2]], 0.2, PAL.yellow);   // gas to the flare
-    } else { vessel(d, 10, Y, -12, 1.6, 8, PAL.white, 0); stackYard(d, 11, Y, -6, 2, 1, 2); }
-    crane(g, 14.5, Y, 14.5, 22 + lvl);
-    container(d, 6.5, Y, 15, 0, 0x2f5f8a); container(d, 6.5, Y + 2.6, 15, 0, 0xa8482e); container(d, 6.6, Y, 11.6, 0.04, 0x4c7a4a);
-    container(d, -5.5, Y, 16.5, Math.PI / 2, 0xc9c4b4, 3.0); container(d, 5, Y, 6.5, Math.PI / 2, 0x8a8f96, 3.0);
-    vessel(d, -14, Y, 10, 1.7, 7.5, PAL.white); vessel(d, -9.6, Y, 10, 1.7, 7.5, PAL.white);
-    tankV(d, -15, Y, 17, 2.1, 5, PAL.pipe);
-    box(d, 6, 3.4, 4.5, PAL.green, 13.5, Y + 1.7, 5.5); box(d, 2, 1.2, 2, PAL.steel, 12.5, Y + 4.0, 5.5); cyl(d, 0.45, 0.45, 5, 8, PAL.dark, 15.5, Y + 5.9, 6.8);
+      stg(() => derrick(node(g, 'derrick'), 11, Y, -10, 7 + lvl * 0.5, 22 + lvl * 2));
+      stg(() => {
+        flareBoom(node(g, 'flare'), H - 1, Y - 1.2, -H + 1, 1, -1, 32, 0.9);
+        pipeRun(d, [[11, Y + 4.4, -14.6], [11, Y + 4.4, -17.6], [17.4, Y + 1.6, -17.6], [18.2, Y + 0.6, -18.2]], 0.2, PAL.yellow);   // gas to the flare
+      });
+    } else stg(() => { vessel(d, 10, Y, -12, 1.6, 8, PAL.white, 0); stackYard(d, 11, Y, -6, 2, 1, 2); });
+    stg(() => {
+      mast(g, node(g, 'mast'), qx + 5.5, roof, qz + 4.5, 9 + lvl * 4);
+      if (lvl >= 2) radome(d, qx - 4.5, roof, qz + 4.5, 2.1);
+      if (lvl >= 3) { tower(d, qx + 5.5, roof, qz - 4, 4, 5.5); radome(d, qx - 0.5, roof, qz + 5, 1.5); }
+    });
+    stg(() => crane(g, 14.5, Y, 14.5, 22 + lvl));
+    stg(() => {
+      for (let i = 0; i < 2; i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
+      container(d, 6.5, Y, 15, 0, 0x2f5f8a); container(d, 6.5, Y + 2.6, 15, 0, 0xa8482e); container(d, 6.6, Y, 11.6, 0.04, 0x4c7a4a);
+      container(d, -5.5, Y, 16.5, Math.PI / 2, 0xc9c4b4, 3.0); container(d, 5, Y, 6.5, Math.PI / 2, 0x8a8f96, 3.0);
+      vessel(d, -14, Y, 10, 1.7, 7.5, PAL.white); vessel(d, -9.6, Y, 10, 1.7, 7.5, PAL.white);
+      tankV(d, -15, Y, 17, 2.1, 5, PAL.pipe);
+      box(d, 6, 3.4, 4.5, PAL.green, 13.5, Y + 1.7, 5.5); box(d, 2, 1.2, 2, PAL.steel, 12.5, Y + 4.0, 5.5); cyl(d, 0.45, 0.45, 5, 8, PAL.dark, 15.5, Y + 5.9, 6.8);
+    });
   } },
 
   /* drilling rig: the derrick(s), mud tanks, the shaker house, pipe on the rack, the flare */
   rig: { name: 'Drilling rig', build(g, d, lvl) {
     const hgt = [0, 30, 38, 40][lvl];
-    derrick(node(g, 'derrick'), -9.5, Y, -9.5, 8 + lvl * 0.5, hgt);
-    if (lvl >= 3) derrick(node(g, 'derrick2'), 9.5, Y, -8.5, 8.5, 34, 1);
-    flareBoom(node(g, 'flare'), H - 1, Y - 1.2, H - 1, 1, 1, 30 + lvl * 4, 0.9 + lvl * 0.25);
-    const tx = [-15.5, -10.3, -5.1, 5.1, 10.3];                                                   // mud tanks
-    for (let i = 0; i < 2 + lvl; i++) tankV(d, tx[i], Y, 15, 2.2, 4.2 + (i % 2), i % 2 ? PAL.pipe : PAL.white);
-    box(d, 9, 3.6, 5, PAL.green, 9.5, Y + 1.8, 7); box(d, 3, 1.4, 3, PAL.steel, 7.5, Y + 4.3, 7); stack(d, 13, Y + 3.6, 7, 0.4, 5, 0);   // shaker house, engines
-    pipeRun(d, [[-9.5, Y + 4.4, -4.6], [-9.5, Y + 5.6, 4.5], [5.2, Y + 5.6, 4.5], [5.2, Y + 3.2, 6.2]], 0.24, PAL.pipe);   // the mud return, over the walkways
-    pipeRun(d, [[14, Y + 2.4, 9.5], [14, Y + 2.4, 12.2], [16.5, Y + 2.4, 12.2], [17.2, Y + 0.6, 17.2]], 0.2, PAL.yellow);    // gas to the flare
-    for (let k = 0; k < lvl; k++) for (let i = 0; i < 7; i++) hcyl(d, 0.13, 10, PAL.rust, 13, Y + 0.25 + k * 0.34, -18.2 + i * 0.3 + (k % 2) * 0.15, 0, 6);   // pipe deck
-    if (lvl >= 2) crane(g, -15.5, Y, 5.5, 20 + lvl * 2);
-    if (lvl < 3) stackYard(d, 9.5, Y, -6, 2, 1, lvl); else box(d, 6, 3, 5, PAL.white, -8, Y + 1.5, 6.5);
+    stg(() => derrick(node(g, 'derrick'), -9.5, Y, -9.5, 8 + lvl * 0.5, hgt));
+    if (lvl >= 3) stg(() => derrick(node(g, 'derrick2'), 9.5, Y, -8.5, 8.5, 34, 1));
+    stg(() => { box(d, 9, 3.6, 5, PAL.green, 9.5, Y + 1.8, 7); box(d, 3, 1.4, 3, PAL.steel, 7.5, Y + 4.3, 7); stack(d, 13, Y + 3.6, 7, 0.4, 5, 0);   // shaker house, engines
+      pipeRun(d, [[-9.5, Y + 4.4, -4.6], [-9.5, Y + 5.6, 4.5], [5.2, Y + 5.6, 4.5], [5.2, Y + 3.2, 6.2]], 0.24, PAL.pipe); });           // the mud return, over the walkways
+    stg(() => { const tx = [-15.5, -10.3, -5.1, 5.1, 10.3]; for (let i = 0; i < 2 + lvl; i++) tankV(d, tx[i], Y, 15, 2.2, 4.2 + (i % 2), i % 2 ? PAL.pipe : PAL.white); });   // mud tanks
+    stg(() => { flareBoom(node(g, 'flare'), H - 1, Y - 1.2, H - 1, 1, 1, 30 + lvl * 4, 0.9 + lvl * 0.25);
+      pipeRun(d, [[14, Y + 2.4, 9.5], [14, Y + 2.4, 12.2], [16.5, Y + 2.4, 12.2], [17.2, Y + 0.6, 17.2]], 0.2, PAL.yellow); });          // gas to the flare
+    if (lvl >= 2) stg(() => crane(g, -15.5, Y, 5.5, 20 + lvl * 2));
+    stg(() => {
+      for (let k = 0; k < lvl; k++) for (let i = 0; i < 7; i++) hcyl(d, 0.13, 10, PAL.rust, 13, Y + 0.25 + k * 0.34, -18.2 + i * 0.3 + (k % 2) * 0.15, 0, 6);   // pipe deck
+      if (lvl < 3) stackYard(d, 9.5, Y, -6, 2, 1, lvl); else box(d, 6, 3, 5, PAL.white, -8, Y + 1.5, 6.5);
+    });
   } },
 
   /* refinery: columns, a heater with its stack, coolers, vessels; every line runs from a column over the rack to
      what it feeds and goes down into it */
   refinery: { name: 'Refinery', build(g, d, lvl) {
     const cols = [[-13, -13, 1.5, 19], [-7, -14, 1.2, 23], [-13.5, -6, 1.3, 26], [-6.5, -6.5, 1.7, 30], [-14, 5.2, 1.4, 34], [-7, 5.6, 1.1, 27]], n = lvl * 2;
-    for (let i = 0; i < n; i++) { const c = cols[i]; column(d, c[0], Y, c[1], c[2], c[3], i % 3 === 1 ? PAL.white : PAL.pipe); }
     const yR = Y + 5.4, zL = i => 11 + i * 0.5;                                                  // the rack: its level, a lane per line
-    for (const x of [-15, -9, -3, 3, 9, 15]) { box(d, 0.4, 5.1, 0.4, PAL.steel, x, Y + 2.55, 10.4); box(d, 0.4, 5.1, 0.4, PAL.steel, x, Y + 2.55, 14.1); box(d, 0.4, 0.4, 4.1, PAL.steel, x, Y + 5.0, 12.25); }
-    box(d, 8, 6, 6, PAL.steel, 8, Y + 3, -11); box(d, 8.4, 0.4, 6.4, PAL.dark, 8, Y + 6.2, -11); stack(d, 10, Y + 6.4, -11, 0.8, 9 + lvl * 3, 0);   // the heater
-    vessel(d, 8, Y, 17, 1.5, 9, PAL.white, 0);
-    if (lvl >= 2) {
-      vessel(d, -10, Y, 17, 1.4, 8, PAL.pipe, 0); vessel(d, 15.8, Y, -11, 1.6, 8, PAL.white);
-      box(d, 9, 2.2, 5, PAL.steel, 9, Y + 3.6, 5.5);                                               // fin-fan coolers on legs
-      for (const [sx, sz] of LAT_C) box(d, 0.35, 2.6, 0.35, PAL.dark, 9 + sx * 4, Y + 1.3, 5.5 + sz * 2.2);
-      for (let i = 0; i < 3; i++) cyl(d, 1.2, 1.2, 0.3, 12, PAL.dark, 6.2 + i * 2.8, Y + 4.85, 5.5);
-    }
-    if (lvl >= 3) { stack(d, -17, Y, 17, 0.5, 30, 0.75); box(d, 5, 4, 5, PAL.green, 16.5, Y + 2, 6); sphereTank(d, 4.9, Y, -5.3, 2.6); }
-    // where each column's line ends: [x along the rack, then the way down]
-    const ends = [
-      [[6, yR, 17], [6, Y + 3.4, 17]],                                   // 0 → the vessel south of the rack
-      [[8, yR, -7.9], [8, Y + 4.6, -7.9]],                               // 1 → the heater's wall
-      [[-12, yR, 17], [-12, Y + 3.2, 17]],                               // 2 → the second vessel
-      [[7, yR, 7.2], [7, Y + 4.9, 7.2]],                                 // 3 → the coolers
-      [[4.9, yR, -2.6], [4.9, Y + 7.4, -5.3]],                           // 4 → the sphere
-      [[15.8, yR, -6.5], [15.8, Y + 3.8, -8.5]]                          // 5 → the vessel by the heater
-    ];
-    for (let i = 0; i < n; i++) {
-      const c = cols[i], e = ends[i], xo = (i % 2 ? -3.6 : -11) + (i >> 1) * 0.6, yS = Y + c[3] * 0.5, z = zL(i);
-      pipeRun(d, [[c[0] + c[2], yS, c[1]], [xo, yS, c[1]], [xo, yR, c[1]], [xo, yR, z], [e[0][0], yR, z], e[0], e[1]], 0.2, [PAL.pipe, PAL.yellow, PAL.white, PAL.rust, PAL.pipe, PAL.yellow][i]);
-    }
-    // two headers the length of the rack, down through the deck at both ends (to the cellar deck's plant)
-    for (const z of [10.4, 14.1]) pipeRun(d, [[-16.5, Y + 0.1, z], [-16.5, yR + 0.5, z], [16.5, yR + 0.5, z], [16.5, Y + 0.1, z]], 0.26, PAL.pipe);
-    pipeRun(d, [[11, Y + 4.6, -8], [11, yR, -8], [11, yR, 3], [11, Y + 4.9, 4]], 0.2, PAL.rust);   // heater → coolers / the vessel
-    flood(8, Y + 7, -7.6); flood(0, Y + 6.4, 12.2); flood(-10, Y + 6.4, 12.2);
+    for (let i = 0; i < n; i += 2) stg(() => { for (const c of [cols[i], cols[i + 1]]) column(d, c[0], Y, c[1], c[2], c[3], cols.indexOf(c) % 3 === 1 ? PAL.white : PAL.pipe); });
+    stg(() => { box(d, 8, 6, 6, PAL.steel, 8, Y + 3, -11); box(d, 8.4, 0.4, 6.4, PAL.dark, 8, Y + 6.2, -11); stack(d, 10, Y + 6.4, -11, 0.8, 9 + lvl * 3, 0); flood(8, Y + 7, -7.6); });   // the heater
+    stg(() => {
+      vessel(d, 8, Y, 17, 1.5, 9, PAL.white, 0);
+      if (lvl >= 2) {
+        vessel(d, -10, Y, 17, 1.4, 8, PAL.pipe, 0); vessel(d, 15.8, Y, -11, 1.6, 8, PAL.white);
+        box(d, 9, 2.2, 5, PAL.steel, 9, Y + 3.6, 5.5);                                             // fin-fan coolers on legs
+        for (const [sx, sz] of LAT_C) box(d, 0.35, 2.6, 0.35, PAL.dark, 9 + sx * 4, Y + 1.3, 5.5 + sz * 2.2);
+        for (let i = 0; i < 3; i++) cyl(d, 1.2, 1.2, 0.3, 12, PAL.dark, 6.2 + i * 2.8, Y + 4.85, 5.5);
+      }
+      if (lvl >= 3) { box(d, 5, 4, 5, PAL.green, 16.5, Y + 2, 6); sphereTank(d, 4.9, Y, -5.3, 2.6); }
+    });
+    if (lvl >= 3) stg(() => stack(d, -17, Y, 17, 0.5, 30, 0.75));
+    // the rack and the lines: where each column's line ends — [the point over it, then the way down]
+    stg(() => {
+      for (const x of [-15, -9, -3, 3, 9, 15]) { box(d, 0.4, 5.1, 0.4, PAL.steel, x, Y + 2.55, 10.4); box(d, 0.4, 5.1, 0.4, PAL.steel, x, Y + 2.55, 14.1); box(d, 0.4, 0.4, 4.1, PAL.steel, x, Y + 5.0, 12.25); }
+      const ends = [
+        [[6, yR, 17], [6, Y + 3.4, 17]],                                 // 0 → the vessel south of the rack
+        [[8, yR, -7.9], [8, Y + 4.6, -7.9]],                             // 1 → the heater's wall
+        [[-12, yR, 17], [-12, Y + 3.2, 17]],                             // 2 → the second vessel
+        [[7, yR, 7.2], [7, Y + 4.9, 7.2]],                               // 3 → the coolers
+        [[4.9, yR, -2.6], [4.9, Y + 7.4, -5.3]],                         // 4 → the sphere
+        [[15.8, yR, -6.5], [15.8, Y + 3.8, -8.5]]                        // 5 → the vessel by the heater
+      ];
+      for (let i = 0; i < n; i++) {
+        const c = cols[i], e = ends[i], xo = (i % 2 ? -3.6 : -11) + (i >> 1) * 0.6, yS = Y + c[3] * 0.5, z = zL(i);
+        pipeRun(d, [[c[0] + c[2], yS, c[1]], [xo, yS, c[1]], [xo, yR, c[1]], [xo, yR, z], [e[0][0], yR, z], e[0], e[1]], 0.2, [PAL.pipe, PAL.yellow, PAL.white, PAL.rust, PAL.pipe, PAL.yellow][i]);
+      }
+      // two headers the length of the rack, down through the deck at both ends (to the cellar deck's plant)
+      for (const z of [10.4, 14.1]) pipeRun(d, [[-16.5, Y + 0.1, z], [-16.5, yR + 0.5, z], [16.5, yR + 0.5, z], [16.5, Y + 0.1, z]], 0.26, PAL.pipe);
+      pipeRun(d, [[11, Y + 4.6, -8], [11, yR, -8], [11, yR, 3], [11, Y + 4.9, 4]], 0.2, PAL.rust);   // heater → coolers / the vessel
+      flood(0, Y + 6.4, 12.2); flood(-10, Y + 6.4, 12.2);
+    });
   } },
 
   /* storage: tanks for oil and fuel, a yard of containers for materials */
   storage: { name: 'Storage', build(g, d, lvl) {
     if (lvl === 1) {
-      tankV(d, -10, Y, -10, 6.5, 9); tankV(d, 9, Y, -10, 5.2, 8, PAL.pipe); stackYard(d, -9.5, Y, 12, 2, 2, 2); crane(g, 14.5, Y, 14.5, 20);
-      pipeRun(d, [[-3.5, Y + 5.2, -10], [3.8, Y + 5.2, -10]], 0.25, PAL.yellow);                 // tank to tank, overhead
-      box(d, 4, 2.8, 3, PAL.green, 16, Y + 1.4, 5); flood(16, Y + 4, 7);                         // pump house
+      stg(() => tankV(d, -10, Y, -10, 6.5, 9));
+      stg(() => { tankV(d, 9, Y, -10, 5.2, 8, PAL.pipe); pipeRun(d, [[-3.5, Y + 5.2, -10], [3.8, Y + 5.2, -10]], 0.25, PAL.yellow); });   // tank to tank, overhead
+      stg(() => crane(g, 14.5, Y, 14.5, 20));
+      stg(() => { stackYard(d, -9.5, Y, 12, 2, 2, 2); box(d, 4, 2.8, 3, PAL.green, 16, Y + 1.4, 5); flood(16, Y + 4, 7); });               // the yard, the pump house
     } else {
       const small = lvl === 2, r = small ? 6.3 : 6.6, hh = small ? 11 : 16;
-      for (const [sx, sz] of LAT_C) tankV(d, sx * 10.6, Y, sz * 10.6 - (sz > 0 && small ? 3 : 0), r - (sz > 0 && small ? 1.6 : 0), hh - (sx > 0 ? 1.5 : 0), sx * sz > 0 ? PAL.white : PAL.pipe);
-      if (small) { stackYard(d, -9, Y, 16.6, 2, 1, 2); stackYard(d, 9, Y, 16.6, 2, 1, 2); }
-      else for (const s of [-1, 1]) {   // catwalks between the tank tops, over the walkways
-        box(d, 9, 0.25, 1.4, PAL.steel, 0, Y + hh - 1.6, s * 10.6); railing(d, [[-4.5, s * 10.6 - 0.7], [4.5, s * 10.6 - 0.7]], Y + hh - 1.5);
-        box(d, 1.4, 0.25, 9, PAL.steel, s * 10.6, Y + hh - (s > 0 ? 3.1 : 1.6), 0);
-      }
-      for (const s of [-1, 1]) pipeRun(d, [[s * 10.6, Y + 5.6, -4.4], [s * 10.6, Y + 5.6, small ? 2.9 : 4.2]], 0.25, PAL.yellow);   // tank to tank, overhead
-      pipeRun(d, [[-4.4, Y + 6.4, -10.6], [4.4, Y + 6.4, -10.6]], 0.25, PAL.yellow);
-      box(d, 3, 2.6, 2.6, PAL.green, 4, Y + 1.3, small ? 5 : 3.6); flood(4, Y + 4, 6);           // pump house
+      for (const sz of [-1, 1]) stg(() => { for (const sx of [-1, 1]) tankV(d, sx * 10.6, Y, sz * 10.6 - (sz > 0 && small ? 3 : 0), r - (sz > 0 && small ? 1.6 : 0), hh - (sx > 0 ? 1.5 : 0), sx * sz > 0 ? PAL.white : PAL.pipe); });
+      stg(() => {
+        if (small) { stackYard(d, -9, Y, 16.6, 2, 1, 2); stackYard(d, 9, Y, 16.6, 2, 1, 2); }
+        else for (const s of [-1, 1]) {   // catwalks between the tank tops, over the walkways
+          box(d, 9, 0.25, 1.4, PAL.steel, 0, Y + hh - 1.6, s * 10.6); railing(d, [[-4.5, s * 10.6 - 0.7], [4.5, s * 10.6 - 0.7]], Y + hh - 1.5);
+          box(d, 1.4, 0.25, 9, PAL.steel, s * 10.6, Y + hh - (s > 0 ? 3.1 : 1.6), 0);
+        }
+        for (const s of [-1, 1]) pipeRun(d, [[s * 10.6, Y + 5.6, -4.4], [s * 10.6, Y + 5.6, small ? 2.9 : 4.2]], 0.25, PAL.yellow);   // tank to tank, overhead
+        pipeRun(d, [[-4.4, Y + 6.4, -10.6], [4.4, Y + 6.4, -10.6]], 0.25, PAL.yellow);
+        box(d, 3, 2.6, 2.6, PAL.green, 4, Y + 1.3, small ? 5 : 3.6); flood(4, Y + 4, 6);           // pump house
+      });
     }
   } },
 
   /* helipad: a pad on the deck or a raised helideck, the hangar, fuel, a control cab */
   helipad: { name: 'Helipad', build(g, d, lvl) {
-    if (lvl === 1) padMarks(d, -10.5, Y + 0.03, -10.5, 8.4, false);
-    else helideck(node(g, 'helideck'), -9, Y + 7.5, -9, 11, [[-16, Y, -16], [-3, Y, -16], [-16, Y, -3], [-3, Y, -3]]);
-    if (lvl >= 2) stairs(d, -5, Y, 9.5, Y + 7.1, 1.5, 1.3);
-    if (lvl === 3) padMarks(d, 10.8, Y + 0.03, -10.8, 8.4, false);
     const hw = 9 + lvl * 2.5, hd = 8 + lvl * 2;
-    hangar(d, H - hw / 2 - 1.5, Y, H - hd / 2 - 1.5, hw, hd, 5 + lvl * 0.6);
-    deckLine(d, H - hw / 2 - 1.5, H - hd - 1.5, H - hw / 2 - 1.5, 3, 0.3, 0xd8b020, Y + 0.02);
-    tankV(d, -15.5, Y, 15.5, 2.0, 4.5, PAL.white); if (lvl >= 2) tankV(d, -10.5, Y, 16, 2.0, 4.5, PAL.white);   // fuel
-    box(d, 3, 2.2, 2.4, PAL.red, -16, Y + 1.1, 5);                                                                // fire station
-    windsock(d, lvl === 1 ? 4.5 : 3.5, Y, lvl === 1 ? -17.5 : 8);
-    if (lvl >= 2) tower(d, -9.5, Y, 9, 5 + lvl * 2, 5);
+    stg(() => {
+      if (lvl === 1) padMarks(d, -10.5, Y + 0.03, -10.5, 8.4, false);
+      else { helideck(node(g, 'helideck'), -9, Y + 7.5, -9, 11, [[-16, Y, -16], [-3, Y, -16], [-16, Y, -3], [-3, Y, -3]]); stairs(d, -5, Y, 9.5, Y + 7.1, 1.5, 1.3); }
+    });
+    stg(() => { hangar(d, H - hw / 2 - 1.5, Y, H - hd / 2 - 1.5, hw, hd, 5 + lvl * 0.6); deckLine(d, H - hw / 2 - 1.5, H - hd - 1.5, H - hw / 2 - 1.5, 3, 0.3, 0xd8b020, Y + 0.02); });
+    if (lvl >= 2) stg(() => tower(d, -9.5, Y, 9, 5 + lvl * 2, 5));
+    stg(() => {
+      if (lvl === 3) padMarks(d, 10.8, Y + 0.03, -10.8, 8.4, false);
+      tankV(d, -15.5, Y, 15.5, 2.0, 4.5, PAL.white); if (lvl >= 2) tankV(d, -10.5, Y, 16, 2.0, 4.5, PAL.white);   // fuel
+      box(d, 3, 2.2, 2.4, PAL.red, -16, Y + 1.1, 5);                                                                // fire station
+      windsock(d, lvl === 1 ? 4.5 : 3.5, Y, lvl === 1 ? -17.5 : 8);
+    });
   } },
 
   /* quarters: accommodation blocks a corner each, covered bridges between them over the walkways, lifeboats */
   quarters: { name: 'Quarters', build(g, d, lvl) {
-    const q = node(g, 'quarters'), fl = 2 + lvl, bh = n => n * 3.4;
-    const r1 = block(q, -11, Y, -10.5, 16, bh(fl), 13, fl); roofPlant(d, -5.5, r1, -6.5);
-    let top = r1, mx = -5, mz = -15;
-    if (lvl >= 2) { const r2 = block(q, 10.5, Y, 10.5, 15, bh(fl + 1), 13, fl + 1); roofPlant(d, 15, r2, 15); top = r2; mx = 5.5; mz = 6;
-      skyBridge(d, -3, -9, 3, 10.5, Y + 7); }                                    // block 1 ↔ block 2, a dog-leg over both walkways
-    if (lvl >= 3) { block(q, -11, Y, 10.5, 14, bh(fl - 1), 13, fl - 1); skyBridge(d, -11, -4, -11, 4, Y + 7); skyBridge(d, -4, 10.5, 3, 10.5, Y + 3.6); }
-    // the roof: a court behind a rail
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 5).rotateX(-Math.PI / 2), markMat(PAL.teal)); m.position.set(-13.5, r1 + 0.02, -10.5); m.receiveShadow = true; d.add(m);
-    for (const s of [-1, 1]) deckLine(d, -17.5, -10.5 + s * 2.5, -9.5, -10.5 + s * 2.5, 0.15, 0xe8e8e0, r1 + 0.04);
-    deckLine(d, -13.5, -13, -13.5, -8, 0.15, 0xe8e8e0, r1 + 0.04);
-    railing(d, rect(-11, -10.5, 16, 13), r1, PAL.white);
-    for (let i = 0; i < lvl + 1; i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
-    mast(g, node(g, 'mast'), mx, top, mz, 7);
-    if (lvl === 1) { stackYard(d, 10.5, Y, 10, 2, 2, 1); tankV(d, -14, Y, 12, 2.2, 5, PAL.pipe); }
-    else { tankV(d, 14, Y, -14, 2.2, 5, PAL.pipe); box(d, 5, 2.6, 4, PAL.green, 7, Y + 1.3, -14); }
-    flood(-11, r1 - 1, -3.6); flood(4, Y + 6, 4);
+    const q = node(g, 'quarters'), fl = 2 + lvl, bh = n => n * 3.4, r1 = Y + bh(fl) + 0.35, r2 = Y + bh(fl + 1) + 0.35;
+    stg(() => {
+      block(q, -11, Y, -10.5, 16, bh(fl), 13, fl); roofPlant(d, -5.5, r1, -6.5);
+      // the roof: a court behind a rail
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 5).rotateX(-Math.PI / 2), markMat(PAL.teal)); m.position.set(-13.5, r1 + 0.02, -10.5); m.receiveShadow = true; d.add(m);
+      for (const s of [-1, 1]) deckLine(d, -17.5, -10.5 + s * 2.5, -9.5, -10.5 + s * 2.5, 0.15, 0xe8e8e0, r1 + 0.04);
+      deckLine(d, -13.5, -13, -13.5, -8, 0.15, 0xe8e8e0, r1 + 0.04);
+      railing(d, rect(-11, -10.5, 16, 13), r1, PAL.white); flood(-11, r1 - 1, -3.6);
+    });
+    if (lvl >= 2) stg(() => { block(q, 10.5, Y, 10.5, 15, bh(fl + 1), 13, fl + 1); roofPlant(d, 15, r2, 15); skyBridge(d, -3, -9, 3, 10.5, Y + 7); });   // block 1 ↔ block 2, a dog-leg over both walkways
+    if (lvl >= 3) stg(() => { block(q, -11, Y, 10.5, 14, bh(fl - 1), 13, fl - 1); skyBridge(d, -11, -4, -11, 4, Y + 7); skyBridge(d, -4, 10.5, 3, 10.5, Y + 3.6); });
+    stg(() => {
+      mast(g, node(g, 'mast'), lvl >= 2 ? 5.5 : -5, lvl >= 2 ? r2 : r1, lvl >= 2 ? 6 : -15, 7);
+      for (let i = 0; i < lvl + 1; i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
+      if (lvl === 1) { stackYard(d, 10.5, Y, 10, 2, 2, 1); tankV(d, -14, Y, 12, 2.2, 5, PAL.pipe); }
+      else { tankV(d, 14, Y, -14, 2.2, 5, PAL.pipe); box(d, 5, 2.6, 4, PAL.green, 7, Y + 1.3, -14); }
+      flood(4, Y + 6, 4);
+    });
   } },
 
   /* workshop: sheds, a gantry over the yard, cranes */
   workshop: { name: 'Workshop', build(g, d, lvl) {
     const w = 12 + lvl * 1.5;
-    shed(d, -3 - w / 2, Y, -11, w, 11 + lvl, 6.5 + lvl * 0.5, PAL.sand);
-    if (lvl >= 3) shed(d, 11, Y, -12, 13, 11, 6, PAL.pipe);
-    crane(g, 15, Y, 15, 18 + lvl * 5, PAL.yellow);
-    if (lvl >= 2) { gantry(d, -9.5, Y, 10.5, 14, 13, 8 + lvl); deckLine(d, -16.5, 4, -16.5, 17, 0.3, 0xd8b020, Y + 0.02); deckLine(d, -2.6, 4, -2.6, 17, 0.3, 0xd8b020, Y + 0.02); }
-    for (let i = 0; i < 2 + lvl * 2; i++) box(d, 6 + (i % 3), 0.35, 1.2, i % 2 ? PAL.rust : PAL.steel, -9.5 + (i % 2) * 1.2, Y + 0.2 + Math.floor(i / 2) * 0.4, 6.5 + (i % 2) * 4.5);   // steel stock
-    for (let i = 0; i < 5; i++) hcyl(d, 0.3, 9, PAL.rust, -10, Y + 0.35 + (i > 2 ? 0.55 : 0), 14.2 + (i % 3) * 0.65 + (i > 2 ? 0.33 : 0), 0, 8);
-    stackYard(d, 9.5, Y, 6, 2, 1, lvl);
-    box(d, 3, 2.4, 2.4, PAL.blue, 6, Y + 1.2, -4.2); cyl(d, 0.9, 0.9, 2.0, 10, PAL.red, 12, Y + 1.0, 9.5); cyl(d, 0.9, 0.9, 2.0, 10, PAL.yellow, 14.3, Y + 1.0, 9.5);
-    flood(-9.5, Y + 9, 4);
+    stg(() => shed(d, -3 - w / 2, Y, -11, w, 11 + lvl, 6.5 + lvl * 0.5, PAL.sand));
+    if (lvl >= 3) stg(() => shed(d, 11, Y, -12, 13, 11, 6, PAL.pipe));
+    if (lvl >= 2) stg(() => { gantry(d, -9.5, Y, 10.5, 14, 13, 8 + lvl); deckLine(d, -16.5, 4, -16.5, 17, 0.3, 0xd8b020, Y + 0.02); deckLine(d, -2.6, 4, -2.6, 17, 0.3, 0xd8b020, Y + 0.02); });
+    stg(() => crane(g, 15, Y, 15, 18 + lvl * 5, PAL.yellow));
+    stg(() => {
+      for (let i = 0; i < 2 + lvl * 2; i++) box(d, 6 + (i % 3), 0.35, 1.2, i % 2 ? PAL.rust : PAL.steel, -9.5 + (i % 2) * 1.2, Y + 0.2 + Math.floor(i / 2) * 0.4, 6.5 + (i % 2) * 4.5);   // steel stock
+      for (let i = 0; i < 5; i++) hcyl(d, 0.3, 9, PAL.rust, -10, Y + 0.35 + (i > 2 ? 0.55 : 0), 14.2 + (i % 3) * 0.65 + (i > 2 ? 0.33 : 0), 0, 8);
+      stackYard(d, 9.5, Y, 6, 2, 1, lvl);
+      box(d, 3, 2.4, 2.4, PAL.blue, 6, Y + 1.2, -4.2); cyl(d, 0.9, 0.9, 2.0, 10, PAL.red, 12, Y + 1.0, 9.5); cyl(d, 0.9, 0.9, 2.0, 10, PAL.yellow, 14.3, Y + 1.0, 9.5);
+      flood(-9.5, Y + 9, 4);
+    });
   } },
 
   /* comms: the tall mast, radomes, a steerable dish */
   comms: { name: 'Comms', build(g, d, lvl) {
-    const w = 11 + lvl * 1.5, hx = -3 - w / 2, r = block(node(g, 'hut'), hx, Y, -10, w, 4 + lvl * 1.2, 10, lvl > 1 ? 2 : 1);
-    mast(g, node(g, 'mast'), 10, Y, -10, 10 + lvl * 12);
-    for (const [sx, sz] of LAT_C) strut(d, [10 + sx * 1.2, Y + (10 + lvl * 12) * 0.6, -10 + sz * 1.2], [10 + sx * 7.5, Y, -10 + sz * 7.5], 0.05, PAL.black);   // guys
-    if (lvl >= 2) radome(d, hx - 1, r, -10, 3.0);
-    if (lvl >= 3) radome(d, -14.5, Y, 7, 3.6);
-    dishBig(g, lvl === 1 ? -9 : 9, Y, 11, 2 + lvl * 1.1);
-    for (let i = 0; i < lvl; i++) box(d, 2.6, 2.6, 6, PAL.white, (lvl === 1 ? 6 : -16.5) + i * 3.6, Y + 1.3, 15.5);   // equipment shelters
-    box(d, 4, 2.2, 3, PAL.green, 15.5, Y + 1.1, 5); stack(d, 17, Y + 2.2, 5, 0.3, 3, 0);                              // generator
-    pipeRun(d, [[hx + w / 2, Y + 3.2, -10], [3, Y + 5.2, -10], [9.4, Y + 5.2, -10]], 0.14, PAL.dark);                  // the cable way to the mast, overhead
-    flood(hx, r - 0.5, -4.6);
+    const w = 11 + lvl * 1.5, hx = -3 - w / 2, hh = 4 + lvl * 1.2, r = Y + hh + 0.35;
+    stg(() => { block(node(g, 'hut'), hx, Y, -10, w, hh, 10, lvl > 1 ? 2 : 1); if (lvl >= 2) radome(d, hx - 1, r, -10, 3.0); flood(hx, r - 0.5, -4.6); });
+    stg(() => {
+      mast(g, node(g, 'mast'), 10, Y, -10, 10 + lvl * 12);
+      for (const [sx, sz] of LAT_C) strut(d, [10 + sx * 1.2, Y + (10 + lvl * 12) * 0.6, -10 + sz * 1.2], [10 + sx * 7.5, Y, -10 + sz * 7.5], 0.05, PAL.black);   // guys
+      pipeRun(d, [[hx + w / 2, Y + 3.2, -10], [3, Y + 5.2, -10], [9.4, Y + 5.2, -10]], 0.14, PAL.dark);                  // the cable way to the mast, overhead
+    });
+    stg(() => dishBig(g, lvl === 1 ? -9 : 9, Y, 11, 2 + lvl * 1.1));
+    if (lvl >= 3) stg(() => radome(d, -14.5, Y, 7, 3.6));
+    stg(() => {
+      for (let i = 0; i < lvl; i++) box(d, 2.6, 2.6, 6, PAL.white, (lvl === 1 ? 6 : -16.5) + i * 3.6, Y + 1.3, 15.5);   // equipment shelters
+      box(d, 4, 2.2, 3, PAL.green, 15.5, Y + 1.1, 5); stack(d, 17, Y + 2.2, 5, 0.3, 3, 0);                              // generator
+    });
   } },
 
   /* medbay: a clinic under a green cross, a medevac pad from level 2 */
   medbay: { name: 'Medbay', build(g, d, lvl) {
-    const w = 12 + lvl * 1.5, cx = -3 - w / 2, r = block(node(g, 'clinic'), cx, Y, -10, w, 3.6 * (lvl + 1), 12, lvl + 1);
-    crossMark(d, cx, r + 0.03, -10, 3.0, 0x39b070);
-    roofPlant(d, cx + w / 2 - 2.2, r, -5.8);
-    if (lvl >= 3) { const r2 = block(node(g, 'ward'), -11, Y, 10, 14, 7.2, 13, 2); crossMark(d, -11, r2 + 0.03, 10, 2.6, 0x39b070); skyBridge(d, -11, -4, -11, 3.5, Y + 3.7); }
-    if (lvl >= 2) { padMarks(d, 10.8, Y + 0.03, 10.8, 8.2, false); windsock(d, 17.5, Y, -4); }
-    else { stackYard(d, 10, Y, 11, 1, 2, 1); tankV(d, 14, Y, 5, 1.8, 4, PAL.white); }
-    box(d, 5.4, 2.4, 2.4, PAL.white, 13, Y + 1.2, -15.5); crossMark(d, 13, Y + 2.43, -15.5, 0.9, 0x39b070);   // a container clinic
-    cyl(d, 1.0, 1.0, 3.2, 10, PAL.white, 16, Y + 1.6, -11); cyl(d, 1.0, 1.0, 3.2, 10, 0x39b070, 16, Y + 1.6, -8.4);   // oxygen
-    for (let i = 0; i < Math.min(2, lvl); i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
-    flood(cx, r - 0.6, -3.6);
+    const w = 12 + lvl * 1.5, cx = -3 - w / 2, r = Y + 3.6 * (lvl + 1) + 0.35;
+    stg(() => { block(node(g, 'clinic'), cx, Y, -10, w, 3.6 * (lvl + 1), 12, lvl + 1); crossMark(d, cx, r + 0.03, -10, 3.0, 0x39b070); roofPlant(d, cx + w / 2 - 2.2, r, -5.8); flood(cx, r - 0.6, -3.6); });
+    if (lvl >= 3) stg(() => { const r2 = block(node(g, 'ward'), -11, Y, 10, 14, 7.2, 13, 2); crossMark(d, -11, r2 + 0.03, 10, 2.6, 0x39b070); skyBridge(d, -11, -4, -11, 3.5, Y + 3.7); });
+    stg(() => {
+      if (lvl >= 2) { padMarks(d, 10.8, Y + 0.03, 10.8, 8.2, false); windsock(d, 17.5, Y, -4); }
+      else { stackYard(d, 10, Y, 11, 1, 2, 1); tankV(d, 14, Y, 5, 1.8, 4, PAL.white); }
+      box(d, 5.4, 2.4, 2.4, PAL.white, 13, Y + 1.2, -15.5); crossMark(d, 13, Y + 2.43, -15.5, 0.9, 0x39b070);   // a container clinic
+      cyl(d, 1.0, 1.0, 3.2, 10, PAL.white, 16, Y + 1.6, -11); cyl(d, 1.0, 1.0, 3.2, 10, 0x39b070, 16, Y + 1.6, -8.4);   // oxygen
+      for (let i = 0; i < Math.min(2, lvl); i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
+    });
   } },
 
   /* defence: gun mounts on sponsons, launchers, a radar tower, the bunker */
   defence: { name: 'Defence', build(g, d, lvl) {
-    const spots = [[-14, -14], [14, 14], [14, -14]];
-    for (let i = 0; i < lvl; i++) { const [x, z] = spots[i]; box(d, 9, 1.6, 9, PAL.steel, x, Y + 0.8, z); railing(d, rect(x, z, 9, 9), Y + 1.6); turret(g, x, Y + 1.6, z); }
-    const th = 8 + lvl * 5; lattice(d, [-16, Y, 16], [-16, Y + th, 16], 3.2, 1.6, PAL.steel, Math.round(th / 3.2), 0.12);
-    box(d, 3.4, 0.3, 3.4, PAL.dark, -16, Y + th, 16); radar(g, -16, Y + th + 0.5, 16, 3 + lvl * 1.2); redLight(-16, Y + th + 2.2, 16);
-    box(d, 9, 3.2, 7, PAL.olive, -8.5, Y + 1.6, 8); box(d, 9.4, 0.4, 7.4, PAL.dark, -8.5, Y + 3.4, 8); box(d, 3, 1.1, 0.14, WIN_LIT, -10, Y + 2.1, 4.44);   // the bunker
-    if (lvl >= 2) { launcher(d, 13, Y, lvl === 3 ? 6 : -12, -0.8); radome(d, -7, Y + 3.6, 8, 1.6); }
-    if (lvl >= 3) { launcher(d, -6, Y, -15.5, -2.2); box(d, 6, 2.6, 4, PAL.olive, 6, Y + 1.3, 15.5); }
-    for (let i = 0; i < 2 + lvl; i++) box(d, 1.6, 1.2, 1.2, PAL.olive, 3.4 + i * 2, Y + 0.6, -5.5);                 // ammunition
-    for (const [x, z] of [[-19, 8], [19, 6], [-8, 19], [6, -19]]) box(d, Math.abs(x) > 18 ? 0.6 : 7, 1.5, Math.abs(x) > 18 ? 7 : 0.6, PAL.sand, x, Y + 0.75, z);   // blast walls, clear of the gates
+    const spots = [[-14, -14], [14, 14], [14, -14]], th = 8 + lvl * 5;
+    stg(() => { box(d, 9, 3.2, 7, PAL.olive, -8.5, Y + 1.6, 8); box(d, 9.4, 0.4, 7.4, PAL.dark, -8.5, Y + 3.4, 8); box(d, 3, 1.1, 0.14, WIN_LIT, -10, Y + 2.1, 4.44);   // the bunker
+      if (lvl >= 2) radome(d, -7, Y + 3.6, 8, 1.6); });
+    for (let i = 0; i < lvl; i++) stg(() => { const [x, z] = spots[i]; box(d, 9, 1.6, 9, PAL.steel, x, Y + 0.8, z); railing(d, rect(x, z, 9, 9), Y + 1.6); turret(g, x, Y + 1.6, z); });
+    stg(() => { lattice(d, [-16, Y, 16], [-16, Y + th, 16], 3.2, 1.6, PAL.steel, Math.round(th / 3.2), 0.12);
+      box(d, 3.4, 0.3, 3.4, PAL.dark, -16, Y + th, 16); radar(g, -16, Y + th + 0.5, 16, 3 + lvl * 1.2); redLight(-16, Y + th + 2.2, 16); });
+    stg(() => {
+      if (lvl >= 2) launcher(d, 13, Y, lvl === 3 ? 6 : -12, -0.8);
+      if (lvl >= 3) { launcher(d, -6, Y, -15.5, -2.2); box(d, 6, 2.6, 4, PAL.olive, 6, Y + 1.3, 15.5); }
+      for (let i = 0; i < 2 + lvl; i++) box(d, 1.6, 1.2, 1.2, PAL.olive, 3.4 + i * 2, Y + 0.6, -5.5);               // ammunition
+      for (const [x, z] of [[-19, 8], [19, 6], [-8, 19], [6, -19]]) box(d, Math.abs(x) > 18 ? 0.6 : 7, 1.5, Math.abs(x) > 18 ? 7 : 0.6, PAL.sand, x, Y + 0.75, z);   // blast walls, clear of the gates
+    });
   } },
 
   /* dock: the boat landing off the +z edge, a crane over it, cargo, boats alongside */
   dock: { name: 'Dock', build(g, d, lvl) {
     const pw = 16 + lvl * 8, dd = 9 + lvl * 2, w = 12 + lvl * 1.5;
-    pier(node(g, 'pier'), pw, dd);
-    crane(g, 10, Y, 15.5, 20 + lvl * 4, PAL.yellow);
-    if (lvl >= 3) crane(g, -13, Y, 15.5, 22, PAL.orange);
-    shed(d, -3 - w / 2, Y, -11, w, 11, 6, PAL.pipe);
-    stackYard(d, 9.6, Y, -10, 2, 1 + lvl, 1 + lvl);
-    stackYard(d, -9, Y, 7, 2, lvl, 2);
-    boat(node(g, 'boats'), -pw / 2 + 12, H - 3 + dd + 5.5, 22, 0);
-    if (lvl >= 2) boat(node(g, 'boats'), pw / 2 + 6.5, H + 4, 16, Math.PI / 2);
+    stg(() => pier(node(g, 'pier'), pw, dd));
+    stg(() => shed(d, -3 - w / 2, Y, -11, w, 11, 6, PAL.pipe));
+    stg(() => { crane(g, 10, Y, 15.5, 20 + lvl * 4, PAL.yellow); if (lvl >= 3) crane(g, -13, Y, 15.5, 22, PAL.orange); });
+    stg(() => {
+      stackYard(d, 9.6, Y, -10, 2, 1 + lvl, 1 + lvl); stackYard(d, -9, Y, 7, 2, lvl, 2);
+      boat(node(g, 'boats'), -pw / 2 + 12, H - 3 + dd + 5.5, 22, 0);
+      if (lvl >= 2) boat(node(g, 'boats'), pw / 2 + 6.5, H + 4, 16, Math.PI / 2);
+    });
   } }
 };
 const MODULE_KEYS = Object.keys(MODULES);
-/* a platform whose module is still being built: the bare deck, a crane, materials, the frame going up */
-const SITE = { name: 'Building site', build(g, d) {
-  crane(g, 14.5, Y, 14.5, 20, PAL.yellow); stackYard(d, 9.5, Y, -9, 2, 2, 1);
-  for (let i = 0; i < 6; i++) box(d, 7, 0.35, 1.2, i % 2 ? PAL.rust : PAL.steel, -9.5 + (i % 2), Y + 0.2 + Math.floor(i / 2) * 0.4, 9 + (i % 2) * 4);
-  for (const [x, z] of [[-15, -15], [-5, -15], [-15, -5], [-5, -5]]) strut(d, [x, Y, z], [x, Y + 7, z], 0.22, PAL.rust);
-  for (const y of [3.5, 7]) { strut(d, [-15, Y + y, -15], [-5, Y + y, -15], 0.18, PAL.rust); strut(d, [-15, Y + y, -5], [-5, Y + y, -5], 0.18, PAL.rust); strut(d, [-15, Y + y, -15], [-15, Y + y, -5], 0.18, PAL.rust); strut(d, [-5, Y + y, -15], [-5, Y + y, -5], 0.18, PAL.rust); }
-  box(d, 3, 2.4, 2.4, PAL.yellow, -15, Y + 1.2, 5); flood(-10, Y + 8, -10);
-} };
 /* a covered bridge between two blocks at height y, from (x0, z0) to (x1, z1): straight, or a dog-leg (x first) */
 function skyBridge(p, x0, z0, x1, z1, y) {
   const seg = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az), alongX = Math.abs(bx - ax) > Math.abs(bz - az);
@@ -227,29 +252,56 @@ function skyBridge(p, x0, z0, x1, z1, y) {
   if (x0 === x1 || z0 === z1) seg(x0, z0, x1, z1); else { seg(x0, z0, x1, z0); seg(x1, z0, x1, z1); }
 }
 
+/* how many building stages a module's first level has (its platform's three included): counted once, by running the
+   builders with every stage skipped */
+const STAGE_N = {};
+function stageCount(key) {
+  if (STAGE_N[key]) return STAGE_N[key];
+  const g = new THREE.Group();
+  Object.assign(KIT, { root: g, flood: [], red: [], green: [], flares: [], pads: [], seed: 1, n: 0, upto: -1, work: null, boxes: null, deck: false });
+  MODULES[key].build(g, platformBase(g), 1, {});
+  return STAGE_N[key] = KIT.n;
+}
+/* the building stage of a job: 0 … stages − 1 as its time runs down */
+function stageOf(key, job) { const n = stageCount(key); return Math.min(n - 1, Math.max(0, Math.floor((1 - job.left / job.total) * n))); }
+
 /* A platform with a module of a level on it. Its dynamic nodes are found by name; its lights are its own
-   (disposePlatform takes them out of NAV_MATS again). */
+   (disposePlatform takes them out of NAV_MATS again). o: { seed (its cell's: the same look every time), upto (a
+   platform under construction: stages 0..upto, the last in scaffolding, the works barge alongside), works (an upgrade
+   under way: the standing model with its two biggest structures in scaffolding and the barge), well } */
 function buildPlatform(key, lvl, o) {
-  const g = new THREE.Group(), nav0 = NAV_MATS.length;
-  KIT.root = g; KIT.flood = []; KIT.red = []; KIT.green = []; KIT.flares = []; KIT.pads = [];
+  o = o || {};
+  const g = new THREE.Group(), nav0 = NAV_MATS.length, site = o.upto != null;
+  Object.assign(KIT, { root: g, flood: [], red: [], green: [], flares: [], pads: [], seed: (o.seed | 0) || 1, n: 0, upto: site ? o.upto : Infinity, work: null, boxes: o.works ? [] : null, deck: false });
   const deck = platformBase(g);
-  (MODULES[key] || SITE).build(g, deck, lvl, o || {});
+  MODULES[key].build(g, deck, lvl, o);
+  const stages = KIT.n; kseed(KIT.seed + 99991);
+  if (site || o.works) {
+    const sc = node(g, 'works');
+    // scaffolding goes round one structure, not round a stage that is spread over the deck (a yard, a pipe rack)
+    const one = (b, k) => { b.getSize(_vs); return k <= 2 || (_vs.x < 24 && _vs.z < 24 && _vs.x * _vs.z < 420); };
+    if (site && KIT.work && o.upto > 0 && one(KIT.work, o.upto)) scaffold(sc, KIT.work);
+    if (o.works) for (const b of KIT.boxes.filter(b => b.k > 2 && one(b.box, b.k) && b.box.max.y - Math.max(b.box.min.y, MAIN_Y) > 4).sort((a, b) => vol(b.box) - vol(a.box)).slice(0, 2)) scaffold(sc, b.box);
+    barge(g, -36, 34, 0.5);
+  }
   navLights(g, KIT.flood, null, 3.0);
   if (KIT.green.length) navLights(g, KIT.green, null, 1.3);
-  if (KIT.red.length) navLights(g, KIT.red, { period: 1.6, duty: 0.5, phase: Math.random() }, 2.6, { day: true });
-  navLights(g, g.userData.legs.map(l => [l[0], 9, l[1], 0xfff0d0]), { period: 4, duty: 0.12, phase: Math.random() }, 2.0);
+  if (KIT.red.length) navLights(g, KIT.red, { period: 1.6, duty: 0.5, phase: krand(0, 1) }, 2.6, { day: true });
+  navLights(g, g.userData.legs.map(l => [l[0], 9, l[1], 0xfff0d0]), { period: 4, duty: 0.12, phase: krand(0, 1) }, 2.0);
   modelDone(g);
   const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, cranes: [], radars: [], dishes: [], turrets: [], ships: [],
-    gates: [0, 1, 2, 3].map(k => g.getObjectByName('gate' + k)), navMats: NAV_MATS.slice(nav0) };
+    stage: site ? o.upto : null, stages, works: !!o.works, deck: KIT.deck,
+    gates: [0, 1, 2, 3].map(k => g.getObjectByName('gate' + k) || null), navMats: NAV_MATS.slice(nav0) };
   g.traverse(n => {
-    if (n.name === 'crane') P.cranes.push({ node: n, yaw: n.rotation.y, tgt: n.rotation.y, wait: rand(2, 15) });
+    if (n.name === 'crane') P.cranes.push({ node: n, yaw: n.rotation.y, tgt: n.rotation.y, wait: krand(2, 15) });
     else if (n.name === 'radar') P.radars.push(n);
     else if (n.name === 'ship') P.ships.push({ node: n, yaw: n.rotation.y });
-    else if (n.name === 'dish') P.dishes.push({ node: n, yaw: n.rotation.y, tgt: n.rotation.y, wait: rand(5, 30) });
-    else if (n.name === 'turret') P.turrets.push({ node: n, gun: n.getObjectByName('gun'), yaw: n.rotation.y, tgt: n.rotation.y, wait: rand(3, 12) });
+    else if (n.name === 'dish') P.dishes.push({ node: n, yaw: n.rotation.y, tgt: n.rotation.y, wait: krand(5, 30) });
+    else if (n.name === 'turret') P.turrets.push({ node: n, gun: n.getObjectByName('gun'), yaw: n.rotation.y, tgt: n.rotation.y, wait: krand(3, 12) });
   });
   return P;
 }
+const _vs = new V3(), vol = b => { b.getSize(_vs); return _vs.x * _vs.y * _vs.z; };
 function disposePlatform(P) {
   for (const m of P.navMats) { const i = NAV_MATS.indexOf(m); if (i >= 0) NAV_MATS.splice(i, 1); m.dispose(); }
   P.group.removeFromParent(); disposeTree(P.group);

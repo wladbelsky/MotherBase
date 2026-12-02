@@ -25,3 +25,49 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #spike .btns { display: flex; gap: 8px; margin: 8px 0; }
 #spike button { font: inherit; color: inherit; background: rgba(224,180,90,.12); border: 1px solid rgba(224,180,90,.5); padding: 4px 10px; cursor: pointer; }
 #spike pre { margin: 0; white-space: pre-wrap; color: #cfd6dc; }
+
+/* ===== HUD (js/ui.js): the top bar, BUILD, the cards. --hs scales it; it fades away while the mouse is still ===== */
+#hud { --ui: 224,180,90; --hs: 1; position: fixed; inset: 0; pointer-events: none; z-index: 10; font: calc(12px * var(--hs))/1.35 Consolas, 'Lucida Console', 'Courier New', monospace;
+  letter-spacing: .03em; color: rgb(var(--ui)); user-select: none; transition: opacity .8s; }
+#hud.away { opacity: 0; }
+#hud > * { pointer-events: auto; }
+#bar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 1px; background: rgba(var(--ui), .28); border: 1px solid rgba(var(--ui), .45); border-radius: 4px; overflow: hidden;
+  box-shadow: 0 4px 18px rgba(0,0,0,.4); }
+#bar .res { display: flex; align-items: baseline; gap: .6em; padding: .45em 1em; background: rgba(8,14,20,.84); white-space: nowrap; }
+#bar .res[data-res="mat"] { cursor: pointer; }
+#bar .lbl { opacity: .65; font-size: .85em; }
+#bar b { color: #fff; font-size: 1.15em; }
+#bar i { font-style: normal; opacity: .7; font-size: .9em; }
+#buildBtn { position: absolute; left: 18px; bottom: 58px; font: inherit; font-weight: bold; letter-spacing: .2em; color: inherit; padding: .7em 1.4em; cursor: pointer;
+  background: rgba(8,14,20,.84); border: 1px solid rgba(var(--ui), .55); border-radius: 4px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
+#buildBtn:hover, #buildBtn.on { background: rgb(var(--ui)); color: #0a1220; }
+#buildBtn.can::after { content: ''; position: absolute; right: -4px; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: #7dffa0; box-shadow: 0 0 8px #7dffa0; }
+#hint { position: absolute; left: 18px; bottom: 104px; padding: .35em .8em; background: rgba(8,14,20,.84); border-left: 2px solid rgb(var(--ui)); color: #dfe5ea; }
+#card { position: absolute; width: calc(330px * var(--hs)); background: linear-gradient(180deg, rgba(8,16,22,.93), rgba(6,12,16,.9)); border: 1px solid rgba(var(--ui), .5); border-radius: 4px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.5), inset 0 0 24px rgba(var(--ui), .05); color: #cfd6dc; }
+#card .hd { display: flex; align-items: baseline; gap: .8em; padding: .55em .5em .5em .8em; border-bottom: 1px solid rgba(var(--ui), .3); background: rgba(var(--ui), .08); color: rgb(var(--ui)); }
+#card .hd span { flex: 1; opacity: .7; font-size: .9em; }
+#card button { font: inherit; color: inherit; cursor: pointer; }
+#card .hd button { background: none; border: 0; color: rgb(var(--ui)); font-size: 1.3em; line-height: 1; padding: 0 .3em; }
+#card .list { display: flex; flex-direction: column; }
+#card .row { display: grid; grid-template-columns: 1fr auto; gap: 0 .8em; text-align: left; padding: .38em .8em; background: none; border: 0; border-bottom: 1px solid rgba(var(--ui), .12); }
+#card .row b { color: #fff; font-weight: normal; }
+#card .row .what { grid-column: 1; opacity: .65; font-size: .88em; }
+#card .row .cost { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; font-size: .9em; }
+#card .row:not([disabled]):hover { background: rgba(var(--ui), .18); }
+#card .row.locked { opacity: .45; cursor: default; }
+#card .row.poor { cursor: default; } #card .row.poor b { color: #9aa3ab; }
+#card .short { color: #ff8a70; }
+#card .lines, #card .next, #card .note, #card .job { padding: .5em .8em 0; }
+#card .lines div::before, #card .next div::before { content: '· '; color: rgb(var(--ui)); }
+#card .next { margin-top: .5em; border-top: 1px solid rgba(var(--ui), .15); }
+#card .next .lbl { color: rgb(var(--ui)); font-size: .85em; opacity: .8; }
+#card .note { opacity: .7; padding-bottom: .6em; }
+#card .job { display: flex; justify-content: space-between; color: #fff; }
+#card .prog { margin: .45em .8em .8em; height: 5px; background: rgba(var(--ui), .18); } #card .prog i { display: block; height: 100%; background: rgb(var(--ui)); }
+#card .act { display: flex; justify-content: space-between; gap: 1em; width: calc(100% - 1.6em); margin: .6em .8em .8em; padding: .5em .8em; color: rgb(var(--ui)); font-weight: bold; letter-spacing: .12em;
+  background: rgba(var(--ui), .12); border: 1px solid rgba(var(--ui), .5); border-radius: 3px; }
+#card .act .cost { font-weight: normal; letter-spacing: .03em; color: #cfd6dc; }
+#card .act:not([disabled]):hover { background: rgb(var(--ui)); color: #0a1220; } #card .act:not([disabled]):hover .cost { color: #0a1220; }
+#card .act.poor { opacity: .55; cursor: default; }
+#card .btns { display: grid; grid-template-columns: 1fr 1fr; } #card .btns .act { width: auto; margin: .3em .8em; flex-direction: column; align-items: center; gap: 0; }

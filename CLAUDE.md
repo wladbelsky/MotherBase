@@ -13,8 +13,8 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **stages 1–3 done — the scene, the models, the economy's core and saving. No interface yet**: the game
-runs and saves, but it is played from the console (`GAME.build(1, 0, 'rig')`); helicopters, staff and music come later.
+Status: **stages 1–4 done — the scene, the models, the economy's core, saving, building with its interface.** The
+game can be played: BUILD, pick a site, pick a module, watch it go up, upgrade. Helicopters, staff and music come later.
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage show the screenshots and STOP. Move to the next stage only when the user says so.**
@@ -30,7 +30,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 3. **`SIM` core and saving**: A/B slots, snapshots, migrations, the progression difficulty (see "Progression
    difficulty") — done: `js/sim.js`, `js/save.js`, `js/game.js`, tested in Node (`tests/sim.spec.js`) and in the
    page (`tests/game.spec.js`).
-4. **Building**: ghost sites, cards, the construction animation, the top bar.
+4. **Building**: ghost sites, cards, the top bar (`js/ui.js`), platforms going up stage by stage in scaffolding with
+   a works barge alongside (`stg`, `scaffold`, `barge`) — done.
 5. **Helicopters, contracts, unloading, the dispatcher.**
 6. **Personnel**: departments, the name generator, the roster, the radio feed.
 7. **Offline catch-up, autopilot, the multi-monitor lock.**
@@ -244,7 +245,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → save → game → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → save → game → ui → spike → main`.
 
 | File | Contents |
 |---|---|
@@ -257,6 +258,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/sim.js` | **the economy, pure** (no THREE / DOM / Date / Math.random): `SIM_V`, `PROGRESSION`, `PRICE`, `REFINE`, `DEFS` (every module's numbers per level), `BASE` (a platform's base), `SIM`: `create`, reading (`at`, `level`, `count`, `sum`, `best`, `cap`, `rates`, `limit`, `offlineCap`), **`cost` / `time` / `need` / `missing`** (the only place the difficulty is applied), actions (`canBuild` / `build`, `canUpgrade` / `upgrade`, `buy`, `setProgression`, `setSell`), `tick`, `produce`, `resume`, `seen`, `valid`, `random` |
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
 | `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
+| `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
 | `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
 | `js/showroom.js`, `showroom.html` | one module on a plain background: buttons for module, level, view, night; `SHOW.info` |
@@ -294,6 +296,24 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   nodes, a fixed set of lights on WebGL 2, shaders warmed up under the splash, the cache-buster `?v=N`.
 - New against the siblings: the scene changes for good (building) → re-merge only the platform that changed; a turning
   camera → check `fitShadow` and the clustered lights at any azimuth.
+
+### How a platform goes up (stage 4)
+- **Building stages**: the builders wrap each thing that goes up as one step in `stg(() => { … })` — the jacket,
+  the cellar deck, the main deck (`platformBase`), then each structure of the module, big ones first, the yard last.
+  `buildPlatform(key, 1, { upto: k })` is the same build stopped after stage k, stage k wrapped in `scaffold` (round
+  its measured box; not round a stage spread over the deck) and the works `barge` (a `ship` with a `crane`)
+  alongside. **A new structure in a module goes into a `stg` of its own**; what stages share is declared outside them.
+- The stage follows the job's time: `stageOf(key, job)` = its progress × `stageCount(key)`. Nothing about it is
+  stored, so a reload or time away lands on the right stage. `GAME.step` re-syncs when `staged()` says a site moved
+  on (no event for it). A gangway appears once both ends have a deck (`P.deck`).
+- An upgrade: the standing model keeps working, with scaffolding round its two biggest single structures and the
+  barge (`{ works: true }`), then the new level's model replaces it.
+- **The kit never calls `Math.random`**: `krand` / `krandi` / `kpick` (a seeded stream: the platform's cell, re-seeded
+  per stage), so a platform looks the same at every stage and after every reload (tested).
+- The interface (`js/ui.js`) keeps no game state: it reads `GAME.S` through `SIM` and acts through `GAME`. A click
+  finds its cell on the deck plane (`cellAt`). English only; no scrolling, no keyboard; cards stay above
+  `CFG.hudBottom`. Off with `?base=` and `?hud=0`. `wp.snap(file)` in the tests saves the page with the interface.
+- Test layouts: `?base=build:rig` (every building stage of a module), `?base=works:quarters&lvl=2` (an upgrade).
 
 ### How the game runs (stage 3)
 - **`SIM` owns the rules, the state is plain JSON, the view only reads.** The state: `{ v, created, lastSeen, t, rng,
@@ -333,7 +353,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=6`.
+  (WE's CEF caches aggressively). Current: `v=7`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

@@ -64,6 +64,8 @@ class Wallpaper {
   }
   run(fn, arg) { return this.page.evaluate(fn, arg); }
   sim(sec) { return this.page.evaluate(s => __t.sim(s), sec); }
+  /* the page as it looks — the scene with the interface over it — into a JPEG file */
+  async snap(file) { await this.page.evaluate(() => { __t.render(); UI.refresh(); }); await this.page.screenshot({ path: file, type: 'jpeg', quality: 92 }); }
   /* one frame of the canvas into a JPEG file */
   async shot(file, q) { fs.writeFileSync(file, Buffer.from(await this.page.evaluate(q => __t.jpeg(q), q), 'base64')); }
 }

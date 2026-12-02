@@ -33,6 +33,8 @@ const CFG = {
   weather: 'auto',    // 'off' | 'auto' | 'clear' | 'overcast' | 'rain' | 'fog' | 'storm' (js/weather.js)
   weatherInt: 100,    // weather strength, % — scales every weather parameter away from the stock look
   progression: null,  // 'relaxed' | 'standard' | 'long' | 'marathon' from a WE property / ?prog= (null: what the save holds)
+  hudScale: 100,      // %
+  hudHide: 15,        // s without mouse movement before the HUD fades away (0 = never)
   hudBottom: 48       // px kept free above the bottom edge (Windows taskbar)
 };
 

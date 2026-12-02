@@ -10,7 +10,28 @@ const DECK_HALF = 20, MAIN_Y = 24, CELLAR_Y = 17, GRID = 76;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], GATE_W = 3.2, AISLE = 4;   // a platform's sides (+x, −x, +z, −z); the gangway's gate; the walkways' width
 /* lifeboat stations along a side, clear of the gangway that may land in its middle */
 const BOAT_Z = [6.8, 15.2, -6.8, -15.2];
-const KIT = { root: null, flood: [], red: [], green: [], flares: [], pads: [] };
+const KIT = { root: null, flood: [], red: [], green: [], flares: [], pads: [], seed: 1, n: 0, upto: Infinity, work: null, boxes: null, deck: false };
+/* The kit's own random numbers (mulberry32): a platform is seeded by its cell and every building stage by its
+   number, so a platform looks the same every time it is rebuilt — at each stage of its building, after a reload. */
+let K_RNG = 1;
+function kseed(n) { K_RNG = (n | 0) || 1; }
+function krand(a, b) { let s = K_RNG = (K_RNG + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return a + ((t ^ (t >>> 14)) >>> 0) / 4294967296 * (b - a); }
+const krandi = (a, b) => Math.floor(krand(a, b + 1)), kpick = arr => arr[Math.floor(krand(0, arr.length))];
+/* A building stage: the builders wrap each thing that goes up as one step — the jacket, a deck, a building — in
+   stg(() => { … }), in the order they are built. KIT.upto = k builds stages 0..k only (a platform under
+   construction; KIT.work is then the box of stage k, for its scaffolding); KIT.boxes collects every stage's box. */
+const _stgBox = new THREE.Box3();
+function stg(fn) {
+  const k = KIT.n++; kseed(KIT.seed + k * 7919);
+  if (k > KIT.upto) return;
+  const want = k === KIT.upto || KIT.boxes; if (want) TRACK = [];
+  fn();
+  if (!want) return;
+  const made = TRACK; TRACK = null; if (!made.length) return;
+  const b = new THREE.Box3(); KIT.root.updateMatrixWorld(true);
+  for (const m of made) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(_stgBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); }
+  if (k === KIT.upto) KIT.work = b; if (KIT.boxes) KIT.boxes.push({ k, box: b });
+}
 const flood = (x, y, z) => KIT.flood.push([x, y, z, 0xffdfae]), redLight = (x, y, z) => KIT.red.push([x, y, z, 0xff3020]);
 
 /* Lit windows: one material for every building (its emissive follows the dusk, updateEnvironment). Shared, but never
@@ -96,8 +117,8 @@ function block(p, x, y, z, w, h, d, floors, c) {
   for (let f = 0; f < floors; f++) {
     const wy = y + f * fh + fh * 0.58;
     for (const s of [-1, 1]) {
-      for (let i = 0, n = Math.floor(w / 2.2); i < n; i++) box(p, 1.3, 1.0, 0.12, Math.random() < 0.72 ? WIN_LIT : dark, x - w / 2 + (i + 0.5) * w / n, wy, z + s * (d / 2 + 0.03));
-      for (let i = 0, n = Math.floor(d / 2.2); i < n; i++) box(p, 0.12, 1.0, 1.3, Math.random() < 0.72 ? WIN_LIT : dark, x + s * (w / 2 + 0.03), wy, z - d / 2 + (i + 0.5) * d / n);
+      for (let i = 0, n = Math.floor(w / 2.2); i < n; i++) box(p, 1.3, 1.0, 0.12, krand(0, 1) < 0.72 ? WIN_LIT : dark, x - w / 2 + (i + 0.5) * w / n, wy, z + s * (d / 2 + 0.03));
+      for (let i = 0, n = Math.floor(d / 2.2); i < n; i++) box(p, 0.12, 1.0, 1.3, krand(0, 1) < 0.72 ? WIN_LIT : dark, x + s * (w / 2 + 0.03), wy, z - d / 2 + (i + 0.5) * d / n);
     }
     box(p, w + 0.16, 0.14, d + 0.16, PAL.steel, x, y + f * fh, z);          // the floor's belt
   }
@@ -156,7 +177,7 @@ function crane(root, x, y, z, len, c) {
   const drop = Math.min(ty - 3, 14); strut(g, [tx, ty, 0], [tx, ty - drop, 0], 0.045, PAL.black);   // hoist line
   box(g, 0.7, 1.1, 0.5, PAL.yellow, tx, ty - drop - 0.5, 0);
   navLights(g, [[tx, ty + 0.6, 0, 0xff3020]], null, 2.2, { day: true });
-  g.rotation.y = rand(-0.5, 1.9);
+  g.rotation.y = krand(-0.5, 1.9);
   return g;
 }
 /* A gantry crane spanning `span` along x, running `len` along z, h high */
@@ -223,7 +244,7 @@ function mast(root, p, x, y, z, h) {
 }
 function radar(root, x, y, z, w) {
   const r = node(root, 'radar', x, y, z, true);
-  cyl(r, 0.25, 0.25, 0.5, 6, PAL.dark, 0, 0, 0); box(r, w, w * 0.17, w * 0.1, PAL.white, 0, 0.5, 0); r.rotation.y = rand(0, TAU);
+  cyl(r, 0.25, 0.25, 0.5, 6, PAL.dark, 0, 0, 0); box(r, w, w * 0.17, w * 0.1, PAL.white, 0, 0.5, 0); r.rotation.y = krand(0, TAU);
 }
 function radome(p, x, y, z, r) { cyl(p, r * 0.7, r * 0.8, r * 0.5, 12, PAL.steel, x, y + r * 0.25, z); ball(p, r, PAL.white, x, y + r * 1.15, z); }
 /* a steerable dish r wide on a pedestal; the node 'dish' (dynamic) pans */
@@ -233,7 +254,7 @@ function dishBig(root, x, y, z, r) {
   box(d, r * 0.5, r * 0.5, r * 0.5, PAL.steel, 0, r * 0.25, 0);
   const t = node(d, 'bowl', 0, r * 0.75, 0); t.rotation.z = -0.9;
   cyl(t, r, r * 0.22, r * 0.36, 16, PAL.white, 0, r * 0.18, 0); strut(t, [0, 0.1, 0], [0, r * 0.9, 0], 0.07, PAL.dark); box(t, 0.5, 0.5, 0.5, PAL.dark, 0, r * 0.9, 0);
-  d.rotation.y = rand(0, TAU);
+  d.rotation.y = krand(0, TAU);
 }
 
 /* A free-fall lifeboat in its cradle, outboard of a deck edge (side: -1 / 1 along x) */
@@ -252,8 +273,8 @@ function container(p, x, y, z, rot, c, len) {
 const BOX_COLS = [0x2f5f8a, 0xa8482e, 0x4c7a4a, 0xc9c4b4, 0x8a8f96, 0xb98a2c];
 /* a stack of containers: nx along x, nz rows, up to nh high (ragged) */
 function stackYard(p, x, y, z, nx, nz, nh) {
-  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) for (let h = 0, n = randi(Math.max(1, nh - 1), nh); h < n; h++)
-    container(p, x + (i - (nx - 1) / 2) * 6.5, y + h * 2.6, z + (k - (nz - 1) / 2) * 2.8, rand(-0.02, 0.02), pick(BOX_COLS));
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) for (let h = 0, n = krandi(Math.max(1, nh - 1), nh); h < n; h++)
+    container(p, x + (i - (nx - 1) / 2) * 6.5, y + h * 2.6, z + (k - (nz - 1) / 2) * 2.8, krand(-0.02, 0.02), kpick(BOX_COLS));
 }
 /* A vessel lying on saddles along z (ax 2) or x */
 function vessel(p, x, y, z, r, L, c, ax) {
@@ -304,7 +325,7 @@ function turret(root, x, y, z) {
   const t = node(root, 'turret', x, y + 2.2, z, true);
   taper(t, 3.6, 2.0, 3.0, PAL.olive, 0, 1.0, 0, 0.7, 0.75); box(t, 0.8, 0.6, 0.8, PAL.dark, -0.8, 2.3, 0.6);
   const g = node(t, 'gun', 1.3, 1.1, 0, true); hcyl(g, 0.16, 5.2, PAL.dark, 2.6, 0, 0, 0, 8); hcyl(g, 0.3, 1.2, PAL.olive, 0.5, 0, 0, 0, 8);
-  g.rotation.z = 0.2; t.rotation.y = rand(0, TAU);
+  g.rotation.z = 0.2; t.rotation.y = krand(0, TAU);
 }
 /* a box launcher on a pedestal, canted up (static) */
 function launcher(p, x, y, z, rot) {
@@ -321,7 +342,7 @@ function boat(p, x, z, L, rot) {
   prism(g, [[-L / 2 + 0.4, -b + 0.4], [L * 0.26, -b + 0.4], [L / 2 - 1.4, 0], [L * 0.26, b - 0.4], [-L / 2 + 0.4, b - 0.4]], 1.8, 0.2, PAL.rust);
   box(g, L * 0.2, 4.6, b * 1.5, PAL.white, L * 0.18, 4.2, 0); box(g, L * 0.2 + 0.1, 0.9, b * 1.5 + 0.1, WIN_LIT, L * 0.18, 5.6, 0);
   box(g, L * 0.16, 0.3, b * 1.3, PAL.steel, L * 0.18, 6.6, 0); strut(g, [L * 0.18, 6.7, 0], [L * 0.18, 10, 0], 0.08, PAL.white);
-  container(g, -L * 0.2, 2.0, 0, 0, pick(BOX_COLS)); container(g, -L * 0.2, 2.0, 2.7 - b, 0, pick(BOX_COLS), 3.0);
+  container(g, -L * 0.2, 2.0, 0, 0, kpick(BOX_COLS)); container(g, -L * 0.2, 2.0, 2.7 - b, 0, kpick(BOX_COLS), 3.0);
   navLights(g, [[L * 0.18, 10.2, 0, 0xfff0d0], [L * 0.3, 3.2, b * 0.8, 0x40ff60], [L * 0.3, 3.2, -b * 0.8, 0xff3020]], null, 1.8);
 }
 /* A boat landing: a low deck w along x, d out from the platform's +z edge, on piles, with fenders and stairs up */
@@ -353,33 +374,70 @@ function buildBridge() {
 
 /* What every platform stands on: the jacket, the cellar deck with its plant, the main deck with its rail */
 function platformBase(g) {
-  const H = DECK_HALF;
-  jacket(g, node(g, 'jacket'), H - 3.5, CELLAR_Y - 1.3);
-  const cellar = node(g, 'cellar');
-  deckSlab(cellar, H * 2 - 4, H * 2 - 4, CELLAR_Y, PAL.steel);
-  railing(cellar, rect(0, 0, H * 2 - 4, H * 2 - 4), CELLAR_Y);
-  for (const x of [-12, 0, 12]) for (const z of [-12, 0, 12]) if (x || z) box(cellar, 0.7, MAIN_Y - CELLAR_Y - 0.4, 0.7, PAL.dark, x, (MAIN_Y + CELLAR_Y - 0.4) / 2, z);
-  vessel(cellar, -8, CELLAR_Y, 9, 1.5, 8, PAL.white); vessel(cellar, -3.5, CELLAR_Y, 9, 1.2, 7, PAL.pipe);
-  box(cellar, 7, 3.2, 5, PAL.green, 7, CELLAR_Y + 1.6, 10); box(cellar, 5, 2.6, 4, PAL.steel, -9, CELLAR_Y + 1.3, -8);
-  for (let i = 0; i < 4; i++) hcyl(cellar, 0.22, 30, i % 2 ? PAL.yellow : PAL.pipe, 0, CELLAR_Y + 4.6 + (i % 2) * 0.5, 3.2 + i * 0.6, 0, 6);
-  for (let i = 0; i < 3; i++) hcyl(cellar, 0.2, 26, PAL.pipe, 14 + i * 0.6, CELLAR_Y + 4.4, 1, 2, 6);
-  stairs(cellar, H - 1.2, CELLAR_Y, -4, MAIN_Y, 5, 1.4);
-  const main = node(g, 'main');
-  deckSlab(main, H * 2, H * 2, MAIN_Y);
-  // the walkways: from every gate to the middle, AISLE wide — **a module keeps them clear** (nothing standing on the
-  // deck within AISLE / 2 of either axis; what crosses them goes overhead)
-  for (const [a, b] of [[1, 0], [0, 1]]) {
-    deckLine(main, -a * H, -b * H, a * H, b * H, AISLE - 0.6, 0x6f767d, MAIN_Y + 0.008);
-    for (const s of [-1, 1]) deckLine(main, -a * H + b * s * (AISLE / 2 - 0.3), -b * H + a * s * (AISLE / 2 - 0.3), a * H + b * s * (AISLE / 2 - 0.3), b * H + a * s * (AISLE / 2 - 0.3), 0.16, 0xd8b020, MAIN_Y + 0.012);
-  }
-  // the rail leaves a gate in the middle of each side; the nodes 'gate0'…'gate3' (dynamic, in the order of SIDES)
-  // close it and are hidden where a gangway lands (linkBase)
-  SIDES.forEach(([sx, sz], k) => {
-    const px = -sz, pz = sx, ex = sx * H, ez = sz * H, w = GATE_W / 2;   // (px, pz): along the edge
-    railing(main, [[ex + px * H, ez + pz * H], [ex + px * w, ez + pz * w]], MAIN_Y); railing(main, [[ex - px * w, ez - pz * w], [ex - px * H, ez - pz * H]], MAIN_Y);
-    railing(node(g, 'gate' + k, 0, 0, 0, true), [[ex + px * w, ez + pz * w], [ex - px * w, ez - pz * w]], MAIN_Y);
+  const H = DECK_HALF, cellar = node(g, 'cellar'), main = node(g, 'main');
+  stg(() => jacket(g, node(g, 'jacket'), H - 3.5, CELLAR_Y - 1.3));
+  stg(() => {
+    deckSlab(cellar, H * 2 - 4, H * 2 - 4, CELLAR_Y, PAL.steel);
+    railing(cellar, rect(0, 0, H * 2 - 4, H * 2 - 4), CELLAR_Y);
+    for (const x of [-12, 0, 12]) for (const z of [-12, 0, 12]) if (x || z) box(cellar, 0.7, MAIN_Y - CELLAR_Y - 0.4, 0.7, PAL.dark, x, (MAIN_Y + CELLAR_Y - 0.4) / 2, z);
+    vessel(cellar, -8, CELLAR_Y, 9, 1.5, 8, PAL.white); vessel(cellar, -3.5, CELLAR_Y, 9, 1.2, 7, PAL.pipe);
+    box(cellar, 7, 3.2, 5, PAL.green, 7, CELLAR_Y + 1.6, 10); box(cellar, 5, 2.6, 4, PAL.steel, -9, CELLAR_Y + 1.3, -8);
+    for (let i = 0; i < 4; i++) hcyl(cellar, 0.22, 30, i % 2 ? PAL.yellow : PAL.pipe, 0, CELLAR_Y + 4.6 + (i % 2) * 0.5, 3.2 + i * 0.6, 0, 6);
+    for (let i = 0; i < 3; i++) hcyl(cellar, 0.2, 26, PAL.pipe, 14 + i * 0.6, CELLAR_Y + 4.4, 1, 2, 6);
+    for (const [x, z] of [[0, H - 2.5], [-H + 2.5, 0], [H - 2.5, 0], [0, -H + 2.5]]) flood(x, CELLAR_Y + 4, z);
   });
-  for (const [x, z] of [[0, H - 2.5], [-H + 2.5, 0], [H - 2.5, 0], [0, -H + 2.5]]) flood(x, CELLAR_Y + 4, z);
-  flood(-H + 1, MAIN_Y + 5, H - 1); flood(H - 1, MAIN_Y + 5, H - 1); flood(-H + 1, MAIN_Y + 5, -H + 1); flood(H - 1, MAIN_Y + 5, -H + 1);
+  stg(() => {
+    KIT.deck = true;
+    stairs(cellar, H - 1.2, CELLAR_Y, -4, MAIN_Y, 5, 1.4);
+    deckSlab(main, H * 2, H * 2, MAIN_Y);
+    // the walkways: from every gate to the middle, AISLE wide — **a module keeps them clear** (nothing standing on the
+    // deck within AISLE / 2 of either axis; what crosses them goes overhead)
+    for (const [a, b] of [[1, 0], [0, 1]]) {
+      deckLine(main, -a * H, -b * H, a * H, b * H, AISLE - 0.6, 0x6f767d, MAIN_Y + 0.008);
+      for (const s of [-1, 1]) deckLine(main, -a * H + b * s * (AISLE / 2 - 0.3), -b * H + a * s * (AISLE / 2 - 0.3), a * H + b * s * (AISLE / 2 - 0.3), b * H + a * s * (AISLE / 2 - 0.3), 0.16, 0xd8b020, MAIN_Y + 0.012);
+    }
+    // the rail leaves a gate in the middle of each side; the nodes 'gate0'…'gate3' (dynamic, in the order of SIDES)
+    // close it and are hidden where a gangway lands (linkBase)
+    SIDES.forEach(([sx, sz], k) => {
+      const px = -sz, pz = sx, ex = sx * H, ez = sz * H, w = GATE_W / 2;   // (px, pz): along the edge
+      railing(main, [[ex + px * H, ez + pz * H], [ex + px * w, ez + pz * w]], MAIN_Y); railing(main, [[ex - px * w, ez - pz * w], [ex - px * H, ez - pz * H]], MAIN_Y);
+      railing(node(g, 'gate' + k, 0, 0, 0, true), [[ex + px * w, ez + pz * w], [ex - px * w, ez - pz * w]], MAIN_Y);
+    });
+    flood(-H + 1, MAIN_Y + 5, H - 1); flood(H - 1, MAIN_Y + 5, H - 1); flood(-H + 1, MAIN_Y + 5, -H + 1); flood(H - 1, MAIN_Y + 5, -H + 1);
+  });
   return main;
+}
+
+/* ===== Building works ===== */
+const SCAF = { pole: 0xb4bac0, plank: 0x9a7b4f, net: 0x3f7d5c };
+/* Scaffolding round a box (THREE.Box3, the platform's frame): poles, ledgers, plank decks, here and there a net.
+   From the main deck up when the box stands on it; nothing for a box too low to need it. */
+function scaffold(p, b) {
+  const y0 = b.max.y > MAIN_Y + 1 ? Math.max(b.min.y, MAIN_Y) : Math.max(b.min.y, CELLAR_Y), y1 = b.max.y + 1.0;
+  if (y1 - y0 < 3.2) return;
+  const x0 = b.min.x - 0.8, x1 = b.max.x + 0.8, z0 = b.min.z - 0.8, z1 = b.max.z + 0.8, lv = Math.max(1, Math.round((y1 - y0) / 2.4)), dy = (y1 - y0) / lv;
+  const side = (ax, az, bx, bz) => {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 3)), alongX = Math.abs(bx - ax) > 0.1;
+    for (let i = 0; i <= n; i++) { const x = lerp(ax, bx, i / n), z = lerp(az, bz, i / n); strut(p, [x, y0, z], [x, y1, z], 0.07, SCAF.pole); }
+    for (let l = 1; l <= lv; l++) {
+      const y = y0 + l * dy; strut(p, [ax, y, az], [bx, y, bz], 0.06, SCAF.pole);
+      box(p, alongX ? L : 0.9, 0.08, alongX ? 0.9 : L, SCAF.plank, (ax + bx) / 2, y - 0.9, (az + bz) / 2);
+      for (let i = 0; i < n; i++) if (krand(0, 1) < 0.4) box(p, alongX ? L / n - 0.2 : 0.05, dy - 0.3, alongX ? 0.05 : L / n - 0.2, SCAF.net, lerp(ax, bx, (i + 0.5) / n), y - dy / 2, lerp(az, bz, (i + 0.5) / n));
+    }
+    strut(p, [ax, y0, az], [bx, Math.min(y1, y0 + L), bz], 0.05, SCAF.pole);
+  };
+  side(x0, z0, x1, z0); side(x1, z0, x1, z1); side(x1, z1, x0, z1); side(x0, z1, x0, z0);
+}
+/* The works barge moored off a platform's corner while it is built or upgraded: a flat hull, a crawler crane, steel
+   and boxes. A dynamic node 'ship' (it rides the waves) with a 'crane' on it. */
+function barge(root, x, z, rot) {
+  const g = node(root, 'ship', x, 0, z, true); g.rotation.y = rot || 0;
+  prism(g, [[-14, -5.5], [12, -5.5], [14, -3.5], [14, 3.5], [12, 5.5], [-14, 5.5]], -1.4, 3.2, PAL.dark);
+  box(g, 26.5, 0.25, 10.6, PAL.rust, -0.5, 1.9, 0);
+  box(g, 4, 3, 4, PAL.white, -11, 3.5, -2.6); box(g, 4.1, 0.9, 4.1, WIN_LIT, -11, 4.2, -2.6);
+  for (let i = 0; i < 5; i++) box(g, 8, 0.35, 1.2, i % 2 ? PAL.rust : PAL.steel, 5 + (i % 2), 2.2 + Math.floor(i / 2) * 0.4, 3 - (i % 2) * 1.4);
+  container(g, 6, 2.0, -2.6, 0, kpick(BOX_COLS)); container(g, -3.5, 2.0, 3.2, 0, kpick(BOX_COLS), 3.0);
+  for (const s of [-1, 1]) cyl(g, 0.6, 0.6, 3.0, 8, PAL.black, s * 9, 0.4, 5.9);                       // fenders
+  crane(g, -2, 2.0, -1.5, 34, PAL.yellow);
+  navLights(g, [[-11, 6.4, -2.6, 0xfff0d0], [13.5, 2.6, 4, 0x40ff60], [13.5, 2.6, -4, 0xff3020]], null, 1.8);
 }

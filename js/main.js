@@ -38,6 +38,8 @@ window.wallpaperPropertyListener = {
     if (has('weatherintensity')) { CFG.weatherInt = p.weatherintensity.value; WEATHER.intensity = CFG.weatherInt / 100; }
     if (has('shadows')) CFG.shadows = p.shadows.value;
     if (has('bloom')) CFG.bloom = p.bloom.value;
+    if (has('hudscale')) { CFG.hudScale = p.hudscale.value; document.getElementById('hud').style.setProperty('--hs', CFG.hudScale / 100); }
+    if (has('hudautohide')) CFG.hudHide = p.hudautohide.value ? 15 : 0;
     if (has('progression')) { CFG.progression = p.progression.value; if (GAME.on) GAME.setProgression(CFG.progression); }
     if (has('savecode')) SPIKE.code(p.savecode.value);
     if (has('spike')) SPIKE.show(p.spike.value);
@@ -86,7 +88,7 @@ function init() {
   WEATHER.init(scene); WEATHER.setKind(CFG.weather); WEATHER.intensity = CFG.weatherInt / 100;
   if (WEATHER.kind !== 'auto') Object.assign(WEATHER.cur, WEATHER.tgt);   // a chosen weather is there from the first frame
   // a test layout (?base=) shows models only; otherwise the game: its save decides what stands
-  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else GAME.init(Date.now());
+  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else { GAME.init(Date.now()); UI.init(); }
 
   ready = true;
   window.addEventListener('resize', resize);
@@ -113,7 +115,7 @@ async function warmShaders() {
 
 /* ---- the base ---- */
 function addPlatform(key, lvl, i, j, o) {
-  const P = buildPlatform(key, lvl, o); P.i = i; P.j = j;
+  const P = buildPlatform(key, lvl, Object.assign({ seed: (i * 73856093) ^ (j * 19349663) ^ 0x5bd1e995 }, o)); P.i = i; P.j = j;
   P.group.position.set(i * GRID, 0, j * GRID); scene.add(P.group); P.group.updateMatrixWorld(true);
   P.flares.forEach(f => f.p.add(P.group.position)); P.legs = P.legs.map(l => [l[0] + i * GRID, l[1] + j * GRID, l[2]]);
   PLATFORMS.push(P); return P;
@@ -123,9 +125,9 @@ function removePlatform(P) { disposePlatform(P); PLATFORMS.splice(PLATFORMS.inde
 function linkBase() {
   for (const b of BRIDGES) { NAV_MATS.splice(NAV_MATS.indexOf(b.userData.navMat), 1); b.removeFromParent(); disposeTree(b); } BRIDGES.length = 0;
   const at = (i, j) => PLATFORMS.find(p => p.i === i && p.j === j);
-  for (const P of PLATFORMS) for (const gt of P.gates) gt.visible = true;
+  for (const P of PLATFORMS) for (const gt of P.gates) if (gt) gt.visible = true;
   for (const P of PLATFORMS) for (const [di, dj] of [[1, 0], [0, 1]]) {
-    const Q = at(P.i + di, P.j + dj); if (!Q || (dj && P.key === 'dock')) continue;
+    const Q = at(P.i + di, P.j + dj); if (!Q || !P.deck || !Q.deck || (dj && P.key === 'dock')) continue;   // a gangway needs a deck at both ends
     P.gates[dj ? 2 : 0].visible = false; Q.gates[dj ? 3 : 1].visible = false;   // the rail opens where the gangway lands
     const b = buildBridge(); b.position.copy(P.group.position); if (dj) b.rotation.y = -Math.PI / 2; scene.add(b); BRIDGES.push(b);
   }
@@ -142,12 +144,14 @@ function linkBase() {
   if (ready) updateCamera();
 }
 /* the base at start-up. 'start': the game's first platform; test layouts (?base=): 'demo' every module on a grid at
-   ?lvl, 'row:<key>' one module at its three levels, 'one:<key>' one platform at ?lvl */
+   ?lvl, 'row:<key>' one module at its three levels, 'one:<key>' one platform at ?lvl, 'build:<key>' a module at each of its building stages, 'works:<key>' one being upgraded */
 function layoutBase(spec, lvl) {
   while (PLATFORMS.length) removePlatform(PLATFORMS[0]);
   const [kind, key] = spec.split(':');
   if (kind === 'row' && MODULES[key]) for (let l = 1; l <= 3; l++) addPlatform(key, l, l - 2, 0, { well: false });
-  else if (kind === 'one' && (MODULES[key] || key === 'site')) addPlatform(key, lvl, 0, 0, {});
+  else if (kind === 'one' && MODULES[key]) addPlatform(key, lvl, 0, 0, {});
+  else if (kind === 'build' && MODULES[key]) { const n = stageCount(key), w = Math.ceil(n / 2); for (let k = 0; k < n; k++) addPlatform(key, 1, (k % w) - (w >> 1), Math.floor(k / w) * 2, { upto: k }); }   // every building stage, in two rows
+  else if (kind === 'works' && MODULES[key]) addPlatform(key, lvl, 0, 0, { works: true });
   else if (kind === 'demo') {
     const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1] };
     for (const k of MODULE_KEYS) addPlatform(k, lvl, cells[k][0], cells[k][1], {});
@@ -377,7 +381,7 @@ function step(dt) {
   WAVE.amp = Math.min(CFG.waves / 100 * WEATHER.waveMul, WAVE_MAX);
   waveAdvance(dt);
   waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
-  if (!warming) GAME.step(dt, Date.now());
+  if (!warming) { GAME.step(dt, Date.now()); UI.update(dt); }
   moveCamera(dt);
   updatePlatform(dt);
   FX.flame.update(dt);

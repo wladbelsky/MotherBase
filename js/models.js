@@ -90,7 +90,8 @@ function modelDone(g) {
 }
 
 const mm = c => (c && c.isMaterial) ? c : M(c);
-function shade(m, cast) { m.castShadow = cast !== false; m.receiveShadow = true; return m; }
+let TRACK = null;   // while set, every solid mesh made is noted here (the kit measures a building stage with it, platform.js stg)
+function shade(m, cast) { m.castShadow = cast !== false; m.receiveShadow = true; if (TRACK) TRACK.push(m); return m; }
 function box(p, w, h, d, c, x, y, z) { const m = shade(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mm(c))); m.position.set(x, y, z); p.add(m); return m; }
 function cyl(p, rt, rb, h, seg, c, x, y, z) { const m = shade(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mm(c))); m.position.set(x, y, z); p.add(m); return m; }
 /* Box whose top face is scaled (tx, tz) and shifted (sx) — sloped walls */

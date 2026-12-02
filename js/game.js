@@ -22,21 +22,27 @@ const GAME = {
     if (!this.on) return;
     const ev = SIM.tick(this.S, dt); SIM.seen(this.S, now);
     if (ev.length) { this.events.push(...ev); if (this.events.length > 50) this.events.splice(0, this.events.length - 50); this.sync(); this.save(now); }
+    else if (this.staged()) this.sync();
     if ((this.saveT -= dt) <= 0) this.save(now);
   },
   save(now, force) { this.saveT = SAVE_EVERY; return this.on && SAVE.write(this.S, now, force); },
-  /* the scene follows the state: a platform per cell — a building site until its module stands */
+  /* the scene follows the state: a platform per cell. A platform being built is its module's model stopped at the
+     stage its time has reached (stageOf); one being upgraded is the standing model with works on it. */
+  want(c) { return c.lvl === 0 ? { key: c.key, lvl: 1, stage: stageOf(c.key, c.job), works: false } : { key: c.key, lvl: c.lvl, stage: null, works: !!c.job }; },
   sync() {
     let changed = false;
     for (const P of PLATFORMS.slice()) if (!SIM.at(this.S, P.i, P.j)) { removePlatform(P); changed = true; }
     for (const c of this.S.cells) {
-      const key = c.lvl ? c.key : 'site', lvl = Math.max(1, c.lvl), P = PLATFORMS.find(p => p.i === c.i && p.j === c.j);
-      if (P && P.key === key && P.lvl === lvl) continue;
+      const w = this.want(c), P = PLATFORMS.find(p => p.i === c.i && p.j === c.j);
+      if (P && P.key === w.key && P.lvl === w.lvl && P.stage === w.stage && P.works === w.works) continue;
       if (P) removePlatform(P);
-      addPlatform(key, lvl, c.i, c.j, {}); changed = true;
+      addPlatform(w.key, w.lvl, c.i, c.j, w.stage != null ? { upto: w.stage } : w.works ? { works: true } : {}); changed = true;
     }
     if (changed) linkBase();
+    return changed;
   },
+  /* has a platform under construction reached its next stage? (no event for it: the stage follows the time) */
+  staged() { for (const c of this.S.cells) if (c.lvl === 0) { const P = PLATFORMS.find(p => p.i === c.i && p.j === c.j); if (!P || P.stage !== stageOf(c.key, c.job)) return true; } return false; },
   /* actions: SIM decides, the scene and the save follow */
   act(r) { if (r.ok) { this.sync(); this.save(Date.now()); } return r; },
   build(i, j, key) { return this.act(SIM.build(this.S, i, j, key)); },

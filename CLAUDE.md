@@ -35,8 +35,32 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 9. **Cosmetics**: unlockable camouflage for everything (platforms, helicopters) and colour schemes chosen from a list
    (see "Cosmetics").
 10. **The dock's supply ship, properties, README, preview, soak test.**
+11. **Endgame**: the mech and its bay (see "Endgame"); further endgame content as it is thought of.
 
 ## Design
+
+### Endgame (the user, 2026-12-02)
+What a finished base still works towards. One piece so far, the user's:
+- **The mech bay**: a platform module to house and service a giant walking machine. Very dear (money, materials, a
+  long build), perhaps behind a research step in the Workshop. Empty when built: a gantry, service arms, a cradle.
+- **The special contract**: once the bay stands, a one-off multi-leg mission to take the machine from the hostile
+  side and bring it home (several helicopters, high requirements for Security and Intel, hours long, may fail and be
+  retried). Its arrival is a scene of its own: heavy helicopters or a barge bring it in, the bay's arms take it.
+- **The machine defends the base** in raids: missiles on the beat, swats helicopters out of the air with a fist,
+  treads on boats. It **wades** between the platforms knee-deep (it is tall enough to reach the bottom; realism is
+  not the point), with a wake and spray at its legs. At a gangway it either **vaults over or ducks under**, picked
+  at random, each with an animation worth watching. Out of a raid it stands in its bay being serviced, or patrols the
+  base's edge now and then.
+- With it the daily loss budget hardly matters: it is the reward for the long game. It cannot be lost.
+- **It is our own design**: a nod to the genre, not a copy — no name, silhouette, markings or sounds of any existing
+  game's machine. Needs a concept first (model sheet in the showroom, the walk / vault / duck animations, a
+  performance check) before it is built out, as the pedestrians were in Code 3.
+- For the code: its path runs through the water cells between platforms (the grid's gaps are 36 m wide — its
+  size follows from that), gangways are obstacles it knows by cell; it is one more thing `linkBase` has to tell
+  where the gangways are.
+- Ideas not yet approved (Claude's): a second field to expand into once the first is full (the camera moves between
+  them); a rare giant contract chain with a unique reward module; a lighthouse / monument built from surplus as a
+  pure money sink; a "base rating" that rises with what is built and unlocks cosmetics.
 
 ### Cosmetics (the user, 2026-12-02)
 - **Colour schemes**: the base's paint is chosen from a list of ready schemes (no free colour picker) — each a set of

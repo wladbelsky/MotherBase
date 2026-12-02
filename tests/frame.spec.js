@@ -6,7 +6,7 @@ test('the Iron Frame: a few thousand triangles; it walks on the bottom, wades un
   await page.goto('/showroom.html?gl=webgl2&f=walk&ft=0');
   await page.waitForFunction(() => typeof SHOW !== 'undefined' && SHOW.ready, null, { timeout: 60000 });
   const info = await page.evaluate(() => SHOW.info); console.log('frame', JSON.stringify(info));
-  expect(info.tris).toBeGreaterThan(1500); expect(info.tris, 'triangles').toBeLessThan(9000); expect(info.meshes, 'draw calls').toBeLessThanOrEqual(45);
+  expect(info.tris).toBeGreaterThan(800); expect(info.tris, 'triangles').toBeLessThan(9000); expect(info.meshes, 'draw calls').toBeLessThanOrEqual(45);
   /* the model's box in the world at a move's moment (the lights left out): the root placed as the scene will place it */
   const at = (kind, t) => page.evaluate(([kind, t]) => {
     const g = SHOW.F, F = g.userData.F, o = FRAME.pose(F, kind, t); g.position.set(o.x, -FRAME_SEA + o.y, 0); g.updateMatrixWorld(true);

@@ -141,14 +141,40 @@ const MODULES = {
       else { box(d, 0.16, 5.6, dd * 0.78, PAL.black, x0 - 0.05, Y + 2.8, cz); box(d, 0.3, 0.35, dd * 0.84, PAL.yellow, x0 - 0.1, Y + 5.8, cz); flood(x0 - 0.5, Y + 6.6, cz - dd * 0.3); flood(x0 - 0.5, Y + 6.6, cz + dd * 0.3); }
       box(d, w + 1.2, 0.5, dd + 1.2, PAL.deck, cx, top - 0.25, cz); box(d, w + 3.4, 0.08, dd + 3.4, PAL.dark, cx, top - 0.6, cz);   // the flight deck over it, its safety net
       padMarks(d, cx, top + 0.03, cz, 6.6, false);
+      // the flight deck is not bare: its edge line, tie-down points, the shed's number, fire monitors on the net, drain pipes down the walls
+      const hw = w / 2 + 0.15, hd = dd / 2 + 0.15, ty = top + 0.012;
+      deckLine(d, cx - 7.1, cz, cx + 7.1, cz, 14.2, 0x666d75, top + 0.005);                                             // the touchdown square, darker, white brackets at its corners
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { deckLine(d, cx + sx * 7.1, cz + sz * 7.1, cx + sx * 4.6, cz + sz * 7.1, 0.3, 0xe8e8e0, ty); deckLine(d, cx + sx * 7.1, cz + sz * 7.1, cx + sx * 7.1, cz + sz * 4.6, 0.3, 0xe8e8e0, ty); }
+      for (let k = -2; k <= 2; k++) for (const s of [-1, 1]) { strut(d, [cx + k * w / 5, top - 0.5, cz + s * hd], [cx + k * w / 5, top - 0.62, cz + s * (hd + 1.5)], 0.07, PAL.steel); strut(d, [cx + s * hw, top - 0.5, cz + k * dd / 5], [cx + s * (hw + 1.5), top - 0.62, cz + k * dd / 5], 0.07, PAL.steel); }   // the net's outriggers
+      { const tx = cx - hw + 1.6, tz = cz + (door === '-z' ? hd - 1.3 : -hd + 1.3); box(d, 1.9, 0.6, 1.0, PAL.yellow, tx, top + 0.5, tz); box(d, 0.7, 0.5, 0.9, PAL.dark, tx - 0.4, top + 1.0, tz); for (const q of [-0.6, 0.6]) box(d, 0.5, 0.4, 1.1, PAL.black, tx + q, top + 0.2, tz); cyl(d, 0.45, 0.45, 1.0, 10, PAL.red, tx + 2.2, top + 0.5, tz); cyl(d, 0.45, 0.45, 1.0, 10, PAL.red, tx + 3.3, top + 0.5, tz); }   // a deck tug, foam bottles
+      for (const [ax, az, bx, bz] of [[-hw, -hd, hw, -hd], [hw, -hd, hw, hd], [hw, hd, -hw, hd], [-hw, hd, -hw, -hd]]) deckLine(d, cx + ax, cz + az, cx + bx, cz + bz, 0.28, 0xd8b020, ty);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { for (const k of [0.55, 0.8]) deckLine(d, cx + sx * hw * k - 0.25, cz + sz * hd * 0.86, cx + sx * hw * k + 0.25, cz + sz * hd * 0.86, 0.5, 0x3b4046, ty); deckLine(d, cx + sx * hw * 0.86, cz + sz * hd * 0.55 - 0.25, cx + sx * hw * 0.86, cz + sz * hd * 0.55 + 0.25, 0.5, 0x3b4046, ty); }
+      for (const [sx, sz] of [[1, 1], [-1, -1]]) { box(d, 1.5, 0.14, 1.5, PAL.steel, cx + sx * (hw + 1.2), top - 0.5, cz + sz * (hd + 1.2)); fireMonitor(d, cx + sx * (hw + 1.2), top - 0.43, cz + sz * (hd + 1.2), sx > 0 ? 2.4 : -0.8); }
+      const far = door === '-z' ? [cx, z1 + 0.09, 1, 0] : [x1 + 0.09, cz, 0, 1];   // the wall opposite the door: windows, a vent, a drain
+      for (let k = -2; k <= 2; k++) box(d, far[2] ? 1.5 : 0.12, 0.8, far[2] ? 0.12 : 1.5, k % 2 ? WIN_DARK() : WIN_LIT, far[0] + far[2] * k * 2.6, Y + 4.6, far[1] + far[3] * k * 2.6);
+      box(d, far[2] ? 2.2 : 0.5, 1.4, far[2] ? 0.5 : 2.2, PAL.steel, far[0] + far[2] * 4.5 + far[3] * 0.2, Y + 1.5, far[1] + far[3] * 4.5 + far[2] * 0.2);
+      pipeRun(d, [[far[0] - far[2] * (w / 2 - 0.6) + far[3] * 0.25, top - 0.6, far[1] - far[3] * (dd / 2 - 0.6) + far[2] * 0.25], [far[0] - far[2] * (w / 2 - 0.6) + far[3] * 0.25, Y + 0.2, far[1] - far[3] * (dd / 2 - 0.6) + far[2] * 0.25]], 0.14, PAL.pipe);
+      for (let k = 1; k < 5; k++) { if (door === '-z') box(d, w * 0.78, 0.07, 0.2, PAL.dark, cx, Y + k * 1.1, z0 - 0.1); else box(d, 0.2, 0.07, dd * 0.78, PAL.dark, x0 - 0.1, Y + k * 1.1, cz); }   // the roller door's slats
     };
-    stg(() => { shed(A, A, B, B, '-z'); stairs(d, 19.25, Y, -8, top - 0.2, 3.4, 1.1); box(d, 2.6, 2.4, 2.6, PAL.white, B - 1.7, top + 1.2, B - 1.7); box(d, 2.7, 0.7, 2.7, WIN_LIT, B - 1.7, top + 2.0, B - 1.7); });   // the first shed, the way up, the flight deck's cab
-    if (lvl >= 2) stg(() => { shed(-B, A, -A, B, '-z'); box(d, 2 * A + 1.4, 0.5, B - A + 1.2, PAL.deck, 0, top - 0.25, (A + B) / 2); box(d, 2 * A, 0.08, B - A + 3.4, PAL.dark, 0, top - 0.6, (A + B) / 2); });   // the second, the deck bridged over the walkway
-    if (lvl === 3) stg(() => { shed(A, -B, B, -A, '-x'); box(d, B - A + 1.2, 0.5, 2 * A + 1.4, PAL.deck, (A + B) / 2, top - 0.25, 0); box(d, B - A + 3.4, 0.08, 2 * A, PAL.dark, (A + B) / 2, top - 0.6, 0); });
+    stg(() => { shed(A, A, B, B, '-z'); stairs(d, 19.25, Y, -8, top - 0.2, 3.4, 1.1); box(d, 2.6, 2.4, 2.6, PAL.white, B - 1.7, top + 1.2, B - 1.7); box(d, 2.7, 0.7, 2.7, WIN_LIT, B - 1.7, top + 2.0, B - 1.7);
+      box(d, 3.0, 0.2, 3.0, PAL.dark, B - 1.7, top + 2.5, B - 1.7); strut(d, [B - 1.0, top + 2.6, B - 1.0], [B - 1.0, top + 6.2, B - 1.0], 0.06, PAL.white); box(d, 1.2, 0.16, 0.3, PAL.dark, B - 1.0, top + 5.2, B - 1.0); redLight(B - 1.0, top + 6.4, B - 1.0);
+      windsock(d, B - 2.6, top + 2.6, B - 0.8); });   // the first shed, the way up, the flight deck's cab with its aerials and a windsock
+    if (lvl >= 2) stg(() => { shed(-B, A, -A, B, '-z'); box(d, 2 * A + 1.4, 0.5, B - A + 1.2, PAL.deck, 0, top - 0.25, (A + B) / 2); box(d, 2 * A, 0.08, B - A + 3.4, PAL.dark, 0, top - 0.6, (A + B) / 2);
+      deckLine(d, -5.2, (A + B) / 2, 5.2, (A + B) / 2, 0.3, 0xd8b020, top + 0.012); for (const s of [-1, 1]) deckLine(d, -A - 0.5, (A + B) / 2 + s * 3, A + 0.5, (A + B) / 2 + s * 3, 0.16, 0xe8e8e0, top + 0.012); });   // the second, the deck bridged over the walkway, a taxi line across
+    if (lvl === 3) stg(() => { shed(A, -B, B, -A, '-x'); box(d, B - A + 1.2, 0.5, 2 * A + 1.4, PAL.deck, (A + B) / 2, top - 0.25, 0); box(d, B - A + 3.4, 0.08, 2 * A, PAL.dark, (A + B) / 2, top - 0.6, 0);
+      deckLine(d, (A + B) / 2, -5.2, (A + B) / 2, 5.2, 0.3, 0xd8b020, top + 0.012); for (const s of [-1, 1]) deckLine(d, (A + B) / 2 + s * 3, -A - 0.5, (A + B) / 2 + s * 3, A + 0.5, 0.16, 0xe8e8e0, top + 0.012); });
     stg(() => {
       padMarks(d, -10.8, Y + 0.03, -10.8, 8.2, false);
-      if (lvl < 3) { tankV(d, 15.5, Y, -15.5, 1.5, 4, PAL.white); tankV(d, 11.5, Y, -16.2, 1.5, 4, PAL.white); box(d, 3, 2.2, 2.4, PAL.red, 6, Y + 1.1, -16.5); }   // fuel, the fire station
+      if (lvl < 3) { tankV(d, 15.5, Y, -15.5, 1.5, 4, PAL.white); tankV(d, 11.5, Y, -16.2, 1.5, 4, PAL.white); box(d, 3, 2.2, 2.4, PAL.red, 6, Y + 1.1, -16.5);   // fuel, the fire station
+        pipeRun(d, [[13.5, Y + 0.5, -15.8], [13.5, Y + 0.5, -12.6], [9, Y + 0.5, -12.6]], 0.14, PAL.yellow); bowser(d, 12.5, Y, -9.4, 0.12); forklift(d, 6.2, Y, -7.2, 2.2); drums(d, 16.6, Y, -5.2, 4, PAL.blue);
+        box(d, 7.2, 0.3, 0.5, PAL.dark, 9.5, Y + 0.6, -4.2); box(d, 7.2, 0.3, 0.5, PAL.dark, 9.5, Y + 1.0, -4.2); for (const s of [-1, 1]) box(d, 0.3, 1.2, 0.7, PAL.steel, 9.5 + s * 3.2, Y + 0.6, -4.2); }   // spare blades on a rack
       else { tankV(d, -4.2, Y, -17.6, 1.2, 3.6, PAL.white); box(d, 2.4, 2.2, 2.4, PAL.red, -17.6, Y + 1.1, -3.6); }
+      for (const [fx, fz, a] of [[-3.6, -3.6, 0.8], [-18.6, -18.6, -2.4]]) fireMonitor(d, fx, Y, fz, a);
+      if (lvl === 1) {                                         // where the second shed will stand: a workshop under an awning, stores, an apron marked out
+        block(d, -12.6, Y, 13.6, 9, 4.2, 7, 1, PAL.white); box(d, 9.6, 0.25, 7.6, PAL.steel, -12.6, Y + 4.3, 13.6); box(d, 4.2, 3.2, 0.14, PAL.black, -12.6, Y + 1.6, 10.05); stackYard(d, -6.6, Y, 6.4, 1, 2, 2); pipeStack(d, -14, Y, 6.2, 6, 3); forklift(d, -8.4, Y, 9.6, 2.6); drums(d, -17.6, Y, 8.6, 4, PAL.red); reel(d, -5.2, Y, 15.6, 1.1, 0.4);
+        for (const [ax, az, bx, bz] of [[-18.6, 4.2, -3.8, 4.2], [-3.8, 4.2, -3.8, 18.6]]) deckLine(d, ax, az, bx, bz, 0.22, 0xd8b020, Y + 0.012);
+      }
+      lampPost(d, -3.4, Y, -18.4, 4.6);
       windsock(d, lvl < 3 ? 4 : -3.4, Y, lvl < 3 ? -5 : -3.6);
     });
   } },
@@ -261,7 +287,18 @@ const MODULES = {
     stg(() => pier(node(g, 'pier'), pw, dd), true);
     stg(() => shed(d, -3 - w / 2, Y, -11, w, 11, 6, PAL.pipe));
     stg(() => { crane(g, 10, Y, 15.5, 20 + lvl * 4, PAL.yellow); if (lvl >= 3) crane(g, -13, Y, 15.5, 22, PAL.orange); }, true);
+    stg(() => {                                              // the harbour office, its aerial; the oil line out to a loading arm on the pier
+      block(d, 15.6, Y, 15.6, 7, 3.4, 5.5, 1, PAL.white); box(d, 7.4, 0.25, 5.9, PAL.dark, 15.6, Y + 3.5, 15.6); strut(d, [18, Y + 3.6, 17.2], [18, Y + 8.4, 17.2], 0.07, PAL.white); box(d, 1.4, 0.2, 0.3, PAL.dark, 18, Y + 7.2, 17.2); redLight(18, Y + 8.6, 17.2);
+      const az = H - 3 + dd - 2.4, ax = -pw / 2 + 4.5;
+      pipeRun(d, [[-4.2, Y + 0.4, 13], [-4.2, Y + 0.4, H - 1], [-4.2, 6.3, H - 1], [ax, 6.3, H - 1], [ax, 6.3, az]], 0.22, PAL.yellow);
+      cyl(d, 0.5, 0.65, 4.4, 10, PAL.white, ax, 7.7, az); strut(d, [ax, 9.6, az], [ax + 1.2, 12.4, az + 3.2], 0.2, PAL.white, 6); strut(d, [ax + 1.2, 12.4, az + 3.2], [ax + 1.6, 8.2, az + 5.2], 0.16, PAL.black, 6); ball(d, 0.3, PAL.white, ax + 1.2, 12.4, az + 3.2);
+      cyl(d, 1.1, 1.1, 2.4, 12, PAL.white, -4.2, Y + 1.2, 12.6); box(d, 2, 1.2, 1.4, PAL.green, -7.2, Y + 0.6, 11.4);   // the pump and its day tank
+    }, true);
     stg(() => {
+      forklift(d, 4.2, Y, -3.3, 0.2); forklift(d, 4.4, Y, 12, -1.2); reel(d, 17.3, Y, -3.0, 1.3, 0); reel(d, 16.9, Y, 4.6, 1.0, 1.2); pipeStack(d, 14.2, Y, 8.6, 7, 3); drums(d, 5.2, Y, 5.4, 4, PAL.blue); drums(d, 7.2, Y, 5.6, 4, PAL.red);
+      for (const s of [-1, 1]) { drums(d, s * (pw / 2 - 3.5), 5.5, H - 3 + dd - 3.6, 4, PAL.green); box(d, 2.2, 1.0, 1.4, PAL.sand, s * (pw / 2 - 6.5), 6.0, H + 1.2); }   // on the pier: drums, crates
+      for (let k = 0; k < 3; k++) cyl(d, 0.5, 0.5, 0.34, 12, PAL.black, pw / 2 - 1.2, 5.67 + k * 0.34, H + 3 + (k % 2) * 0.15);   // spare fenders
+      lampPost(d, -18.6, Y, -3.6, 4.6); lampPost(d, 3.6, Y, 18.6, 4.6);
       stackYard(d, 9.6, Y, -10, 2, 1 + lvl, 1 + lvl); stackYard(d, -9, Y, 7, 2, lvl, 2);
       if (lvl >= 2) boat(node(g, 'boats'), pw / 2 + 6.5, H + 4, 16, Math.PI / 2);
     });

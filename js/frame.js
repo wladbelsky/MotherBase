@@ -1,57 +1,69 @@
 'use strict';
 /* ===== The Iron Frame — CONCEPT (stage 11): the model and its moves, shown in the showroom only (?f=walk) =====
-   Our own machine, built out of the base's own kit so that it belongs to it: caisson legs like a platform's, a
-   hull for a chest, a wheelhouse for a head, a lattice mast and two stacks on its back, crane-jaw hands. No part,
-   name or marking of any existing game's machine.
+   Our own machine. The second design (the user, 2026-12-03: nothing of an oil platform on it — more triangular,
+   futuristic, lean): a slim frame under faceted armour, every plate a wedge or a blade — a chest like an arrowhead
+   over a narrow waist, a wedge of a head with a lit visor, swept fins on its back, blade forearms, long thin legs
+   with knee spikes and feet like spearheads. Pale armour over a dark frame, a few lit cyan lines. No part, name or
+   marking of any existing game's machine.
    Model space: metres, facing +x, the origin under it ON THE SEABED — it wades: the sea is at FRAME_SEA (its knees),
-   a gangway's underside at FRAME_SEA + 23.2. 58 m to the top of the stacks.
+   a gangway's underside at FRAME_SEA + 23.2. 55 m to the tips of its antennae.
    A tree of dynamic nodes (each one merged mesh or two): pelvis → torso → head, armL / armR → foreL / foreR;
    pelvis → legL / legR → shinL / shinR → footL / footR; jetL / jetR on the back (lit in a vault).
    FRAME.pose(F, kind, t) sets every joint for the move `kind` at time t and returns where the root is:
    { x (m along its path), y (m up: a vault), jets }. Pure: the same t gives the same pose. Moves: idle, walk,
    duck (wades under a gangway at x = 0), vault (jumps one on its jets), strike (a swat with the right arm). */
 const FRAME_SEA = 14, FRAME_DIM = { thigh: 14.5, shin: 13.5, foot: 2, hipY: 30 };
+const FRAME_PAL = { hull: 0xe4e8ec, shade: 0xaeb6bf, frame: 0x23272c, joint: 0x4a5159, glow: 0x45e6ff };
+/* a plate: the outline `pts` [[x, y], …] in the side view, `depth` thick across (z), centred on z */
+function fPlate(p, pts, depth, c, z, x, y) {
+  const s = new THREE.Shape(); pts.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1]));
+  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }); g.translate(0, 0, -depth / 2);
+  const m = shade(new THREE.Mesh(g, mm(c))); m.position.set(x || 0, y || 0, z || 0); p.add(m); return m;
+}
+/* a lit line: not merged, not shaded (its own material: the few of them are a draw call each) */
+function fGlow(p, w, h, d, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: FRAME_PAL.glow, fog: false })); m.position.set(x, y, z); m.userData.own = true; p.add(m); return m; }
 function buildFrame() {
-  const g = new THREE.Group(), D = FRAME_DIM;
+  const g = new THREE.Group(), D = FRAME_DIM, C = FRAME_PAL;
   const pelvis = node(g, 'pelvis', 0, D.hipY, 0, true);
-  box(pelvis, 8, 4.2, 12.5, PAL.dark, 0, 0.4, 0); cyl(pelvis, 4.6, 4.9, 1.4, 20, PAL.steel, 0, 3.2, 0); box(pelvis, 3, 2.4, 5, PAL.leg, 4.2, -0.2, 0); box(pelvis, 3.4, 3, 6, PAL.steel, -4.4, 0.6, 0);
-  const torso = node(pelvis, 'torso', 0, 3.9, 0, true);
-  box(torso, 8.5, 5.5, 9, PAL.leg, 0, 2.75, 0);                                                                     // the waist
-  taper(torso, 13, 9, 15, PAL.white, 0.6, 10, 0, 0.82, 0.86);                                                       // the hull of a chest
-  box(torso, 13.2, 0.7, 15.2, PAL.dark, 0.6, 5.9, 0); box(torso, 0.3, 3.2, 9, PAL.dark, 7.05, 9.2, 0); for (let k = 0; k < 5; k++) box(torso, 0.32, 0.5, 1.1, PAL.yellow, 7.08, 9.2, -3.6 + k * 1.8);   // the belt, a hazard panel on the prow
-  box(torso, 5.5, 7, 12, PAL.steel, -6.2, 11, 0); for (let k = 0; k < 6; k++) box(torso, 0.25, 5.4, 1.1, PAL.dark, -9.0, 11, -4.4 + k * 1.76);   // the engine house, its louvres
-  for (const s of [-1, 1]) { cyl(torso, 0.85, 1.05, 9, 12, PAL.dark, -6.4, 19, s * 3.6); cyl(torso, 1.0, 1.0, 0.7, 12, PAL.orange, -6.4, 22.2, s * 3.6); }   // two stacks
-  navLights(torso, [[-6.4, 23, -3.6, 0xff3020], [-6.4, 23, 3.6, 0xff3020], [-2.4, 26, 0, 0xff3020]], { period: 1.6, duty: 0.5 }, 2.6, { day: true });
-  lattice(torso, [-2.4, 14.5, 0], [-2.4, 25.5, 0], 3.0, 1.0, PAL.red, 4, 0.14); box(torso, 1.6, 0.25, 4.6, PAL.steel, -2.4, 22.5, 0);   // the mast and its yard
-  for (const s of [-1, 1]) { box(torso, 5.2, 3.2, 3.6, PAL.olive, 0.4, 16.2, s * 5.6); for (let k = 0; k < 6; k++) box(torso, 0.12, 0.9, 0.9, PAL.black, 3.05, 15.5 + (k % 2) * 1.3, s * 5.6 - 1.1 + Math.floor(k / 2) * 1.1); }   // launchers on the shoulders
-  railing(torso, rect(0.6, 0, 9, 10.5), 14.5);
-  const head = node(torso, 'head', 4.4, 14.5, 0, true);
-  box(head, 4.6, 3.2, 5.6, PAL.white, 0, 1.6, 0); box(head, 4.7, 1.0, 5.7, WIN_LIT, 0.1, 2.1, 0); box(head, 5.2, 0.35, 6.2, PAL.dark, 0, 3.4, 0);   // a wheelhouse
-  cyl(head, 0.7, 0.7, 0.9, 12, PAL.dark, 2.5, 0.8, 1.9).rotation.z = Math.PI / 2; cyl(head, 0.55, 0.55, 0.2, 12, PAL.white, 3.0, 0.8, 1.9).rotation.z = Math.PI / 2;   // the searchlight
-  strut(head, [-1, 3.5, -1.8], [-1.4, 7.5, -1.8], 0.06, PAL.white); box(head, 0.3, 0.4, 2.4, PAL.dark, 0.6, 3.9, 0);
-  navLights(head, [[3.2, 0.8, 1.9, 0xfff4d0]], null, 4.5);
-  head.scale.setScalar(1.35);
+  fPlate(pelvis, [[-2.4, 1.4], [2.2, 1.8], [3.4, -0.2], [0.6, -2.6], [-1.8, -1.6]], 5.2, C.frame);                 // a keel of a hip
+  fPlate(pelvis, [[1.2, 1.9], [4.4, 0.6], [1.6, -3.4]], 2.2, C.hull); cyl(pelvis, 1.3, 1.3, 9.2, 12, C.joint, 0, -0.6, 0).rotation.x = Math.PI / 2;
+  const torso = node(pelvis, 'torso', 0, 1.6, 0, true);
+  taper(torso, 2.4, 6, 3.2, C.frame, 0, 3, 0, 0.8, 0.8); for (const s of [-1, 1]) strut(torso, [0.6, 0.4, s * 1.5], [1.4, 6.4, s * 2.4], 0.22, C.joint);   // the waist: a spine and two rams
+  const chest = taper(torso, 6.2, 9.5, 12.4, C.hull, 0.2, 11, 0, 0.7, 0.3); chest.rotation.x = Math.PI;             // the chest: an arrowhead, point down
+  fPlate(torso, [[2.6, 6.6], [7.2, 12.6], [2.8, 16]], 3.4, C.hull); fPlate(torso, [[3.0, 8.2], [6.0, 12.5], [3.2, 15]], 3.7, C.shade);   // the prow
+  for (const s of [-1, 1]) fPlate(torso, [[-2.6, 14.2], [3.0, 15.6], [2.2, 16.6], [-3.2, 16.0]], 4.4, C.shade, s * 3.6);   // the collar, two slopes
+  fPlate(torso, [[-2.2, 6.6], [-4.6, 9.4], [-4.2, 15], [-2.4, 16]], 6.4, C.frame);                                 // the back
+  for (const s of [-1, 1]) { const f = fPlate(torso, [[0, 0], [-5.4, 8], [-4.2, 8.4], [-1, 4.6], [-0.2, 4.6]], 0.5, C.hull, s * 2.6, -3.4, 9.4); f.rotation.x = -s * 0.3; const f2 = fPlate(torso, [[0, 0], [-3.8, 1.4], [-0.6, 3.4]], 0.4, C.shade, s * 3.4, -3.6, 8.2); f2.rotation.x = -s * 0.5; }   // swept fins
+  fGlow(torso, 0.25, 4.6, 0.5, 5.0, 11.2, 0).rotation.z = -0.62; for (const s of [-1, 1]) fGlow(torso, 0.2, 0.35, 3.2, 3.5, 15.4, s * 3.4);
+  navLights(torso, [[-8.2, 17.4, -5.0, 0xff3020], [-8.2, 17.4, 5.0, 0xff3020]], { period: 1.6, duty: 0.5 }, 2.2, { day: true });
+  const head = node(torso, 'head', 1.4, 16.6, 0, true);
+  fPlate(head, [[-1.8, 0], [2.6, 0.2], [4.2, 1.5], [0.8, 3.2], [-2.2, 2.6]], 2.8, C.hull); fPlate(head, [[-2.4, 0.4], [-0.6, 0.2], [-0.2, 2.9], [-2.6, 2.4]], 3.4, C.frame);   // a wedge, a dark cowl
+  for (const s of [-1, 1]) fPlate(head, [[-1.2, 2.4], [-5.4, 6.6], [-1.9, 3.2]], 0.18, C.shade, s * 1.25);          // antennae swept back
+  fGlow(head, 0.5, 0.42, 2.5, 3.0, 1.45, 0).rotation.z = 0.68; head.scale.setScalar(1.5);
+  navLights(head, [[4.0, 1.5, 0, 0xbff6ff]], null, 4.2);
   const F = { g, pelvis, torso, head, arm: [], fore: [], leg: [], shin: [], foot: [], jet: [] };
   for (const s of [-1, 1]) {
     const sfx = s < 0 ? 'L' : 'R';
-    const arm = node(torso, 'arm' + sfx, 0.4, 12.4, s * 9.4, true);
-    cyl(arm, 2.5, 2.5, 3.4, 16, PAL.steel, 0, 0, 0).rotation.x = Math.PI / 2; box(arm, 3.4, 12, 3.2, PAL.leg, 0, -6.5, 0); box(arm, 3.6, 1.2, 3.4, PAL.dark, 0, -3.2, 0);
-    for (const q of [-1, 1]) strut(arm, [q * 1.9, -1.5, 0], [q * 1.9, -11.5, 0], 0.22, PAL.pipe);                 // rams
+    const arm = node(torso, 'arm' + sfx, 0.2, 14.2, s * 7.2, true);
+    cyl(arm, 1.25, 1.25, 2.6, 12, C.joint, 0, 0, 0).rotation.x = Math.PI / 2; taper(arm, 1.5, 11.6, 1.5, C.frame, 0, -6.2, 0, 1.3, 1.3);
+    fPlate(arm, [[-3.2, -0.4], [3.6, 0.4], [0.6, 4.4]], 3.0, C.hull, s * 0.5); fPlate(arm, [[-1.4, -1.4], [1.7, -1.0], [1.1, -9.6], [-0.6, -11]], 0.5, C.hull, s * 1.0);   // a pauldron like a sail, a plate down the arm
     const fore = node(arm, 'fore' + sfx, 0, -12.6, 0, true);
-    cyl(fore, 2.0, 2.0, 3.6, 14, PAL.steel, 0, 0, 0).rotation.x = Math.PI / 2; taper(fore, 3.8, 10, 3.8, PAL.white, 0, -5.6, 0, 0.8, 0.8).rotation.z = Math.PI; box(fore, 4.0, 1.0, 4.0, PAL.dark, 0, -9.6, 0);
-    box(fore, 4.6, 3.4, 4.6, PAL.dark, 0, -12.2, 0);                                                              // the hand: a block and three jaws
-    for (const [jx, jz] of [[1.7, 1.3], [1.7, -1.3], [-1.9, 0]]) taper(fore, 1.3, 4.2, 1.5, PAL.steel, jx, -15.6, jz, 0.5, 0.7).rotation.z = Math.PI;
-    const leg = node(pelvis, 'leg' + sfx, 0, -0.6, s * 4.9, true);
-    cyl(leg, 2.7, 2.7, 4.2, 16, PAL.steel, 0, 0, 0).rotation.x = Math.PI / 2; cyl(leg, 2.0, 2.3, D.thigh - 1, 14, PAL.leg, 0, -D.thigh / 2, 0);
-    box(leg, 3.0, 5.5, 3.6, PAL.white, 0.9, -5.5, 0); for (const q of [-1, 1]) strut(leg, [-1.6, -2, q * 1.5], [-1.6, -12.5, q * 1.5], 0.2, PAL.pipe);
+    cyl(fore, 1.05, 1.05, 2.3, 12, C.joint, 0, 0, 0).rotation.x = Math.PI / 2;
+    fPlate(fore, [[-1.2, 0.8], [1.5, 0.4], [2.3, -8.6], [0.5, -16.4], [-1.3, -9.6]], 1.9, C.hull); fPlate(fore, [[-1.3, -1], [-2.9, -3.2], [-1.6, -9]], 0.4, C.shade);   // the forearm: a blade to its point, a fin behind
+    for (const q of [-1, 1]) fPlate(fore, [[0.9, -9.4], [2.6, -10.4], [1.5, -15.2]], 0.3, C.frame, q * 1.15);       // two claws beside it
+    fGlow(fore, 0.18, 6.4, 0.3, 1.85, -4.6, s * 0.98).rotation.z = 0.09;
+    const leg = node(pelvis, 'leg' + sfx, 0, -0.6, s * 3.9, true);
+    cyl(leg, 1.5, 1.5, 2.6, 12, C.joint, 0, 0, 0).rotation.x = Math.PI / 2; cyl(leg, 0.75, 0.85, D.thigh - 2, 8, C.frame, 0, -D.thigh / 2, 0);
+    fPlate(leg, [[-1.4, 1.2], [2.3, 0.6], [2.7, -5.6], [1.1, -13.2], [-0.5, -13.2], [-1.9, -4.6]], 2.4, C.hull); fPlate(leg, [[-1.7, -1.4], [-3.6, -4], [-1.5, -9.4]], 0.4, C.shade);   // the thigh: a long shard, a fin behind
     const shin = node(leg, 'shin' + sfx, 0, -D.thigh, 0, true);
-    cyl(shin, 2.4, 2.4, 4.6, 16, PAL.steel, 0, 0, 0).rotation.x = Math.PI / 2; box(shin, 2.2, 3.6, 3.4, PAL.dark, 2.0, 0.2, 0);                                     // the knee and its guard
-    cyl(shin, 2.5, 1.9, D.shin - 1.5, 14, PAL.leg, 0, -D.shin / 2 + 0.4, 0); cyl(shin, 2.62, 2.5, 5, 14, PAL.splash, 0, -D.shin + 3.6, 0);                               // the caisson, its splash zone
+    cyl(shin, 1.3, 1.3, 2.8, 12, C.joint, 0, 0, 0).rotation.x = Math.PI / 2; fPlate(shin, [[0.8, 1.9], [4.6, 0.6], [1.0, -2.6]], 1.5, C.hull);                 // the knee, its spike
+    cyl(shin, 0.9, 0.6, D.shin - 1.6, 8, C.frame, 0, -D.shin / 2, 0); fPlate(shin, [[-1.2, -1.2], [1.9, -2.2], [1.5, -9.4], [0.5, -12.2], [-0.9, -12.2], [-2.5, -6.4]], 2.0, C.hull);
+    fGlow(shin, 0.16, 5.6, 0.3, 1.78, -5.9, s * 1.04).rotation.z = 0.05;
     const foot = node(shin, 'foot' + sfx, 0, -D.shin, 0, true);
-    prism(foot, [[-4, -3.4], [3.5, -3.4], [6.5, -1.8], [6.5, 1.8], [3.5, 3.4], [-4, 3.4]], -D.foot, D.foot, PAL.dark); cyl(foot, 2.3, 2.9, 1.6, 14, PAL.steel, 0, 0.3, 0);   // a pontoon of a foot
-    const jet = node(torso, 'jet' + sfx, -9.4, 7.5, s * 3.4, true);
-    const m = new THREE.Mesh(new THREE.ConeGeometry(1.5, 9, 10).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.85, fog: false })); m.position.y = -6; m.userData.own = true; jet.add(m); jet.visible = false;
-    cyl(torso, 1.7, 1.2, 2.2, 12, PAL.dark, -9.4, 7.2, s * 3.4);                                                 // the nozzles
+    prism(foot, [[-3.2, -1.9], [7.2, 0], [-3.2, 1.9]], -D.foot, 1.0, C.frame); fPlate(foot, [[-2.6, -1.0], [5.2, -1.0], [0.4, 0.9], [-2.2, 0.6]], 2.0, C.hull); cyl(foot, 0.9, 0.9, 1.6, 10, C.joint, 0, 0.2, 0).rotation.x = Math.PI / 2;   // a spearhead of a foot
+    const jet = node(torso, 'jet' + sfx, -5.0, 8.4, s * 2.3, true);
+    const m = new THREE.Mesh(new THREE.ConeGeometry(1.1, 9, 10).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0x9fefff, transparent: true, opacity: 0.85, fog: false })); m.position.y = -5.4; m.userData.own = true; jet.add(m); jet.visible = false; jet.rotation.z = -0.25;
+    taper(torso, 1.6, 2.6, 1.8, C.joint, -4.9, 8.6, s * 2.3, 1.5, 1.4).rotation.z = Math.PI - 0.25;              // the nozzles
     F.arm.push(arm); F.fore.push(fore); F.leg.push(leg); F.shin.push(shin); F.foot.push(foot); F.jet.push(jet);
   }
   modelDone(g); g.userData.F = F;

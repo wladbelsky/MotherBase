@@ -320,6 +320,29 @@ function hangar(p, x, y, z, w, d, h) {
   box(p, w * 0.82, h * 0.9, 0.14, PAL.black, x, y + h * 0.45, z + d / 2 + 0.04);
   flood(x - w * 0.3, y + h + 0.4, z + d / 2 + 0.5); flood(x + w * 0.3, y + h + 0.4, z + d / 2 + 0.5);
 }
+/* small things for a working deck (all static): a forklift, a cable reel, a rack of pipes, drums on a pallet, a
+   fuel bowser, a fire monitor on a post */
+function forklift(p, x, y, z, rot) {
+  const g = node(p, 'lift', x, y, z); g.rotation.y = rot || 0;
+  box(g, 2.4, 0.9, 1.3, PAL.yellow, 0, 0.75, 0); box(g, 1.0, 1.1, 1.2, PAL.dark, -0.5, 1.7, 0); box(g, 1.2, 0.08, 1.3, PAL.dark, -0.4, 2.5, 0);
+  for (const s of [-1, 1]) { box(g, 0.1, 2.6, 0.1, PAL.steel, 1.25, 1.5, s * 0.4); box(g, 1.3, 0.08, 0.16, PAL.steel, 1.9, 0.35, s * 0.4); for (const q of [-0.7, 0.7]) cyl(g, 0.34, 0.34, 0.28, 10, PAL.black, q, 0.34, s * 0.62).rotation.x = Math.PI / 2; }
+}
+function reel(p, x, y, z, r, rot) {
+  const g = node(p, 'reel', x, y, z); g.rotation.y = rot || 0;
+  for (const s of [-1, 1]) cyl(g, r, r, 0.14, 14, PAL.sand, 0, r, s * r * 0.55).rotation.x = Math.PI / 2;
+  cyl(g, r * 0.62, r * 0.62, r * 1.05, 12, PAL.black, 0, r, 0).rotation.x = Math.PI / 2;
+}
+function pipeStack(p, x, y, z, L, n, c) {
+  for (let k = 0; k < n; k++) for (let i = 0; i < n - k; i++) hcyl(p, 0.32, L, c || PAL.pipe, x, y + 0.45 + k * 0.56, z + (i - (n - k - 1) / 2) * 0.66, 0, 8);
+  for (const s of [-1, 1]) box(p, 0.3, 0.14, n * 0.7 + 0.3, PAL.dark, x + s * L * 0.32, y + 0.07, z);
+}
+function drums(p, x, y, z, n, c) { box(p, 1.5, 0.14, 1.5, PAL.sand, x, y + 0.07, z); for (let k = 0; k < n; k++) cyl(p, 0.3, 0.3, 0.9, 8, c || PAL.blue, x - 0.36 + (k % 2) * 0.72, y + 0.6, z - 0.36 + Math.floor(k / 2) * 0.72); }
+function bowser(p, x, y, z, rot) {
+  const g = node(p, 'bowser', x, y, z); g.rotation.y = rot || 0;
+  hcyl(g, 0.85, 3.4, PAL.white, -0.5, 1.5, 0, 0, 12); box(g, 1.3, 1.5, 1.7, PAL.yellow, 2.1, 1.15, 0); box(g, 0.6, 0.6, 1.72, PAL.glass, 2.5, 1.55, 0); box(g, 5.2, 0.3, 1.6, PAL.dark, 0.3, 0.55, 0);
+  for (const s of [-1, 1]) for (const q of [-1.5, 0.2, 2.1]) cyl(g, 0.36, 0.36, 0.26, 10, PAL.black, q, 0.36, s * 0.8).rotation.x = Math.PI / 2;
+}
+function fireMonitor(p, x, y, z, rot) { cyl(p, 0.16, 0.2, 1.1, 8, PAL.red, x, y + 0.55, z); const m = hcyl(p, 0.11, 1.1, PAL.red, x, y + 1.15, z, 0, 8); m.rotation.y = rot || 0; m.rotation.z = Math.PI / 2 - 0.35; }
 function windsock(p, x, y, z) { strut(p, [x, y, z], [x, y + 5, z], 0.07, PAL.white); const m = cyl(p, 0.42, 0.18, 1.8, 8, PAL.orange, x + 0.9, y + 4.9, z); m.rotation.z = -Math.PI / 2 + 0.25; }
 
 /* A gun mount: a barbette (static), the node 'turret' (dynamic, yaw) with the node 'gun' (dynamic, pitch) */

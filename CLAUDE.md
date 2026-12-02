@@ -319,6 +319,10 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   gangways and `BOUNDS` (the camera's target and frame height). **The dock's pier takes its +z side**: no gangway
   there (stage 4 must not offer that site). The command platform carries the base's first small well (`o.well`).
 - **Weather** (`CFG.weather`, default `auto`: starts clear, a new kind every 8–20 min, a storm lasts 3–6 min; `CFG.weatherInt` %). Hooks: `updateEnvironment` → `WEATHER.apply` / `capture`; `step` → `WAVE.amp = waves × WEATHER.waveMul` (capped at `WAVE_MAX` 3.2: the dock's pier, 5.5 m, stays above the crests) and `WEATHER.update`; `updatePlatform` reads `WEATHER.windK` (the flares lean) and `foamK` (spray off the legs; in a rough sea the whitecaps are put on the crests). The sea state fades over ~12 s × a few, the light in 2.5 s. The water's colour follows the wave height (`colorNode` in `buildWater`), so a swell reads under a flat sky. Moored boats are dynamic nodes `ship` and ride the waves. Weather harms nothing. The tests boot with `weather=off` unless they ask.
+- **Decks are not left bare** (the user, 2026-12-03, of the hangar's roofs and the dock): a flight deck gets its
+  touchdown square, edge line, tie-downs, fire monitors on the net, a tug; a working deck its small things
+  (`forklift`, `reel`, `pipeStack`, `drums`, `bowser`, `fireMonitor`, `lampPost`) — all low enough to sit under a
+  rotor where a helicopter's circle reaches.
 - **The walkways stay clear**: two aisles (`AISLE` 4 m, painted by `platformBase`) run from gate to gate along the x and the z axis. A module puts nothing on the deck within 2 m of either axis; what must cross goes overhead (a pipe rack, `skyBridge` between blocks, a raised helideck, catwalks). Buildings sit a quadrant each. `modules.spec.js` checks every module and level with rays. **Pipes go somewhere**: `pipeRun` (a polyline with joints) from one thing to another or down through the deck, never a loose length.
 - Test layouts: `?base=demo&lvl=2` (every module), `?base=row:rig` (one module, levels 1–3), `?base=one:dock&lvl=3`.
 - **Reuse from `../CarrierWallpaper`**: the water (`WAVE` / `waveH` / `waveNodes` in `js/core.js`, `buildWater` in
@@ -429,9 +433,13 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   the legs that bring the Iron Frame home come after its concept is accepted. The dispatcher flies them like any
   other contract. In the FLIGHTS card they are gold with a star, and a line says what the next one waits for.
 - **The Iron Frame — a concept only** (`js/frame.js`, the showroom: `?f=idle|walk|duck|vault|strike`, `&ft=` freezes
-  the time). Our own machine made of the base's kit: caisson legs, a hull for a chest, a wheelhouse for a head, a
-  lattice mast and two stacks, launchers on the shoulders, crane-jaw hands. Model space has its origin on the
-  seabed: it stands 58 m, wades with the sea at its knees (`FRAME_SEA` 14 m), ~44 m over the water. A tree of
+  the time). Our own machine. **The second design** (the user, 2026-12-03, on seeing the first — a walking rig of
+  caissons, stacks and a lattice mast: "nothing of an oil platform on it; more triangular, futuristic, leaner"): a
+  slim dark frame under pale faceted armour, every plate a wedge or a blade (`fPlate`: an outline extruded) — an
+  arrowhead of a chest over a narrow waist, a wedge head with a lit visor, swept fins, blade forearms, knee spikes,
+  spearhead feet, a few lit cyan lines (`fGlow`). Its colours are its own (`FRAME_PAL`), not the base's paint.
+  Model space has its origin on the seabed: it stands ~55 m, wades with the sea at its knees (`FRAME_SEA` 14 m),
+  ~41 m over the water. 1300 triangles, 23 meshes. A tree of
   dynamic joints; `FRAME.pose(F, kind, t)` is pure (the same t, the same pose) and returns the root's `{ x, y,
   jets }`. **walk**: a 7 s stride, ~5.6 m/s, the lower foot always on the bottom (the pelvis height is solved from
   the legs). **duck**: wades up, goes down to its chest with the hull leaning forward and its arms out ahead,
@@ -452,12 +460,15 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   the calls like everything else (the summary says how many).
 - **On the screen** (`SHIPS`, `js/ship.js`): a 46 m supply vessel per dock, built when the dock stands and hidden
   while away. The last `SHIP_FLY.in` 90 s of 'away' it runs in from beyond the frame along the lane between the
-  rows of platforms (from +x, slowing, easing `lane` 10 m over to the pier), lies at the pier's end riding the sea
+  rows of platforms (from +x, slowing to a stop abreast of its pier, then `side` 22 s sideways to it; the lane is
+  `lane` 49.5 m from the row: clear of every pier and moored ship in it, which reach 43 m, and of the next row's
+  decks from 56 m), lies at the pier's end riding the sea
   while the six stacks on its deck (`load0`–`load5`, dynamic nodes) go ashore one by one, then runs out the other
   way for `SHIP_FLY.out` 75 s, with a bow wave and a wake (`FX.foam`). The pier's end is its berth: the dock's small
   boat there is gone (level 2 and 3 keep the one at the side). Without the game (`?base=`) it lies alongside. A new
   paint scheme rebuilds it with its platform. It passes under gangways (18 m to its masthead, decks at 24).
-  **Not handled**: another dock's ship or pier in its lane two cells along is sailed through.
+  Two ships under way in one row's lane at the same moment may still overlap (their calls are shifted per dock, so
+  it is rare).
 - The dock's card says when the ship is due or leaves.
 - **Properties added**: `interface` — full / the radio feed only / none (`body.hud-radio`, `hud-none`; CSS only,
   the game runs the same); `resetprogress` — a box that, **when it goes from off to on while the wallpaper runs**
@@ -656,7 +667,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=24`.
+  (WE's CEF caches aggressively). Current: `v=25`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

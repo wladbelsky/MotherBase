@@ -2,11 +2,14 @@
 /* ===== SHIPS: the supply ship that calls at a dock (the view of SIM.shipAt, js/sim.js) =====
    One ship a dock, built when the dock stands (never per call) and kept hidden while it is away. The state says only
    'away' / 'moored' and how long is left; the view adds the run in (the last SHIP_FLY.in seconds of 'away': from
-   beyond the frame down the lane between the rows of platforms, slowing, easing over to the pier) and the run out
+   beyond the frame down the lane between the rows of platforms, slowing to a stop abreast of the pier, then sideways to it) and the run out
    (the first SHIP_FLY.out seconds after it has left). It never feeds back: a ship that cannot be shown lands its
    materials all the same. Alongside, the stacks on its deck go ashore one by one. Without the game (?base= layouts)
    a dock's ship simply lies alongside. The model: 46 m, the bow to +x, the origin amidships on the waterline. */
-const SHIP_FLY = { in: 90, out: 75, lane: 10, loads: 6 };
+/* in / out: s the run in and the run out take; side: the last (first) s of them spent moving sideways between the
+   lane and the pier; lane: the lane's z from the dock's row — 49.5 m: clear of every pier and moored ship of that row
+   (they reach 43 m) and of the next row's decks (from 56 m) */
+const SHIP_FLY = { in: 90, out: 75, side: 22, lane: 49.5, loads: 6 };
 function supplyShip() {
   const g = new THREE.Group(), b = node(g, 'hull'), L = 46, B = 4.6;
   prism(b, [[-L / 2, -B + 0.5], [-L / 2 + 1, -B], [12, -B], [19, -B * 0.7], [L / 2, 0], [19, B * 0.7], [12, B], [-L / 2 + 1, B], [-L / 2, B - 0.5]], -1.6, 4.4, PAL.blue);   // hull
@@ -60,11 +63,13 @@ const SHIPS = {
       else if (a && away - a.left < SHIP_FLY.out) ph = 'out';
       if (ph !== V.ph) { if (ph === 'in' || (ph === 'out' && V.ph !== 'moored')) V.D = this.far(_shb.x); V.ph = ph; }
       if (ph === 'away') { g.visible = false; continue; }
-      if (ph === 'in') { const u = a.left / SHIP_FLY.in; d = V.D * u * u; }
-      else if (ph === 'out') { const u = (away - a.left) / SHIP_FLY.out; d = -V.D * u * u; }
-      const x = _shb.x + d, z = _shb.z + SHIP_FLY.lane * smoothstep(15, 130, Math.abs(d));
-      if (g.visible && dt > 0) { const vx = (x - V.x) / dt, vz = (z - V.z) / dt; V.v = Math.hypot(vx, vz); if (V.v > 0.3) V.yaw = Math.atan2(-vz, vx); } else V.v = 0;
-      if (ph === 'moored') V.yaw = Math.PI;
+      // it keeps to the lane all the way along the row, stops abreast of its pier and only then comes in sideways (and leaves the same way):
+      // whatever else stands in the row — another dock's pier, its ship — is never sailed through
+      const S_ = SHIP_FLY.side, lane = P.group.position.z + SHIP_FLY.lane; let k = 0;   // k: 0 at the pier … 1 in the lane
+      if (ph === 'in') { const u = Math.max(0, (a.left - S_) / (SHIP_FLY.in - S_)); d = V.D * u * u; k = smoothstep(0, 1, Math.min(1, a.left / S_)); }
+      else if (ph === 'out') { const e = away - a.left, u = Math.max(0, (e - S_) / (SHIP_FLY.out - S_)); d = -V.D * u * u; k = smoothstep(0, 1, Math.min(1, e / S_)); }
+      const x = _shb.x + d, z = _shb.z + (lane - _shb.z) * k;
+      V.v = g.visible && dt > 0 ? Math.hypot(x - V.x, z - V.z) / dt : 0; V.yaw = Math.PI;   // the bow to −x throughout
       V.x = x; V.z = z; g.visible = true;
       const h = waveH(x, z), c = Math.cos(V.yaw), s = Math.sin(V.yaw);
       g.position.set(x, h * 0.55, z);

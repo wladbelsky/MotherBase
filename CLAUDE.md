@@ -45,6 +45,13 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 11. **Endgame**: the Iron Frame and its bay, the second field, the special contract chain, the monument, the base
     rating (see "Endgame").
 
+**Undecided, to come back to (the user, 2026-12-02: "I'll think about it")**: unique named people in the roster as
+nods. Not characters of existing games, films or series (not even renamed). What was offered: (1) characters out of
+the public domain's sea classics (Moby-Dick, Verne, Treasure Island, Sinbad, Crusoe), (2) our own characters with a
+line of biography and a radio line of their own, (3) both. They would come rarely (special contracts, a small chance
+at a pickup), once each, with a fixed name, callsign, department and a high grade, marked in the roster. Do not build
+it until the user picks.
+
 ## Design
 
 ### Progression difficulty (the user, 2026-12-02)

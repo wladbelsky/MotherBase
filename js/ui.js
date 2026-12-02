@@ -12,13 +12,20 @@ const GIVES = {
   discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
   guard: v => `defence ${v}`, mat_in: v => `+${v} materials / min`
 };
-const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one', busy: 'Work in progress', max: 'Top level', empty: '', unknown: '' };
+const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one', busy: 'Work in progress', max: 'Top level', down: 'Out of action', alert: 'Raid alert', empty: '', unknown: '' };
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
 function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
 
 const AWAY_MIN = 60, AWAY_SHOW = 40;   // time away worth a summary (s); how long it stays up
 const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
+/* the raids' line on the command platform's card: the mode, the day's limit, how the base stands */
+const RAID_NOTE = { off: 'Music brings no raids; it only stirs the flare.', cosmetic: 'Raids for show: nothing is ever lost.', losses: 'Raids can knock a module out or hit a helicopter — within the daily limit.' };
+function raidHtml(S) {
+  const R = S.raid, b = SIM.raidBudget(S, Date.now()), used = R.max - b.left;
+  return `<div class="sub">RAIDS<button class="mini${R.mode !== 'off' ? ' on' : ''}" data-act="raids">${R.mode.toUpperCase()}</button><button class="mini" data-act="raidmax"${R.mode === 'losses' ? '' : ' disabled'}>${R.max} A DAY</button></div>` +
+    `<div class="note">${RAID_NOTE[R.mode]}` + (R.mode !== 'off' ? `<br>Holds a wave ${Math.round(SIM.repelChance(S) * 100)} % of the time · ${R.repelled} of ${R.waves} held` + (R.mode === 'losses' ? ` · ${used} of ${R.max} losses today` : '') : '') + '</div>';
+}
 const UI = {
   on: false, drag: null, dragged: false, awayT: 0, awaySeen: false, mode: null, card: null, sel: null, ghosts: [], ghostMat: null, t: 0, idle: 0, hidden: false, el: {},
   init() {
@@ -75,7 +82,8 @@ const UI = {
       cell('mat', 'MATERIALS', fmt(r.mat), `/ ${fmt(cap.mat)}` + (rt.mat ? ` · +${rt.mat}/min` : ' · buy')) +
       cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} building` : '')) +
       cell('crew', 'CREW', `${S.people.n}`, `/ ${SIM.staffCap(S)}` + (S.people.reserve ? ` · ${S.people.reserve} waiting` : '')) +
-      cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready`);
+      cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready`) +
+      (S.raid.alert ? '<div class="res alert"><b>RAID</b></div>' : '');
     this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops'); this.el.crew.classList.toggle('on', !!this.card && this.card.type === 'crew');
     this.el.build.classList.toggle('on', this.mode === 'build'); this.roam();
     // something affordable to build: a mark on the button
@@ -162,7 +170,12 @@ const UI = {
       const d = DEFS[cell.key];
       h = head(d.name.toUpperCase(), cell.lvl ? 'level ' + cell.lvl : 'under construction');
       if (cell.lvl) h += '<div class="lines">' + gives(cell.key, cell.lvl).map(s => `<div>${s}</div>`).join('') + '</div>';
-      if (cell.job) {
+      if (cell.down && !cell.job) {
+        const r = SIM.canRepair(S, c.i, c.j), cost = SIM.repairCost(S, cell);
+        h += `<div class="note hit">OUT OF ACTION — hit in a raid. It gives nothing until it is repaired.</div><button class="act${r.ok ? '' : ' poor'}" data-act="repair"${r.ok ? '' : ' disabled'}>REPAIR <span class="cost">${costHtml(S, cost)} · ${fmtTime(cost.time)}</span></button>`;
+      } else if (cell.job && cell.job.fix) {
+        h += `<div class="job"><span>Under repair</span><span>${fmtTime(cell.job.left / SIM.speed(S))}</span></div><div class="prog"><i style="width:${((1 - cell.job.left / cell.job.total) * 100).toFixed(1)}%"></i></div>`;
+      } else if (cell.job) {
         const p = 1 - cell.job.left / cell.job.total;
         h += `<div class="job"><span>${cell.lvl ? 'Upgrading to level ' + cell.job.to : `Building — stage ${stageOf(cell.key, cell.job) + 1} of ${stageCount(cell.key)}`}</span><span>${fmtTime(cell.job.left / SIM.speed(S))}</span></div><div class="prog"><i style="width:${(p * 100).toFixed(1)}%"></i></div>`;
       } else if (cell.lvl < 3) {
@@ -171,7 +184,7 @@ const UI = {
           `<button class="act${r.ok ? '' : ' poor'}" data-act="upgrade"${r.ok ? '' : ' disabled'}>UPGRADE <span class="cost">${costHtml(S, cost)} · ${fmtTime(SIM.time(S, cell.key, cell.lvl + 1, false))}</span></button>` +
           (r.why === 'need' ? `<div class="note">${needText(r.miss)}</div>` : '');
       } else h += '<div class="note">Top level</div>';
-      if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>`;
+      if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>` + raidHtml(S);
     } else if (c.type === 'market') {
       const room = Math.max(0, Math.floor(SIM.cap(S).mat - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat));
       h = head('MATERIALS', `$${PRICE.mat} each`) + `<div class="note">The dock and the helicopters bring them far cheaper.</div><div class="btns">` +
@@ -223,6 +236,9 @@ const UI = {
     else if (d.act === 'page') { c.page += +d.p; this.draw(); }
     else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }
     else if (d.act === 'prio') { GAME.cmd('setPrio', PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length]); this.draw(); }
+    else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }
+    else if (d.act === 'raids') { GAME.cmd('setRaids', RAID_MODES[(RAID_MODES.indexOf(GAME.S.raid.mode) + 1) % RAID_MODES.length]); this.draw(); }
+    else if (d.act === 'raidmax') { GAME.cmd('setRaidMax', (GAME.S.raid.max + 1) % (RAID_MAX + 1)); this.draw(); }
     else if (d.act === 'pilot') { GAME.cmd('setPilot', PILOTS[(PILOTS.indexOf(GAME.S.auto.mode) + 1) % PILOTS.length]); this.draw(); }
     else if (d.act === 'doc') { const k = Object.keys(DOCTRINES); GAME.cmd('setDoctrine', k[(k.indexOf(GAME.S.auto.doc) + 1) % k.length]); this.draw(); }
     this.refresh();

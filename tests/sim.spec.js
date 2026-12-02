@@ -4,8 +4,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const { test, expect } = require('@playwright/test');
 
 function load() {
-  const src = ['sim', 'ops', 'staff', 'xo', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT })', { btoa, atob, escape, unescape });
+  const src = ['sim', 'ops', 'staff', 'xo', 'threat', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -232,7 +232,7 @@ test('restore, reset and the save code', () => {
   expect(SAVE.importCode(code.slice(0, -1) + (code.endsWith('0') ? '1' : '0'), SIM.valid).error).toBe('checksum');
   expect(SAVE.importCode('hello', SIM.valid).error).toBe('format');
   expect(SAVE.importCode(SAVE.exportCode({ v: 1 }), SIM.valid).error).toBe('state');
-  expect(code.length, 'a new game fits a text property comfortably').toBeLessThan(1700);
+  expect(code.length, 'a new game fits a text property comfortably').toBeLessThan(2000);
 });
 
 // ---- flight operations (js/ops.js) ----
@@ -442,7 +442,7 @@ test('with people the game is still the same whatever the step; a save from befo
   expect(SIM.valid(old)).toBe(true);
   SAVE.write(old, T0); SAVE.use(st);
   const r = SAVE.load(T0 + 1000, SIM.valid);
-  expect(r.migrated).toBe(true); expect(r.state.v).toBe(SIM_V); expect(SIM_V).toBe(4); expect(r.state.auto).toEqual({ mode: 'assist', doc: 'balanced' }); expect(SIM.valid(r.state)).toBe(true);
+  expect(r.migrated).toBe(true); expect(r.state.v).toBe(SIM_V); expect(SIM_V).toBe(5); expect(r.state.raid.mode).toBe('losses'); expect(r.state.raid.max).toBe(2); expect(r.state.auto).toEqual({ mode: 'assist', doc: 'balanced' }); expect(SIM.valid(r.state)).toBe(true);
   expect(r.state.staff.length).toBe(7); expect(r.state.people).toEqual({ n: 7, reserve: 2 }); expect(r.state.helis[0].crew).toEqual([]);
   expect(new Set(r.state.staff.map(p => p.id)).size).toBe(7);
   const bad = JSON.parse(JSON.stringify(r.state)); bad.staff[0].d = 9; expect(SIM.valid(bad)).toBe(false);
@@ -496,4 +496,69 @@ test('a base can go on growing: eighty platforms, the first dozen dearer steeply
   expect(BASE.early).toBe(12);
   // dearer and slower at levels two and three than at one, by more than the output grows
   for (const k in DEFS) { const d = DEFS[k]; if (d.unique) continue; expect(d.money[1] / d.money[0], k).toBeGreaterThan(6); expect(d.money[2] / d.money[1], k).toBeGreaterThan(5); expect(d.time[2], k).toBeGreaterThan(d.time[1] * 4); }
+});
+
+test('raids: a wave is held or gets through; losses stay within the day\'s budget and never touch the command platform', () => {
+  const { SIM, RAID_DAY, RAID_SHARE, RAID_MODES } = load(), S = quiet(SIM, 3);
+  expect(S.raid).toMatchObject({ mode: 'losses', max: 2, log: [], waves: 0, alert: false }); expect(RAID_MODES).toEqual(['off', 'cosmetic', 'losses']);
+  expect(SIM.repelChance(S), 'no defences: one wave in four is held').toBeCloseTo(0.25, 9);
+  // a base worth hitting
+  rich(S); for (const [i, j, k] of [[1, 0, 'rig'], [-1, 0, 'rig'], [0, 1, 'storage'], [0, -1, 'helipad'], [1, 1, 'quarters']]) SIM.build(S, i, j, k); finish(SIM, S); rich(S);
+  for (const c of S.cells) if (c.key !== 'command') { SIM.upgrade(S, c.i, c.j); } finish(SIM, S); rich(S);
+  const worth = SIM.worth(S), now = T0 + 5 * 3600e3;
+  // off: nothing comes; cosmetic: waves, nothing lost
+  SIM.setRaids(S, 'off'); expect(SIM.raidWave(S, now).ok).toBe(false); expect(SIM.raidAlert(S, true) && S.raid.alert).toBe(false);
+  SIM.setRaids(S, 'cosmetic'); let held = 0; for (let k = 0; k < 60; k++) { const r = SIM.raidWave(S, now, []); expect(r.ok).toBe(true); expect(r.loss == null).toBe(true); expect(r.n).toBeGreaterThanOrEqual(2); expect(r.n).toBeLessThanOrEqual(8); if (r.repelled) held++; }
+  expect(held).toBeGreaterThan(5); expect(held).toBeLessThan(35); expect(S.cells.some(c => c.down)).toBe(false); expect(S.raid.log).toEqual([]);
+  // held waves pay salvage, more on a streak
+  const m0 = S.res.money; S.raid.streak = 0; let r; do { r = SIM.raidWave(S, now, []); } while (!r.repelled);
+  expect(r.salvage.money).toBeGreaterThan(30); expect(S.res.money - m0).toBe(r.salvage.money); expect(S.raid.streak).toBe(1);
+  // losses: a hundred waves in one day lose two things at most, worth 5 % of the base at most, never the command platform
+  SIM.setRaids(S, 'losses'); const lost = [], ev = [];
+  for (let k = 0; k < 100; k++) { const w = SIM.raidWave(S, now + k * 60e3, ev); if (w.loss) lost.push(w.loss); }
+  expect(lost.length).toBe(2); expect(S.raid.log.length).toBe(2);
+  expect(S.raid.log.reduce((s, e) => s + e.v, 0)).toBeLessThanOrEqual(worth * RAID_SHARE + 1e-6);
+  expect(SIM.at(S, 0, 0).down).toBeUndefined(); expect(S.res.money).toBeGreaterThanOrEqual(0);
+  expect(ev.filter(e => e.type === 'breach' && e.loss).length).toBe(2); expect(ev.some(e => e.type === 'breach' && !e.loss), 'past the budget a breach harms nothing').toBe(true);
+  expect(SIM.raidBudget(S, now + 100 * 60e3).left).toBe(0);
+  // a day on the budget is back; a clock set back does not bring it sooner
+  expect(SIM.raidBudget(S, now - 3 * RAID_DAY).left).toBe(0); expect(SIM.raidBudget(S, now + RAID_DAY + 101 * 60e3).left).toBe(2);
+  // the limit is a setting: none at all
+  expect(SIM.setRaidMax(S, 9).ok).toBe(false); SIM.setRaidMax(S, 0);
+  for (let k = 0; k < 40; k++) expect(SIM.raidWave(S, now + 3 * RAID_DAY, []).loss == null).toBe(true);
+  expect(SIM.valid(JSON.parse(JSON.stringify(S)))).toBe(true);
+  // defences and Security hold more
+  const D = quiet(SIM, 3); rich(D); for (const [i, j, k] of [[1, 0, 'rig'], [-1, 0, 'rig'], [0, 1, 'rig'], [0, -1, 'rig'], [1, 1, 'rig']]) SIM.build(D, i, j, k); finish(SIM, D); rich(D); SIM.upgrade(D, 0, 0); finish(SIM, D); rich(D);
+  const p0 = SIM.repelChance(D); SIM.build(D, -1, 1, 'defence'); finish(SIM, D); const p1 = SIM.repelChance(D); for (let k = 0; k < 9; k++) SIM.enlist(D, 5, 4);
+  expect(p1).toBeGreaterThan(p0 + 0.05); expect(SIM.repelChance(D)).toBeGreaterThan(p1); expect(SIM.repelChance(D)).toBeLessThanOrEqual(0.97);
+});
+
+test('a module knocked out gives nothing until it is repaired; a hit helicopter mends; the sirens hold new sorties', () => {
+  const { SIM, HELI_PRICE } = load(), S = quiet(SIM, 6); rich(S); SIM.build(S, 1, 0, 'rig'); SIM.build(S, 0, 1, 'storage'); finish(SIM, S);
+  const oil = SIM.rates(S).oil, cap = SIM.cap(S).oil, rig = SIM.at(S, 1, 0);
+  expect(SIM.canRepair(S, 1, 0).ok).toBe(false);
+  rig.down = true;
+  expect(SIM.rates(S).oil).toBe(oil - 30); expect(SIM.canUpgrade(S, 1, 0).why).toBe('down'); expect(SIM.cap(S).oil).toBe(cap);
+  const c = SIM.repairCost(S, rig); expect(c).toEqual({ money: 38, mat: 5, time: 60 });
+  S.res.money = 10; expect(SIM.canRepair(S, 1, 0).why).toBe('cost'); S.res.money = 100; S.res.mat = 50; const spent = S.stats.spent;
+  expect(SIM.repair(S, 1, 0).ok).toBe(true); expect(S.res.money).toBe(62); expect(S.stats.spent, 'a repair adds nothing to the base\'s worth').toBe(spent);
+  expect(SIM.canRepair(S, 1, 0).why).toBe('busy'); expect(SIM.rates(S).oil, 'still out while it is mended').toBe(oil - 30);
+  const ev = SIM.tick(S, 61); expect(ev.map(e => e.type)).toEqual(['repaired']); expect(rig.down).toBeUndefined(); expect(rig.lvl).toBe(1); expect(SIM.rates(S).oil).toBe(oil);
+  expect(S.stats.built, 'a repair is not a build').toBe(3);
+  // damage control: assist repairs by itself when it can pay, off does not; the difficulty scales the repair
+  rig.down = true; S.res.money = 1000; S.res.mat = 100; const e2 = SIM.tick(S, 30);
+  expect(e2.find(e => e.type === 'ordered')).toMatchObject({ act: 'repair', key: 'rig' });
+  SIM.tick(S, 200); expect(rig.down).toBeUndefined();
+  rig.down = true; SIM.setPilot(S, 'off'); SIM.tick(S, 120); expect(rig.down).toBe(true); expect(rig.job).toBe(null);
+  SIM.setProgression(S, 'marathon'); expect(SIM.repairCost(S, rig)).toEqual({ money: 94, mat: 13, time: 240 });
+  // a helicopter hit on its pad: paid for with what there is, long in repair, then as before
+  const H = quiet(SIM, 6); rich(H); SIM.build(H, 1, 0, 'rig'); finish(SIM, H); H.cells[1].down = true; H.res.money = 100; H.stats.spent = 1e5;   // the only module is down already: the helicopter it is
+  const l = SIM.raidLoss(H, T0, []); expect(l).toMatchObject({ type: 'heli', heli: 'light', paid: 100 }); expect(H.res.money).toBe(0);
+  const h = H.helis[0]; expect([h.st, h.hit]).toEqual(['repair', true]); expect(h.t).toBe(1440); expect(HELI_PRICE.light).toBe(300);
+  SIM.tick(H, 1445); expect([h.st, h.hit]).toEqual(['ready', undefined]);
+  // the alert: nothing new takes off, by hand or by the dispatcher; coming back clears it
+  const A = SIM.create(T0, 6); A.res.fuel = 500; SIM.raidAlert(A, true);
+  expect(SIM.dispatch(A, A.helis[0].id, A.board[0].id).why).toBe('alert'); expect(SIM.tick(A, 60).filter(e => e.type === 'launch')).toEqual([]);
+  SIM.raidAlert(A, false); expect(SIM.tick(A, 10).filter(e => e.type === 'launch').length).toBe(1);
+  SIM.raidAlert(A, true); SIM.resume(A, T0 + 3600e3); expect(A.raid.alert).toBe(false);
 });

@@ -233,8 +233,8 @@ function heliAttack(g, P) {
 const HELI_BUILD = { light: heliLight, medium: heliMedium, heavy: heliHeavy, attack: heliAttack };
 /* A helicopter facing +x, standing on y = 0. Dynamic nodes: 'rotor' (→ 'blades', 'disc'; the heavy one a second set
    with the suffix 2), 'trotor' (not the heavy one). userData: R (the circle it takes up), half, belly */
-function buildHeli(type) {
-  const g = new THREE.Group(), u = HELI_BUILD[type](g, HELI_PAINT[type]);
+function buildHeli(type, paint) {
+  const g = new THREE.Group(), u = HELI_BUILD[type](g, paint || HELI_PAINT[type]);
   navLights(g, [[u.nav[0], u.nav[1], -u.nav[2], 0xff3020], [u.nav[0], u.nav[1], u.nav[2], 0x40ff60]], null, 1.3);
   navLights(g, [[u.tail[0], u.tail[1], 0, 0xffffff]], { period: 1.1, duty: 0.12 }, 1.8);
   modelDone(g);
@@ -290,6 +290,7 @@ const HELIS = {
           if (!pad) { this.free(V); this.go(V, 'away'); break; }
           g.position.set(pad.x, pad.y, pad.z); g.rotation.z = 0;
           V.rot = Math.max(0, V.rot - dt / 9);
+          if (h.hit && !RAID.veiledHeli(h.id) && (V.smoke -= dt) <= 0) { V.smoke = 0.2; FX.smoke.spawn(_hp.copy(g.position).setY(g.position.y + 2.5), { s0: 1.5, s1: 8, life: 4, a0: 0.45, color: 0x2a2a2a, v: _hv.set(rand(-1, 1), 2, rand(-1, 1)), drag: 0.3 }); }   // hit in a raid
           this.unload(V, h, dt);
           if (out && h.c.time - h.t < h.c.time * 0.5) this.go(V, 'spool');   // just sent out (not: touched down a moment early)
           else if (h.st === 'ready' && V.rot === 0 && wanted.has(V.pad.key)) { this.free(V); this.go(V, 'away'); }   // another needs the pad: into the hangar

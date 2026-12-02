@@ -93,3 +93,38 @@ class Foam {
   }
 }
 const flicker = s => 0.78 + 0.22 * Math.sin(T * 17 + s) * Math.sin(T * 6.1 + s * 1.7);   // fire light, s = a seed
+
+/* Tracers: bright streaks in one InstancedMesh (CarrierWallpaper's). spawn(p, v, { life, len, w, color, grav });
+   idle — nothing in flight, most of the time — costs neither an upload nor a draw call. */
+class Tracers {
+  constructor(scene, n) {
+    this.n = n;
+    const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(-0.5, 0, 0);
+    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), n);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
+    this.items = [];
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0), c = new THREE.Color(0, 0, 0);
+    for (let i = 0; i < n; i++) { this.mesh.setMatrixAt(i, zero); this.mesh.setColorAt(i, c); this.items.push({ on: false, p: new V3(), v: new V3(), life: 0, len: 1, w: 0.1, col: new THREE.Color(), grav: 0 }); }
+    this.next = 0; this.live = 0; this.mesh.visible = false; scene.add(this.mesh);
+    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new V3(); this._d = new V3(); this._x = new V3(1, 0, 0);
+  }
+  spawn(p, v, o) {
+    const i = this.next, it = this.items[i]; this.next = (this.next + 1) % this.n;
+    it.on = true; it.p.copy(p); it.v.copy(v); it.life = o.life || 1; it.len = o.len || 1; it.w = o.w || 0.1; it.col.setHex(o.color || 0xffaa55); it.grav = o.grav || 0;
+    this.mesh.setColorAt(i, it.col); this.mesh.instanceColor.needsUpdate = true; this.mesh.visible = true;
+    return it;
+  }
+  update(dt) {
+    let active = 0, changed = false;
+    for (let i = 0; i < this.n; i++) {
+      const it = this.items[i]; if (!it.on) continue;
+      changed = true; it.v.y -= it.grav * dt; it.p.addScaledVector(it.v, dt); it.life -= dt;
+      if (it.life <= 0 || it.p.y < -1) { it.on = false; this._m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, this._m); continue; }
+      active++;
+      this._d.copy(it.v).normalize(); this._q.setFromUnitVectors(this._x, this._d);
+      const fw = Math.min(1, it.life / 0.2); this._s.set(it.len, it.w * fw, it.w * fw); this._m.compose(it.p, this._q, this._s); this.mesh.setMatrixAt(i, this._m);
+    }
+    if (changed) this.mesh.instanceMatrix.needsUpdate = true;
+    this.live = active; this.mesh.visible = active > 0;
+  }
+}

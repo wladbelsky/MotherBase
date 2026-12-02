@@ -12,7 +12,7 @@
    takes the lead when the heartbeat is LOCK_STALE ms old (the leader's monitor went away). No storage events are
    relied on: both sides poll on the beat. */
 const SAVE_EVERY = 15, LOCK_BEAT = 1000, LOCK_STALE = 6000, LOCK_KEY = 'mb.lock', CMD_KEY = 'mb.cmd', PROP_KEY = 'mb.prop.';
-const CMDS = ['build', 'upgrade', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine'];
+const CMDS = ['build', 'upgrade', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'setRaids', 'setRaidMax', 'raidWave', 'raidAlert'];
 const GAME = {
   S: null, on: false, saveT: SAVE_EVERY, away: null, recovered: false, events: [], evN: 0,
   store: null, id: '', leader: true, beatAt: 0, seq: 0,
@@ -31,7 +31,9 @@ const GAME = {
       this.away = r.state ? SIM.resume(this.S, now) : null; // the summary for "while you were away"
       if (CFG.progression && PROGRESSION[CFG.progression]) SIM.setProgression(this.S, CFG.progression);
       this.prop('autopilot', CFG.autopilot, 'setPilot'); this.prop('doctrine', CFG.doctrine, 'setDoctrine');
+      this.prop('raids', CFG.raids, 'setRaids'); this.prop('raidlosses', CFG.raidMax, 'setRaidMax');
     }
+    for (const c of this.S.cells) { const P = PLATFORMS.find(p => p.i === c.i && p.j === c.j); if (P) P.down = !!c.down; }
     this.on = true; this.sync(); this.save(now, true);
   },
   /* a setting that both a WE property and the game's own buttons change: the property is applied when its value
@@ -99,6 +101,7 @@ const GAME = {
       if (P) removePlatform(P);
       addPlatform(w.key, w.lvl, c.i, c.j, w.stage != null ? { upto: w.stage } : w.works ? { works: true } : {}); changed = true;
     }
+    for (const c of this.S.cells) { const P = PLATFORMS.find(p => p.i === c.i && p.j === c.j); if (P) P.down = !!c.down && !RAID.veiled(c.i, c.j); }   // knocked out: it smokes (once the hit has been seen)
     if (changed) linkBase();
     return changed;
   },

@@ -13,10 +13,10 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **stages 1–7 done — the scene, the models, the economy's core, saving, building, helicopters and contracts,
-the people, time away, the autopilot, several monitors.** The game can be played, or left to play itself
+Status: **stages 1–8 done — the scene, the models, the economy's core, saving, building, helicopters and contracts,
+the people, time away, the autopilot, several monitors, music and raids.** The game can be played, or left to play itself
 (`autopilot: full`): platforms go up, helicopters fly contracts, recruits join the six departments, the radio feed
-tells what goes on, a summary greets whoever comes back. Music (raids) comes next.
+tells what goes on, a summary greets whoever comes back, music brings raids. Cosmetics come next.
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage show the screenshots and STOP. Move to the next stage only when the user says so.**
@@ -41,7 +41,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 7. **Offline catch-up, autopilot, the multi-monitor lock** — done: the "while you were away" summary (`UI.welcome`),
    `js/xo.js` (in `SIM`: modes and the executive officer), the leader lock and the followers' commands in `GAME`.
    **Not yet seen in Wallpaper Engine**: whether its per-monitor instances really share one `localStorage`.
-8. **Music**: alert, raids, losses within the daily budget, rewards.
+8. **Music**: alert, raids, losses within the daily budget, rewards — done: `js/audio.js`, `js/threat.js` (in `SIM`),
+   `js/raid.js` (the view). **Not heard with real music yet** (only the synthetic beat), nor seen in WE.
 9. **Cosmetics**: unlockable camouflage for everything (platforms, helicopters) and colour schemes chosen from a list
    (see "Cosmetics").
 10. **The dock's supply ship, properties, README, preview, soak test.**
@@ -259,13 +260,13 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → save → game → helis → radio → ui → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → save → game → helis → audio → raid → radio → ui → spike → main`.
 
 | File | Contents |
 |---|---|
 | `js/core.js` | utils, `CFG`, waves (`WAVE`, `waveH`, TSL `waveNodes`), sun position, sky palette `SKY_KEYS`, canvas textures `TEX` |
 | `js/models.js` | mesh helpers (`M`, `box`, `cyl`, `taper`, `prism`, `strut`, `deckLine`, `deckRing`, `markMat`), `mergeStatic`, `disposeTree`, the model tree (`node`, `mark`, `modelDone`), lights as point sprites (`pointSprites`, `navLights`, `NAV_MATS`) |
-| `js/effects.js` | `SpriteFX` (flame, smoke), `Foam`, `flicker` |
+| `js/effects.js` | `SpriteFX` (flame, smoke), `Foam`, `flicker`, `Tracers` (an InstancedMesh pool of streaks) |
 | `js/weather.js` | `WEATHER` (kinds `WEATHER_KINDS`, the blend `cur` → `tgt`, `apply` bends the sky palette, `update`: lightning, fog range, rain), `Rain` (an InstancedMesh pool sized by the frame), `WAVE_MAX` |
 | `js/platform.js` | **the kit**: `PAL`, `DECK_HALF` / `MAIN_Y` / `CELLAR_Y` / `GRID`, `KIT` (the lights, flares and pads of the platform being built: `flood()`, `redLight()`), `WIN_LIT`; parts `lattice`, `jacket`, `deckSlab`, `railing`, `stairs`, `block`, `roofPlant`, `tower`, `helideck`, `padMarks`, `crossMark`, `crane`, `gantry`, `derrick`, `flareBoom`, `stack`, `mast`, `radar`, `radome`, `dishBig`, `lifeboat`, `container`, `stackYard`, `vessel`, `tankV`, `sphereTank`, `column`, `shed`, `hangar`, `windsock`, `turret`, `launcher`, `boat`, `pier`; `buildBridge`, `platformBase` |
 | `js/modules.js` | `MODULES[key] = { name, build(g, deck, lvl, o) }` (command, rig, refinery, storage, helipad, quarters, workshop, comms, medbay, defence, dock), `buildPlatform(key, lvl, o)` → `{ group, key, lvl, legs, flares, pads, cranes, radars, dishes, turrets, navMats }`, `disposePlatform` |
@@ -273,9 +274,12 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/ops.js` | **flight operations, part of `SIM`** (pure): `HELI` (the four types' factors), `CONTRACTS` (kinds), `UNLOAD` / `SERVICE` / `REPAIR` / `OPS_BEAT`, `PRIOS`; `SIM.opsInit`, `fleetSync`, `offer` / `fillBoard`, `fits`, **`sortie`** (what a contract comes to for a helicopter: the difficulty scales time and fuel, never the pay), `canDispatch` / `dispatch`, `setAuto` / `setPrio`, `opsNext` / `opsStep`, `credit`, `score` / `autoDispatch`, `staffCap`, `MIGRATE` |
 | `js/staff.js` | **the people, part of `SIM`** (pure): `DEPTS` (the six departments and what each one's level pays), `DEPT_OF` (a module's department), `GRADES`, `NAMES` / `CALLS` (the name pools: append-only), `CREW` (seats by helicopter), `WOUND`; `SIM.staffInit`, `enlist` / `assign` / `hire` / `intake`, `deptPts` / `deptLevel` / `deptMul` / `deptCheck`, `person` (a name from the seed), `status`, `promote`, `crewFor` / `crewBack`, `staffJob`, `staffBeat`, `MIGRATE[2]` |
 | `js/xo.js` | **the autopilot, part of `SIM`** (pure): `PILOTS` (off / assist / full), `DOCTRINES` (a weight per module), `XO_BEAT`, `XO_JOBS`; `SIM.pilotInit`, `setPilot`, `setDoctrine`, `xoSites`, `xoPlan` (what the XO would do next), `xoStep`, `MIGRATE[3]` |
+| `js/threat.js` | **raids as the game counts them, part of `SIM`** (pure): `RAID_MODES`, `RAID_DAY`, `RAID_SHARE`, `RAID_MAX`, `REPAIR_K`, `HELI_PRICE`; `SIM.raidInit`, `setRaids` / `setRaidMax`, `raidAlert`, `threat` / `defence` / `repelChance`, `raidBudget`, **`raidWave`** (a wave decided), `raidLoss`, `repairCost` / `canRepair` / `repair`, `fixStep` (damage control), `MIGRATE[4]` |
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `peek` (the newest slot, read without touching anything), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
 | `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, **`cmd(fn, …args)`** (every action of the player: a SIM action by name, `CMDS`), `prop` (a WE property applied when it changes), the instances' lock (`claim`, `beat`, `follow`, `post`, `leave`; `leader`, `id`), `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
 | `js/helis.js` | the models: `HELI_PAINT`, the parts (`hLoft` a body lofted through stations with glazing set in, `hLoftAt`, `hSkin`, `hSlab`, `hFin`, `hTube`, `hWheel`, `hRotor`, `hTailRotor`), `heliLight` / `heliMedium` / `heliHeavy` / `heliAttack`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`; the heavy one has `rotor2` → `blades2` / `disc2` and no tail rotor), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
+| `js/audio.js` | `AUD`: the spectrum from WE (`feed`), beats per band (`BANDS` → `AUD.listeners`), `pulse`, the latch `armed` (`ARM` 5 s of sound, `HOLD` 5 s after it stops), the synthetic beat `?demo=124`; timed on the scene's clock |
+| `js/raid.js` | `RAID`: a wave on the screen — the pooled raiders (`RAIDERS`, `raidBoat`, `raidDrone`, an attack helicopter in `RAID_PAINT`), `start` / `wave` / `end`, `volley` (turrets on the low beats), `salvo` (a launcher's missile on a strong one), `incoming`, `missile` / `fly` / `blast`, the veil over a loss not yet seen (`veiled`, `reveal`) |
 | `js/radio.js` | `RADIO`: the feed at the bottom — `text(S, e)` turns an event into a line with names, a queue shown a line every 1.4 s, three at most, 9 s each; stays when the interface fades |
 | `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market, flight operations, the crew: departments and the roster in pages), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
@@ -381,6 +385,43 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   line: grade, department, status, the day they came aboard). View-only.
 - The radio feed is outside the interface's fade: `#hud.away` hides every child but `#radio`.
 
+### Music and raids (stage 8)
+- **No sound is ever played**: the wallpaper listens (WE's audio listener: 128 values some 30 times a second,
+  `project.json` `supportsaudioprocessing`). `AUD.armed`: 5 s of sound arm the base (a notification ping does not),
+  5 s of silence stand it down. `AUD.pulse` (a kick's afterglow) makes the flares leap — in every mode, `off` too.
+- **A wave is decided in `SIM` the moment it starts** (`GAME.cmd('raidWave', now)`): held off with the chance
+  `repelChance` = 25 % + 72 % × D / (D + threat) — D the defences (`guard` of every defence module, half of
+  Security's level, an attack helicopter at home), the threat 1 + log₂(1 + worth / 4000) — or it gets through.
+  Held: salvage (money and materials, +10 % a wave on a streak, to +100 %). Through, in the mode `losses`: a module
+  knocked out (`cell.down`: it gives nothing — `SIM.on(c)` — and one or two of its department are hurt) or a
+  helicopter hit on its pad (`hit`: paid for with what money there is, `HELI_DOWN` × the usual repair).
+- **The day's budget** (`raidBudget`): at most `S.raid.max` losses (0–5, default 2) in any 24 h of **real** time
+  (`S.raid.log`), together worth at most `RAID_SHARE` 5 % of the base (a loss dearer than what is left of that is
+  not taken). Past it, and in the mode `cosmetic`, a breach harms nothing. The command platform is never hit;
+  levels and platforms are never lost; money never goes negative. A clock set back does not bring the budget back.
+- **Repair** (`SIM.repair`): 15 % of the money and 10 % of the materials the module's levels cost, a quarter of
+  its last level's time (the difficulty scales all three), not counted into the base's worth. With the autopilot
+  on `assist` or `full` damage control does it by itself as soon as it can pay (`fixStep`, on the XO's beat); `off`:
+  the REPAIR button on the module's card.
+- **The sirens** (`S.raid.alert`, set by the view for the length of a wave, cleared by `resume`): nothing new takes
+  off, by hand or by the dispatcher. Building and extraction go on (the design said building waits too; with music
+  on all day that would stop the game, so a wave only holds the flights, for under a minute).
+- **On the screen** (`RAID`, the leading instance only): waves come `RAID_FIRST` 8–15 s after arming, then at
+  least `RAID_NEXT` 4–8 min apart however often the music stops and starts; a wave lasts `RAID_LEN` 52 s. Two to
+  eight raiders (boats; drones and a helicopter as the threat grows) spiral in from beyond the frame to a ring
+  round the platforms nearest the view. Turrets lay on the nearest and fire on the low beats (a steady rate when
+  the music has none), a defence platform of level 2 and up sends a missile on a strong beat, the raiders fire back
+  on the mid beats (sparks only). A breach is one raider's missile (it cannot be killed before it fires) into what
+  `SIM` says was lost; **until it lands the loss is veiled** (`RAID.veiled`: `P.down` stays false, the helicopter
+  does not smoke). Music stopping mid-wave: they turn away, the loss is shown at once.
+- Everything is pooled: 6 boats, 4 drones, 2 helicopters built in `RAID.init`, tracers and sprites from their
+  pools; a wave makes no geometry (tested).
+- Settings: the command platform's card (RAIDS: mode, losses a day; it shows how often the base holds, and the
+  day's count), the WE properties `raids`, `raidlosses`, `audiosensitivity` (applied when changed, as the
+  autopilot's), `?raids=`, `?raidmax=`, `?demo=124`.
+- Left out for now: the tempo speeding the sea, red beacons on the platforms, the attack helicopter flying out
+  to meet a raid.
+
 ### Time away, the autopilot, several monitors (stage 7)
 - **Back after a while**: `GAME.away` (what `SIM.resume` returned) is summed up by `UI.welcome` in the `#away` panel
   when at least `AWAY_MIN` 60 s were credited — money earned, stock changes, jobs finished, helicopters home,
@@ -480,7 +521,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 ## Running & testing
 - Browser preview: `python -m http.server 8769` in this folder → `http://localhost:8769/` (and `/showroom.html`). URL
   parameters: `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit` / `drift`, `?camspeed=3`, `?waves=150`, `?weather=storm` / `?wint=150`, `?bloom=0`,
-  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?prog=long`, `?auto=full` / `?doctrine=economy`, `?base=` / `?lvl=` (above), `?spike` (the save-code overlay).
+  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?prog=long`, `?auto=full` / `?doctrine=economy`, `?raids=cosmetic` / `?raidmax=3`, `?demo=124` (a synthetic beat: music), `?base=` / `?lvl=` (above), `?spike` (the save-code overlay).
 - WE: "Open from File" → `project.json`.
 - Tests: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]` (Playwright in Docker, no
   local Node; `$env:SEED = N`). The harness (`tests/support/harness.js`): seeded `Math.random`, fixed date, no
@@ -491,7 +532,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=15`.
+  (WE's CEF caches aggressively). Current: `v=16`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

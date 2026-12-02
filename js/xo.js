@@ -45,6 +45,7 @@ Object.assign(SIM, {
   },
   /* on the XO's beat: one order at most */
   xoStep(S, ev) {
+    if (S.auto && S.auto.mode !== 'off' && S.raid && Math.abs(S.t / XO_BEAT - Math.round(S.t / XO_BEAT)) < 1e-6) this.fixStep(S, ev);   // damage control: assist too
     if (!S.auto || S.auto.mode !== 'full' || Math.abs(S.t / XO_BEAT - Math.round(S.t / XO_BEAT)) > 1e-6) return;
     if (S.cells.filter(c => c.job).length >= XO_JOBS) return;
     const o = this.xoPlan(S); if (!o || o.wait) return;

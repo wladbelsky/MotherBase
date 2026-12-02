@@ -14,6 +14,7 @@ const RADIO = {
   /* an event as a line (null: not worth one) */
   text(S, e) {
     const H = e.heli && HELI[e.heli].name, K = e.kind && CONTRACTS[e.kind].name.toLowerCase(), lead = e.crew && e.crew.length ? this.nm(S, e.crew[0]) : null;
+    const more = this.rest(S, e); if (more) return more;
     switch (e.type) {
       case 'launch': return lead ? `${lead.call} is off in the ${H} — ${K}.` : `The ${H} is off — ${K}.`;
       case 'landed': return e.ok ? (lead ? `${lead.call} is back on deck.` : `The ${H} is back on deck.`) : `The ${H} is back damaged — the ${K} failed.`;
@@ -22,11 +23,25 @@ const RADIO = {
       case 'upgraded': return `${DEFS[e.key].name} raised to level ${e.lvl}.`;
       case 'hired': { if (e.ids.length === 1) { const p = SIM.who(S, e.ids[0]), n = p && SIM.person(p); return n ? `Welcome aboard: ${n.name} “${n.call}” — ${DEPTS[p.d].name}.` : null; }
         return `${e.ids.length} new hands aboard: ${this.list(S, e.ids.slice(0, 4), n => n.last)}${e.ids.length > 4 ? ' and others' : ''}.`; }
-      case 'wounded': return `${this.list(S, e.ids, n => n.name)} taken to the medbay.`;
+      case 'wounded': return e.raid ? null : `${this.list(S, e.ids, n => n.name)} taken to the medbay.`;
       case 'recovered': { const n = this.nm(S, e.id); return n ? `${n.name} is back on duty.` : null; }
       case 'promoted': { const n = this.nm(S, e.id); return n ? `${n.name} made ${GRADES[e.g - 1]}.` : null; }
       case 'dept': return `${DEPTS[e.d].name} is now level ${e.lvl}.`;
-      case 'ordered': return e.act === 'build' ? `XO: a ${DEFS[e.key].name.toLowerCase()} platform ordered.` : `XO: ${DEFS[e.key].name} going up to level ${e.lvl}.`;
+      case 'repelled': case 'breach': return e.said ? this.raidLine(e) : null;   // a wave is decided when it starts: RAID says how it went when that has been seen
+    }
+    return null;
+  },
+  raidLine(e) {
+    switch (e.type) {
+      case 'repelled': return `Raid beaten off${e.streak > 1 ? ` — ${e.streak} in a row` : ''}. Salvage: $${fmt(e.salvage.money)}, ${e.salvage.mat} materials.`;
+      case 'breach': return !e.loss ? 'They got through — scorch marks, nothing worse.' : e.loss.type === 'module' ? `${DEFS[e.loss.key].name} is hit — out of action.` : `The ${HELI[e.loss.heli].name} is hit on its pad.`;
+    }
+    return null;
+  },
+  rest(S, e) {
+    switch (e.type) {
+      case 'repaired': return `${DEFS[e.key].name} is back in action.`;
+      case 'ordered': return e.act === 'repair' ? `Damage control: repairing the ${DEFS[e.key].name.toLowerCase()}.` : e.act === 'build' ? `XO: a ${DEFS[e.key].name.toLowerCase()} platform ordered.` : `XO: ${DEFS[e.key].name} going up to level ${e.lvl}.`;
     }
     return null;
   },

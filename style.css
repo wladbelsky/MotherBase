@@ -114,3 +114,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #view button:hover { background: rgb(var(--ui)); color: #0a1220; }
 #view .pan { display: none; } body.roam #view .pan { display: block; } #view .pan + :not(.pan) { margin-left: 8px; }
 body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
+/* raids: the alert in the top bar, a knocked-out module on its card */
+#bar .res.alert { background: #a8261c; animation: raidBlink 1s steps(2) infinite; } #bar .res.alert b { letter-spacing: .2em; }
+@keyframes raidBlink { 50% { background: rgba(8,14,20,.84); } }
+#card .note.hit { color: #ff8a70; opacity: 1; }

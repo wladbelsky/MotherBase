@@ -19,6 +19,8 @@ if (QS.has('waves')) CFG.waves = parseFloat(QS.get('waves'));
 if (QS.has('weather')) CFG.weather = QS.get('weather');
 if (QS.has('prog')) CFG.progression = QS.get('prog');
 if (QS.has('auto')) CFG.autopilot = QS.get('auto');
+if (QS.has('raids')) CFG.raids = QS.get('raids');
+if (QS.has('raidmax')) CFG.raidMax = parseInt(QS.get('raidmax'), 10);
 if (QS.has('doctrine')) CFG.doctrine = QS.get('doctrine');
 if (QS.has('wint')) CFG.weatherInt = parseFloat(QS.get('wint'));
 if (QS.has('bloom')) CFG.bloom = QS.get('bloom') !== '0';
@@ -45,6 +47,9 @@ window.wallpaperPropertyListener = {
     if (has('progression')) { CFG.progression = p.progression.value; if (GAME.on) GAME.setProgression(CFG.progression); }
     if (has('autopilot')) { CFG.autopilot = p.autopilot.value; if (GAME.on) GAME.prop('autopilot', CFG.autopilot, 'setPilot'); }
     if (has('doctrine')) { CFG.doctrine = p.doctrine.value; if (GAME.on) GAME.prop('doctrine', CFG.doctrine, 'setDoctrine'); }
+    if (has('raids')) { CFG.raids = p.raids.value; if (GAME.on) GAME.prop('raids', CFG.raids, 'setRaids'); }
+    if (has('raidlosses')) { CFG.raidMax = p.raidlosses.value; if (GAME.on) GAME.prop('raidlosses', CFG.raidMax, 'setRaidMax'); }
+    if (has('audiosensitivity')) CFG.sens = p.audiosensitivity.value;
     if (has('savecode')) SPIKE.code(p.savecode.value);
     if (has('spike')) SPIKE.show(p.spike.value);
     applySettings();
@@ -89,10 +94,11 @@ function init() {
   FX.flame = new SpriteFX(scene, TEX.flash, THREE.AdditiveBlending, 500);
   FX.smoke = new SpriteFX(scene, TEX.smoke, THREE.NormalBlending, 500, true);
   FX.foam = new Foam(scene, 9000);
+  FX.tracers = new Tracers(scene, 260);
   WEATHER.init(scene); WEATHER.setKind(CFG.weather); WEATHER.intensity = CFG.weatherInt / 100;
   if (WEATHER.kind !== 'auto') Object.assign(WEATHER.cur, WEATHER.tgt);   // a chosen weather is there from the first frame
   // a test layout (?base=) shows models only; otherwise the game: its save decides what stands
-  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else { GAME.init(Date.now()); RADIO.init(); UI.init(); }
+  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else { GAME.init(Date.now()); RADIO.init(); UI.init(); RAID.init(); }
 
   ready = true;
   window.addEventListener('resize', resize);
@@ -336,6 +342,11 @@ function updatePlatform(dt) {
       n.position.y = h * 0.85; n.rotation.set(clamp((waveH(x, z + 4) - h) / 4, -0.3, 0.3) * 0.7, s.yaw, clamp((h - waveH(x + 4, z)) / 4, -0.3, 0.3) * 0.7);
     }
     nFl += P.flares.length;
+    if (P.down && (P.smokeT = (P.smokeT || 0) - dt) <= 0) {   // knocked out by a raid: it burns and smokes until it is repaired
+      P.smokeT = 0.16; _fp.set(P.group.position.x + rand(-9, 9), MAIN_Y + rand(4, 9), P.group.position.z + rand(-9, 9));
+      FX.smoke.spawn(_fp, { s0: 4, s1: rand(16, 26), life: rand(5, 8), a0: 0.5, color: 0x24211f, v: _fv.copy(WIND).multiplyScalar(rand(0.8, 1.4)).setY(rand(3, 5)), drag: 0.12 });
+      if (Math.random() < 0.6) FX.flame.spawn(_fp, { s0: rand(2, 4), s1: 0.8, life: rand(0.4, 0.8), a0: 0.8, v: _fv.set(0, rand(2, 5), 0), color: 0xff9040 });
+    }
   }
   const wk = WEATHER.windK, fk = WEATHER.foamK;
   // the flares: a tongue of flame blown downwind, thin smoke above it
@@ -343,7 +354,7 @@ function updatePlatform(dt) {
   for (const P of PLATFORMS) for (const f of P.flares) {
     for (let n = Math.floor(flameAcc / nFl); n > 0; n--) {
       _fp.copy(f.p).addScaledVector(f.dir, rand(0, 0.8)); _fp.x += rand(-0.3, 0.3); _fp.z += rand(-0.3, 0.3);
-      _fv.copy(f.dir).multiplyScalar(rand(5, 9) * f.k).addScaledVector(WIND, rand(0.5, 1.1) * wk * wk); _fv.y += rand(1, 3);
+      _fv.copy(f.dir).multiplyScalar(rand(5, 9) * f.k * (1 + 0.8 * AUD.pulse)).addScaledVector(WIND, rand(0.5, 1.1) * wk * wk); _fv.y += rand(1, 3);
       FX.flame.spawn(_fp, { s0: rand(2.2, 3.4) * f.k, s1: rand(0.6, 1.4) * f.k, life: rand(0.35, 0.75), a0: 0.85, v: _fv, drag: 1.2, rise: 5, color: 0xffb060 });
     }
     for (let n = Math.floor(smokeAcc / nFl); n > 0; n--) {
@@ -415,12 +426,13 @@ function step(dt) {
   WAVE.amp = Math.min(CFG.waves / 100 * WEATHER.waveMul, WAVE_MAX);
   waveAdvance(dt);
   waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
-  if (!warming) { GAME.step(dt, Date.now()); HELIS.update(dt); UI.update(dt); RADIO.update(dt); }
+  if (!warming) { AUD.update(dt); GAME.step(dt, Date.now()); HELIS.update(dt); RAID.update(dt); UI.update(dt); RADIO.update(dt); }
   moveCamera(dt);
   updatePlatform(dt);
   FX.flame.update(dt);
   FX.smoke.update(dt, ENV.smokeTint, camera);
   FX.foam.update(dt, WAVE.flow);
+  FX.tracers.update(dt);
   updateLights();
   envTimer -= dt; if (envTimer <= 0) { envTimer = WEATHER.settling ? 0.25 : 2; updateEnvironment(); }
   WEATHER.update(dt);

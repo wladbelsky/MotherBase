@@ -269,6 +269,44 @@
 						"value": "defence"
 					}
 				]
+			},
+			"raids": {
+				"order": 10,
+				"text": "Music: raids on the base",
+				"type": "combo",
+				"value": "losses",
+				"options": [
+					{
+						"label": "Off (music only stirs the flare)",
+						"value": "off"
+					},
+					{
+						"label": "For show: nothing is lost",
+						"value": "cosmetic"
+					},
+					{
+						"label": "With losses (within the daily limit)",
+						"value": "losses"
+					}
+				]
+			},
+			"raidlosses": {
+				"order": 11,
+				"text": "Losses a day at most",
+				"type": "slider",
+				"value": 2,
+				"min": 0,
+				"max": 5,
+				"step": 1
+			},
+			"audiosensitivity": {
+				"order": 12,
+				"text": "Audio sensitivity (%)",
+				"type": "slider",
+				"value": 100,
+				"min": 30,
+				"max": 300,
+				"step": 10
 			}
 		}
 	}

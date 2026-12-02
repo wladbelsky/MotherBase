@@ -82,6 +82,7 @@ Object.assign(SIM, {
     const h = S.helis.find(h => h.id === hid), c = S.board.find(c => c.id === cid);
     if (!h || !c) return { ok: false, why: 'unknown' };
     if (h.st !== 'ready') return { ok: false, why: 'busy' };
+    if (S.raid && S.raid.alert) return { ok: false, why: 'alert' };            // nothing takes off under a raid
     if (!this.fits(h, c)) return { ok: false, why: 'type' };
     const s = this.sortie(S, h, c); if (S.res.fuel < s.fuel) return { ok: false, why: 'fuel', sortie: s };
     return { ok: true, sortie: s, heli: h, contract: c };
@@ -116,7 +117,7 @@ Object.assign(SIM, {
         if (x.c.ok) this.credit(S, x.c.reward, ev); else S.ops.failed++;
         S.ops.flown++; ev.push({ type: 'unloaded', id: x.id, heli: x.type, kind: x.c.kind, ok: x.c.ok, reward: x.c.ok ? x.c.reward : {} });
         x.st = x.c.ok ? 'service' : 'repair'; x.t = x.c.ok ? SERVICE : Math.ceil(REPAIR * this.prog(S).time / this.best(S, 'heal', 1)); if (S.staff) this.crewBack(S, x, x.c.ok, ev); x.c = null;
-      } else { x.st = 'ready'; x.t = 0; this.fleetSync(S); }
+      } else { x.st = 'ready'; x.t = 0; delete x.hit; this.fleetSync(S); }
     }
     if (Math.abs(S.t / OPS_BEAT - Math.round(S.t / OPS_BEAT)) > 1e-6) return;      // the rest on the beat only
     this.fillBoard(S);

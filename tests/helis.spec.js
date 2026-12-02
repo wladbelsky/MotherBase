@@ -62,7 +62,7 @@ test('a reload in mid-flight: gone from the screen, then home on time', async ({
 
 test('three helicopters on two pads: never two on one, all of them fly, nothing leaks', async ({ wp }) => {
   await wp.boot();
-  await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.res.fuel = 1e6; S.sell.fuel = 1e9; S.staff.forEach(p => { p.d = 1; p.g = 4; }); GAME.build(1, 0, 'helipad'); __t.sim(400); for (let k = 0; k < 2; k++) { S.res.mat = 1e6; GAME.upgrade(1, 0); __t.sim(11500); } S.res.fuel = 1e6; });
+  await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.res.fuel = 1e6; S.sell.fuel = 1e9; S.staff.forEach(p => { p.d = 1; p.g = 4; }); GAME.build(1, 0, 'helipad'); __t.sim(400); for (let k = 0; k < 2; k++) { S.res.mat = 1e6; GAME.upgrade(1, 0); __t.sim(11500); } S.ops.auto = false; __t.sim(3600); S.ops.auto = true; S.res.fuel = 1e6; });   // everybody home once: a helicopter changes its type on its pad
   expect(await wp.run(() => GAME.S.helis.map(h => h.type))).toEqual(['light', 'heavy', 'medium', 'attack']);
   const geo0 = await wp.run(() => { __t.sim(30); __t.render(); return renderer.info.memory.geometries; });
   let clash = 0, flew = new Set(), most = 0;

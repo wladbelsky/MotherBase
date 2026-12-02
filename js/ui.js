@@ -8,7 +8,7 @@ const fmtTime = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3
 /* what a module's level gives, as short lines */
 const GIVES = {
   oil: v => `+${v} oil / min`, refine: v => `refines ${v} oil / min`, cap: v => `stores ${fmt(v.oil)} oil · ${fmt(v.fuel)} fuel · ${fmt(v.mat)} materials`,
-  limit: v => `up to ${v} platforms`, fleet: v => v.map(t => HELI[t].name.toLowerCase()).join(' + ') + (v.length > 1 ? ' helicopters' : ' helicopter'), staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
+  limit: v => `up to ${v} platforms`, fleet: v => 'bases ' + v.map(t => HELI[t].name).join(' + '), staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
   discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
   guard: v => `defence ${v}`, mat_in: v => `+${v} materials / min`
 };
@@ -151,13 +151,13 @@ const UI = {
     } else if (c.type === 'ops') {
       const O = S.ops, ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'refuelling', repair: 'under repair' };
       h = head('FLIGHT OPERATIONS', `${O.flown} flown` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
-      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${ST[x.st]}${x.c ? ' — ' + CONTRACTS[x.c.kind].name.toLowerCase() : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
+      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${ST[x.st]}${x.c ? ' — ' + CONTRACTS[x.c.kind].name.toLowerCase() : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
       h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
       for (const k of S.board) {
         const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)), x = hs[0], s = x && SIM.sortie(S, x, k), ok = x && S.res.fuel >= s.fuel, can = S.helis.some(x => SIM.fits(x, k));
         const rw = r => Object.keys(r).map(q => q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
         h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}><b>${CONTRACTS[k.kind].name}</b>` +
-          `<span class="what">${x ? `${HELI[x.type].name.toLowerCase()} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` : can ? 'no helicopter ready' : 'needs an attack helicopter'}</span>` +
+          `<span class="what">${x ? `${HELI[x.type].name} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` : can ? 'no helicopter ready' : 'needs a ' + HELI.attack.name}</span>` +
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
       }
       h += '</div>';

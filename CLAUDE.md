@@ -308,7 +308,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - A helicopter: `ready` → `out` (`t` s left; whether it succeeds is drawn at dispatch and kept in `c.ok`) →
   `unload` (`UNLOAD` 20 s: **the reward is credited when unloading ends**) → `service` (30 s) → `ready`; a failed
   sortie brings nothing and ends in `repair`. The fleet follows what stands: `DEFS[key].fleet[lvl]` lists the types
-  a module bases (command: a light one; helipad: medium / medium + light / heavy + medium + attack).
+  a module bases (command: a light one; helipad: medium / medium + light / heavy + medium + attack). The classes
+  are the keys in code and saves; the player reads their names — **Blackhawk** (light), **Super Puma** (medium),
+  **Chinook** (heavy), **Viper** (attack): the user's, 2026-12-02 (Super Puma is Claude's pick).
 - Contracts: supply (materials), charter (money), crew pickup (people), survey (intel: charters pay more), escort
   (money, attack helicopters only — offered once one is based). `SIM.sortie(S, h, c)` is the only place a contract is
   turned into numbers for a helicopter. Rewards grow with the Comms tier.
@@ -384,7 +386,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=9`.
+  (WE's CEF caches aggressively). Current: `v=10`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

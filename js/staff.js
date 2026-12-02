@@ -22,23 +22,23 @@ const DEPT_I = {}; DEPTS.forEach((d, i) => { DEPT_I[d.key] = i; });
 const DEPT_OF = { command: 'eng', rig: 'ext', refinery: 'ext', storage: 'ext', helipad: 'avi', quarters: 'eng', workshop: 'eng', comms: 'int', medbay: 'med', defence: 'sec', dock: 'eng' };
 const GRADES = ['Deckhand', 'Operator', 'Specialist', 'Chief', 'Master'];
 const DEPT_MAX = 10, DEPT_GATE = 3, WOUND = 900, PROMOTE = 0.08, PROMOTE_JOB = 0.35, CREW = { light: 1, medium: 2, heavy: 3, attack: 2 };
-const NAMES = [
-  { f: ['Jack', 'Emma', 'Owen', 'Grace', 'Liam', 'Nora', 'Miles', 'Ruth', 'Cole', 'Tessa', 'Dean', 'Hazel', 'Wade', 'Ivy', 'Reid', 'June'],
-    l: ['Harlow', 'Pryce', 'Whitlock', 'Mercer', 'Dunmore', 'Ashby', 'Calder', 'Thorne', 'Radley', 'Fenwick', 'Hale', 'Brandt', 'Corwin', 'Sayer', 'Locke', 'Marsh'] },
-  { f: ['Mateo', 'Lucia', 'Diego', 'Ines', 'Rafael', 'Carmen', 'Hugo', 'Paloma', 'Andres', 'Elena', 'Tomas', 'Rosa', 'Javier', 'Marta', 'Emilio', 'Sol'],
-    l: ['Ortega', 'Salazar', 'Navarro', 'Cordero', 'Vidal', 'Montoya', 'Arroyo', 'Belmonte', 'Quiroga', 'Serrano', 'Lozano', 'Pineda', 'Rivas', 'Zamora', 'Cuesta', 'Marin'] },
-  { f: ['Anton', 'Vera', 'Mirek', 'Dasha', 'Pavel', 'Lena', 'Yuri', 'Zoya', 'Bogdan', 'Mila', 'Radek', 'Olga', 'Stefan', 'Irina', 'Luka', 'Nadia'],
-    l: ['Volkov', 'Marek', 'Dragan', 'Sokol', 'Petrov', 'Novak', 'Baran', 'Kovac', 'Zorin', 'Hrabal', 'Orlov', 'Vasko', 'Lisko', 'Demko', 'Tamas', 'Ruzek'] },
-  { f: ['Erik', 'Astrid', 'Lars', 'Freya', 'Nils', 'Ingrid', 'Sven', 'Saga', 'Mikkel', 'Liv', 'Jonas', 'Maja', 'Tor', 'Elin', 'Aksel', 'Runa'],
-    l: ['Lindqvist', 'Holm', 'Dahl', 'Berg', 'Strand', 'Nygard', 'Falk', 'Sund', 'Hagen', 'Vik', 'Lund', 'Ekberg', 'Storm', 'Aas', 'Brekke', 'Moen'] },
-  { f: ['Kenji', 'Aiko', 'Ren', 'Yuna', 'Daichi', 'Mio', 'Haru', 'Sora', 'Takumi', 'Emi', 'Shin', 'Nao', 'Riku', 'Kaede', 'Jiro', 'Hana'],
-    l: ['Arai', 'Mori', 'Tanabe', 'Okada', 'Ishii', 'Nomura', 'Kondo', 'Sakai', 'Ueda', 'Hirano', 'Maeda', 'Kubo', 'Sugi', 'Oshiro', 'Hayami', 'Tsuda'] },
-  { f: ['Tariq', 'Layla', 'Omar', 'Samira', 'Karim', 'Noor', 'Idris', 'Yasmin', 'Farid', 'Dalia', 'Nabil', 'Rania', 'Zaid', 'Salma', 'Amin', 'Hana'],
-    l: ['Haddad', 'Mansour', 'Khalil', 'Nasser', 'Sabry', 'Farouk', 'Aziz', 'Darwish', 'Rahal', 'Tahan', 'Kanaan', 'Shami', 'Bakir', 'Jaber', 'Saadi', 'Zein'] },
-  { f: ['Kofi', 'Amara', 'Sefu', 'Zuri', 'Tunde', 'Nia', 'Jabari', 'Imani', 'Obi', 'Ayo', 'Kwame', 'Thandi', 'Emeka', 'Sade', 'Baraka', 'Lulu'],
-    l: ['Okoro', 'Mensah', 'Diallo', 'Banda', 'Achebe', 'Nkosi', 'Kamara', 'Adeyemi', 'Mwangi', 'Dlamini', 'Sesay', 'Owusu', 'Toure', 'Zulu', 'Abara', 'Keita'] },
-  { f: ['Arjun', 'Priya', 'Rohan', 'Anika', 'Vikram', 'Meera', 'Kiran', 'Divya', 'Nikhil', 'Tara', 'Sanjay', 'Leela', 'Dev', 'Asha', 'Ravi', 'Uma'],
-    l: ['Rao', 'Mehta', 'Kapoor', 'Nair', 'Bose', 'Sethi', 'Varma', 'Joshi', 'Menon', 'Gill', 'Chandra', 'Desai', 'Malik', 'Reddy', 'Bhatt', 'Sen'] }
+const NAMES = [   // English, Slavic, Japanese, Scandinavian (the user's choice, 2026-12-02)
+  { f: ['Jack', 'Emma', 'Owen', 'Grace', 'Liam', 'Nora', 'Miles', 'Ruth', 'Cole', 'Tessa', 'Dean', 'Hazel', 'Wade', 'Ivy', 'Reid', 'June',
+      'Henry', 'Alice', 'Scott', 'Clara', 'Blake', 'Molly', 'Grant', 'Daisy', 'Ellis', 'Fiona', 'Marcus', 'Ada', 'Nolan', 'Paige', 'Trent', 'Wren'],
+    l: ['Harlow', 'Pryce', 'Whitlock', 'Mercer', 'Dunmore', 'Ashby', 'Calder', 'Thorne', 'Radley', 'Fenwick', 'Hale', 'Brandt', 'Corwin', 'Sayer', 'Locke', 'Marsh',
+      'Aldridge', 'Barlow', 'Crane', 'Dawson', 'Everett', 'Foster', 'Garrick', 'Hollis', 'Keane', 'Langley', 'Morrow', 'Norwood', 'Oakes', 'Presley', 'Rowe', 'Stanton'] },
+  { f: ['Anton', 'Vera', 'Mirek', 'Dasha', 'Pavel', 'Lena', 'Yuri', 'Zoya', 'Bogdan', 'Mila', 'Radek', 'Olga', 'Stefan', 'Irina', 'Luka', 'Nadia',
+      'Viktor', 'Katya', 'Dmitri', 'Anya', 'Milan', 'Sonya', 'Igor', 'Tanya', 'Oleg', 'Yana', 'Marek', 'Zlata', 'Roman', 'Lada', 'Boris', 'Ksenia'],
+    l: ['Volkov', 'Marek', 'Dragan', 'Sokol', 'Petrov', 'Novak', 'Baran', 'Kovac', 'Zorin', 'Hrabal', 'Orlov', 'Vasko', 'Lisko', 'Demko', 'Tamas', 'Ruzek',
+      'Belov', 'Chernov', 'Dobrev', 'Gromov', 'Havel', 'Ilic', 'Jovanov', 'Kozak', 'Lebedev', 'Mazur', 'Nemec', 'Pavlov', 'Rybak', 'Sidorov', 'Tkachenko', 'Zima'] },
+  { f: ['Kenji', 'Aiko', 'Ren', 'Yuna', 'Daichi', 'Mio', 'Haru', 'Sora', 'Takumi', 'Emi', 'Shin', 'Nao', 'Riku', 'Kaede', 'Jiro', 'Hana',
+      'Akira', 'Yuki', 'Kaito', 'Misaki', 'Sho', 'Rin', 'Hiro', 'Mei', 'Taro', 'Saki', 'Ryo', 'Kana', 'Goro', 'Ayame', 'Isamu', 'Chika'],
+    l: ['Arai', 'Mori', 'Tanabe', 'Okada', 'Ishii', 'Nomura', 'Kondo', 'Sakai', 'Ueda', 'Hirano', 'Maeda', 'Kubo', 'Sugi', 'Oshiro', 'Hayami', 'Tsuda',
+      'Fujita', 'Endo', 'Matsui', 'Nakano', 'Ogawa', 'Shimada', 'Takeda', 'Uchida', 'Wada', 'Yamane', 'Iwata', 'Kimura', 'Noguchi', 'Onishi', 'Sato', 'Hoshino'] },
+  { f: ['Erik', 'Astrid', 'Lars', 'Freya', 'Nils', 'Ingrid', 'Sven', 'Saga', 'Mikkel', 'Liv', 'Jonas', 'Maja', 'Tor', 'Elin', 'Aksel', 'Runa',
+      'Bjorn', 'Sigrid', 'Leif', 'Tuva', 'Gustav', 'Helga', 'Odd', 'Kari', 'Magnus', 'Ylva', 'Rasmus', 'Tove', 'Einar', 'Solveig', 'Stig', 'Hedda'],
+    l: ['Lindqvist', 'Holm', 'Dahl', 'Berg', 'Strand', 'Nygard', 'Falk', 'Sund', 'Hagen', 'Vik', 'Lund', 'Ekberg', 'Storm', 'Aas', 'Brekke', 'Moen',
+      'Almqvist', 'Bakke', 'Carlsen', 'Engstrom', 'Fjeld', 'Granlund', 'Haugen', 'Isaksen', 'Jensen', 'Kjellberg', 'Lien', 'Nordin', 'Solberg', 'Thorsen', 'Wikstrom', 'Oberg'] }
 ];
 const CALLS = ['Kestrel', 'Anvil', 'Rook', 'Sable', 'Tern', 'Gannet', 'Mako', 'Drift', 'Ember', 'Flint', 'Harbor', 'Jackal', 'Lynx', 'Marlin', 'Nomad', 'Onyx', 'Petrel', 'Quill', 'Raven', 'Shoal',
   'Tundra', 'Umber', 'Vesper', 'Wren', 'Yarrow', 'Zephyr', 'Basalt', 'Cinder', 'Dune', 'Fathom', 'Gale', 'Heron', 'Ibis', 'Juniper', 'Kelp', 'Lark', 'Moss', 'Nettle', 'Osprey', 'Pike',
@@ -96,7 +96,7 @@ Object.assign(SIM, {
   },
   /* ---- a person ---- */
   person(p) {
-    const P = NAMES[p.s % NAMES.length], a = Math.floor(p.s / 8), b = Math.floor(p.s / 128), c = Math.floor(p.s / 2048);
+    const P = NAMES[p.s % NAMES.length], a = Math.floor(p.s / 8), b = Math.floor(p.s / 256), c = Math.floor(p.s / 8192);
     return { first: P.f[a % P.f.length], last: P.l[b % P.l.length], name: P.f[a % P.f.length] + ' ' + P.l[b % P.l.length], call: CALLS[c % CALLS.length] };
   },
   who(S, id) { return S.staff.find(p => p.id === id) || null; },

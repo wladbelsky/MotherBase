@@ -346,7 +346,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   Deckhand, Operator, Specialist, Chief, Master), `at` the day of arrival, `w` seconds left in the medbay;
   `S.hr { next, rng, lv }`; a helicopter's `crew` [ids] while it is out. `S.people.n` always equals `S.staff.length`.
 - **Names are never stored**: `SIM.person(p)` makes the name and the callsign from the seed and the pools
-  (`NAMES`: eight pools of first and last names, `CALLS`). **The pools are append-only** — a changed entry renames
+  (`NAMES`: four pools — English, Slavic, Japanese, Scandinavian, the user's choice — of 32 first and 32 last names each, `CALLS`). **The pools are append-only** — a changed entry renames
   people in every save.
 - **Nobody is managed by hand** (the user's choice). A newcomer goes to the department shortest of people for what it
   runs — each standing module level weighs for its department (`DEPT_OF`) — with its own aptitude counting for a head
@@ -428,7 +428,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=12`.
+  (WE's CEF caches aggressively). Current: `v=13`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

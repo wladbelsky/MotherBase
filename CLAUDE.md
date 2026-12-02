@@ -13,7 +13,7 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **stages 1–10 done, stage 11 under way — the scene, the models, the economy's core, saving, building, helicopters and contracts,
+Status: **all eleven stages done (the plan is finished) — the scene, the models, the economy's core, saving, building, helicopters and contracts,
 the people, time away, the autopilot, several monitors, music and raids, the paint shop, the supply ship, the properties and the README.** The game can be played, or left to play itself
 (`autopilot: full`): platforms go up, helicopters fly contracts, recruits join the six departments, the radio feed
 tells what goes on, a summary greets whoever comes back, music brings raids, colour schemes and camouflage are unlocked and worn, a supply ship calls at the dock. The endgame comes next.
@@ -52,8 +52,19 @@ Commits and pushes only when asked. Update the status here when a stage is finis
     contracts (`js/glory.js`), and the **Iron Frame's concept** (`js/frame.js`: the model and its moves, in the
     showroom — `showroom.html?f=walk`), accepted by the user after three passes; then **the Iron Frame in the game**:
     its bay (`framebay`), the three contracts that bring it home, the machine at the base (`js/iron.js`: its stand,
-    its walk along the row over and under the gangways, its part in raids), its skins. **Left: the second field**
-    (asked of the user whether it is still wanted now that a base goes to 80 platforms and the view moves).
+    its walk along the row over and under the gangways, its part in raids), its skins. **The second field is
+    dropped** (the user, 2026-12-03: not needed now that a base goes to 80 platforms and the view moves). Stage 11
+    is done.
+
+**After the plan — what is still open** (none of it is a stage; do it when the user asks):
+- the Save card (snapshots listed and restored, export / import): waits for the user's run of the stage 1 spike in
+  Wallpaper Engine (clipboard, text property length), after which `js/spike.js` goes;
+- everything about Wallpaper Engine itself is unverified: shared storage between monitors, mouse drags, a real GPU
+  with a large base, real music;
+- balance is by eye throughout (prices, thresholds, the ship, the rating, the Iron Frame);
+- left out on purpose: the tempo speeding the sea, the tutorial hints of the first ten minutes, an arrival of the
+  Iron Frame by barge, the machine leaving its row;
+- the Workshop title and publication.
 
 **Undecided, to come back to (the user, 2026-12-02: "I'll think about it")**: unique named people in the roster as
 nods. Not characters of existing games, films or series (not even renamed). What was offered: (1) characters out of
@@ -453,8 +464,11 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   on. **strike**: a swat with the right arm. Tested in `tests/frame.spec.js`; sheets `-g "frame "`.
 - **The Iron Frame in the game.** `framebay` (one only, `pier: true` like the dock: its +z side is kept to the sea —
   `DEFS[key].pier` is what `canBuild`, the BUILD sites and `linkBase` read now; 150 k / 950 k / 5 M, asks for Command
-  3 and a Workshop 2): a portal crane with a boom out over the machine, a gallery at its shoulders, the works, the
-  control room, stores of armour. Three more special contracts once it stands (Iron Rumour, Clear Water, Iron Tide —
+  3 and a Workshop 2). **Its look is the machine's, not a rig's** (the user: more unique): pale faceted plate over a
+  dark frame with lit cyan lines (`IRON_LIT`, one shared material), a dark-plated deck with guide lines and chevrons
+  to the sea side, two claws arching out over the stand with a yoke between them, a gallery at its shoulders, a
+  faceted hall, a tower that looks out at it, power cells with lit rings, spare armour. It takes none of the base's
+  paint (`FRAME_PAL` colours). Three more special contracts once it stands (Iron Rumour, Clear Water, Iron Tide —
   `need: { framebay: 1, … }`); the last has `frame: true`: `S.frame.home` (`SIM_V` 8, `MIGRATE[7]`), event `frame`.
   From then on `SIM.frameGuard` adds the bay's `frame` (6 / 9 / 13) to `defence` — nothing while the bay is knocked
   out — and the rating counts 300. It cannot be lost.
@@ -692,7 +706,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=26`.
+  (WE's CEF caches aggressively). Current: `v=27`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

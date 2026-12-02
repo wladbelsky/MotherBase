@@ -19,7 +19,7 @@ const SHOTS = {
   'weather storm night': '?hour=23&base=one:dock&lvl=3&weather=storm&az=70', 'weather rain': '?hour=16&weather=rain&base=row:rig',
   'weather fog': '?hour=9&weather=fog&base=demo&lvl=1', 'weather overcast': '?hour=13&weather=overcast',
   'ship moored': '?hour=11&base=one:dock&lvl=2&zoom=150&az=60', 'ship moored 3': '?hour=16&base=one:dock&lvl=3&zoom=140&az=120', 'ship night': '?hour=23&base=one:dock&lvl=1&zoom=150&az=75',
-  'iron bay': '?hour=11&base=one:framebay&lvl=2&zoom=120&az=60', 'iron bay 3': '?hour=16&base=one:framebay&lvl=3&zoom=120&az=120', 'iron bay night': '?hour=23&base=one:framebay&lvl=3&zoom=120&az=75',
+  'iron bay': '?hour=11&base=one:framebay&lvl=2&zoom=120&az=60', 'iron bay 3': '?hour=16&base=one:framebay&lvl=3&zoom=120&az=120', 'iron bay night': '?hour=23&base=one:framebay&lvl=3&zoom=120&az=75', 'iron bay back': '?hour=14&base=one:framebay&lvl=3&zoom=120&az=300', 'iron bay side': '?hour=10&base=one:framebay&lvl=1&zoom=120&az=200',
   'base 3 night':'?hour=23&base=demo&lvl=3&az=225', 'base 3 back': '?hour=14&base=demo&lvl=3&az=315'
 };
 for (const k of KEYS) SHOTS['row ' + k] = `?hour=${k === 'dock' ? 11 : 12.5}&base=row:${k}&zoom=118&az=${k === 'dock' ? 100 : 118}`;

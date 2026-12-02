@@ -26,7 +26,7 @@ function fPlate(p, pts, depth, c, z, x, y, bev) {
   const m = shade(new THREE.Mesh(g, mm(c))); m.position.set(x || 0, y || 0, z || 0); p.add(m); return m;
 }
 /* the same seen from the front: the outline [[z, y], …], `depth` thick fore and aft, centred on x */
-function fPlateX(p, pts, depth, c, x, bev) { const m = fPlate(p, pts, depth, c, 0, 0, 0, bev); m.geometry.rotateY(Math.PI / 2); m.position.x = x || 0; return m; }
+function fPlateX(p, pts, depth, c, x, bev) { const m = fPlate(p, pts, depth, c, 0, 0, 0, bev); m.geometry.rotateY(-Math.PI / 2); m.position.x = x || 0; return m; }   // the outline's first number runs along +z
 /* a lit line: not merged, not shaded (its own material: the few of them are a draw call each) */
 function fGlow(p, w, h, d, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: FRAME_PAL.glow, fog: false })); m.position.set(x, y, z); m.userData.own = true; p.add(m); return m; }
 function buildFrame(pal) {

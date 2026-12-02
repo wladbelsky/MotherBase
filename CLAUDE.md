@@ -416,12 +416,15 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   platform and turns with a helicopter) over the vertices whose `aPaint` is 1 (platform paint) or 2 (helicopter
   paint). `mergeStatic` writes `aPaint` from `PAINT_OF` (colour → flag), which `PAINT.roles()` fills: the `PAL`
   roles `PAINT_ROLES` (leg, white, sand, olive) and the helicopters' C / C2. Decks, steel, pipes, glass, containers,
-  rotors and the raiders are not paint. Styles: `blotch`, `splinter`, `stripes`, `dazzle`, `weather` (the paint
+  rotors and the raiders are not paint. Styles: `blotch`, `splinter`, `stripes`, `dazzle`, `digital`, `weather` (the paint
   faded and streaked with rust, the only one that keeps the scheme's colours). `CAMO.set` rebuilds the node:
   those few materials compile again, once.
 - **A new scheme or camouflage is an entry in `LOOKS`** (a new style: a branch in `CAMO.node`'s `pattern`).
-- The PAINT card (the PAINT button): BASE / HELICOPTERS, swatches two to a row, a locked one says what it asks
+- The PAINT card (the PAINT button): BASE / HELICOPTERS, swatches three to a row on a wider card (`#card.wide`), a locked one says what it asks
   for and how far along it is, one with a price is bought with a click.
+- **The bottom buttons step back** (the user, 2026-12-02): `#btns` and `#view` go 70 % clear (`.dim`) when the
+  pointer has not been over them for `BTN_DIM` 20 s and no card or mode is open; the pointer over them brings them
+  back (CSS `:hover`, then `UI.dims` resets the count). The whole interface still fades when the mouse is still.
 - Not seen on a real GPU: the patterns' look and cost at full screen (five noise lookups a pixel at most).
 
 ### Music and raids (stage 8)
@@ -578,7 +581,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=20`.
+  (WE's CEF caches aggressively). Current: `v=21`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

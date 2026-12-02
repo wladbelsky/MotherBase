@@ -115,7 +115,9 @@ test('ui raid', async ({ wp }) => {
 });
 
 // the paint shop: a base in a scheme with a camouflage, the helicopters in theirs, the PAINT card
-for (const [name, base, camo, heli, camoH, q] of [['coral', 'coral', 'none', 'rescue', 'none', '?hour=13&az=140'], ['navy-splinter', 'navy', 'splinter', 'sea', 'splinter', '?hour=10&az=130'], ['dazzle', 'arctic', 'dazzle', 'black', 'dazzle', '?hour=16&az=150'], ['desert-tiger', 'desert', 'tiger', 'sand', 'tiger', '?hour=9&az=120'], ['weathered', 'stock', 'weathered', 'olive', 'blotch', '?hour=14&az=135'], ['sea-midnight', 'midnight', 'sea', 'stock', 'none', '?hour=12&az=145']])
+for (const [name, base, camo, heli, camoH, q] of [['coral', 'coral', 'none', 'rescue', 'none', '?hour=13&az=140'], ['navy-splinter', 'navy', 'splinter', 'sea', 'splinter', '?hour=10&az=130'], ['dazzle', 'arctic', 'dazzle', 'black', 'dazzle', '?hour=16&az=150'], ['desert-tiger', 'desert', 'tiger', 'sand', 'tiger', '?hour=9&az=120'], ['weathered', 'stock', 'weathered', 'olive', 'blotch', '?hour=14&az=135'], ['sea-midnight', 'midnight', 'sea', 'stock', 'none', '?hour=12&az=145'],
+  ['heli-coast', 'stock', 'none', 'coast', 'none', '?hour=13&az=140'], ['heli-navy-digital', 'slate', 'none', 'navy', 'digital', '?hour=11&az=130'], ['heli-ivory-zebra', 'stock', 'none', 'ivory', 'zebra', '?hour=15&az=150'], ['heli-medic-weathered', 'arctic', 'none', 'medic', 'weathered', '?hour=10&az=135'],
+  ['heli-signal-desert', 'stock', 'none', 'signal', 'desert', '?hour=14&az=140'], ['heli-sky-sea', 'stock', 'none', 'sky', 'sea', '?hour=12&az=145'], ['heli-yard', 'slate', 'none', 'yard', 'none', '?hour=12&az=130'], ['heli-polar', 'stock', 'none', 'polar', 'none', '?hour=16&az=140']])
   test('paint ' + name, async ({ wp }) => {
     await wp.boot({ query: q });
     await wp.run(([base, camo, heli, camoH]) => { const S = GAME.S; S.ops.auto = false; S.res.money = 1e6; S.res.mat = 1e5;
@@ -125,6 +127,8 @@ for (const [name, base, camo, heli, camoH, q] of [['coral', 'coral', 'none', 're
       GAME.cmd('setLook', 'base', base); GAME.cmd('setLook', 'camo', camo); GAME.cmd('setLook', 'heli', heli); GAME.cmd('setLook', 'camoH', camoH); S.res.money = 61400; __t.sim(64); }, [base, camo, heli, camoH]);
     fs.mkdirSync('test-results', { recursive: true });
     if (name === 'navy-splinter') await wp.page.click('#paintBtn');
+    if (name === 'heli-coast') { await wp.page.click('#paintBtn'); await wp.page.click('#card [data-act="ptab"][data-tab="heli"]'); }
+    if (name.startsWith('heli-') && name !== 'heli-coast') await wp.run(() => { CFG.zoom = 240; VIEW.px = 0; VIEW.pz = GRID; viewPlace(); updateCamera(); __t.sim(0.1); });
     await wp.snap(`test-results/paint-${name}.jpg`);
     if (name === 'dazzle') { await wp.run(() => { CFG.zoom = 240; VIEW.px = 0; VIEW.pz = GRID; viewPlace(); updateCamera(); __t.sim(0.1); }); await wp.snap('test-results/paint-dazzle-close.jpg'); }
   });

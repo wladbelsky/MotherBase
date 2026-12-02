@@ -39,6 +39,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #bar b { color: #fff; font-size: 1.15em; }
 #bar i { font-style: normal; opacity: .7; font-size: .9em; }
 #btns { position: absolute; left: 18px; bottom: 58px; display: flex; gap: 12px; }
+#hud > .dim { opacity: .3; } #hud > .dim:hover { opacity: 1; transition: opacity .15s; }   /* the bottom buttons left alone for a while (UI.dims) */
 #buildBtn { position: relative; font: inherit; font-weight: bold; letter-spacing: .2em; color: inherit; padding: .7em 1.4em; cursor: pointer;
   background: rgba(8,14,20,.84); border: 1px solid rgba(var(--ui), .55); border-radius: 4px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
 #buildBtn:hover, #buildBtn.on { background: rgb(var(--ui)); color: #0a1220; }
@@ -121,6 +122,7 @@ body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
 #card .row.heli .mini { font: inherit; font-size: .92em; padding: .1em .6em; color: rgb(var(--ui)); background: none; border: 1px solid rgba(var(--ui), .5); border-radius: 3px; cursor: pointer; }
 #card .row.heli .mini:hover, #card .row.heli .mini.on { background: rgb(var(--ui)); color: #0a1220; }
 /* the PAINT card: swatches two to a row */
+#card.wide { width: calc(510px * var(--hs)); } #card.wide .sws { grid-template-columns: 1fr 1fr 1fr; }
 #card .sws { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: rgba(var(--ui), .12); }
 #card .sw { display: grid; grid-template-columns: auto 1fr; gap: 0 .6em; align-items: center; text-align: left; padding: .4em .7em; background: rgba(6,12,16,.92); border: 0; }
 #card .sw .chips { grid-row: 1 / span 2; display: flex; width: 2.6em; height: 1.7em; border: 1px solid rgba(255,255,255,.25); } #card .sw .chips i { flex: 1; }

@@ -17,6 +17,7 @@ function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES)
 function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
 
+const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
 const AWAY_MIN = 60, AWAY_SHOW = 40;   // time away worth a summary (s); how long it stays up
 const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
 /* the raids' line on the command platform's card: the mode, the day's limit, how the base stands */
@@ -64,6 +65,7 @@ const UI = {
     addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
     this.el.paint.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'paint') this.close(); else { this.setMode(null); this.open({ type: 'paint', tab: 'base' }, 0, 0); } };
     this.el.away.onclick = e => { e.stopPropagation(); this.awayT = 0; this.el.away.hidden = true; };
+    this.dims = [{ el: $('btns'), t: 0, busy: () => this.mode || this.card }, { el: $('view'), t: 0 }];
     this.welcome(GAME.away);
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
     this.refresh();
@@ -87,6 +89,7 @@ const UI = {
     if (!this.on) return;
     if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) this.el.away.hidden = true;   // counted from the first mouse movement: somebody is there to read it
     this.idle += dt; if (!this.hidden && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
+    for (const d of this.dims) { d.t = d.el.matches(':hover') || (d.busy && d.busy()) ? 0 : d.t + dt; d.el.classList.toggle('dim', d.t > BTN_DIM); }
     if (this.mode === 'build') for (const g of this.ghosts) g.material.opacity = 0.4 + 0.2 * Math.sin(T * 3);
     if ((this.t -= dt) <= 0) { this.t = 0.25; this.refresh(); }
   },
@@ -253,6 +256,7 @@ const UI = {
         h += '</div>';
       }
     }
+    e.classList.toggle('wide', c.type === 'paint');
     if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h; if ((c.type === 'ops' || c.type === 'crew' || c.type === 'paint') && e.offsetHeight !== was) this.place(0, 0); for (const b of e.querySelectorAll('[data-act]')) b.onclick = ev => { ev.stopPropagation(); this.act(b.dataset); }; }
   },
   act(d) {

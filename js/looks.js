@@ -7,7 +7,7 @@
    Looks only: nothing here changes a number of the game. The view is js/paint.js.
    A scheme: `pal` — values for the paint roles of the kit's PAL (leg, white, sand, olive, orange, green…); a
    helicopter scheme: C / C2 / T for every type ('stock' keeps each type's own). A camouflage: a `style` (blotch,
-   splinter, stripes, dazzle, weather), three colours, a scale; `sw` are the swatch's colours in the card. */
+   splinter, stripes, dazzle, digital, weather), three colours, a scale; `sw` are the swatch's colours in the card. */
 const LOOK_SLOTS = ['base', 'heli', 'camo', 'camoH'];
 const LOOKS = {
   base: {
@@ -26,7 +26,15 @@ const LOOKS = {
     olive:  { name: 'Olive', need: { flown: 25 }, C: 0x55604a, C2: 0x485240, T: 0x1b1d20, sw: [0x55604a, 0x485240, 0x1b1d20] },
     sea:    { name: 'Sea grey', need: { repelled: 5 }, C: 0x5f6b78, C2: 0x4f5a66, T: 0xd6d9d2, sw: [0x5f6b78, 0x4f5a66, 0xd6d9d2] },
     sand:   { name: 'Sand', need: { platforms: 10 }, C: 0xb9a171, C2: 0xa08a5c, T: 0x5a4a2c, sw: [0xb9a171, 0xa08a5c, 0x5a4a2c] },
-    black:  { name: 'Night', price: 15000, C: 0x26292d, C2: 0x1e2023, T: 0xdcae1e, sw: [0x26292d, 0x1e2023, 0xdcae1e] }
+    black:  { name: 'Night', price: 15000, C: 0x26292d, C2: 0x1e2023, T: 0xdcae1e, sw: [0x26292d, 0x1e2023, 0xdcae1e] },
+    yard:   { name: 'Yard yellow', need: { platforms: 6 }, C: 0xd2a021, C2: 0xb98a18, T: 0x1b1d20, sw: [0xd2a021, 0xb98a18, 0x1b1d20] },
+    polar:  { name: 'Polar', need: { days: 2 }, C: 0xeef0f1, C2: 0xcfd8de, T: 0x2a6f8f, sw: [0xeef0f1, 0xcfd8de, 0x2a6f8f] },
+    navy:   { name: 'Navy blue', need: { flown: 40 }, C: 0x25374d, C2: 0x1c2a3c, T: 0xdcae1e, sw: [0x25374d, 0x1c2a3c, 0xdcae1e] },
+    coast:  { name: 'Coast patrol', need: { repelled: 8 }, C: 0xe8e9e4, C2: 0xe2691c, T: 0x25374d, sw: [0xe8e9e4, 0xe2691c, 0x25374d] },
+    signal: { name: 'Signal orange', need: { flown: 80 }, C: 0xe2691c, C2: 0xc4551a, T: 0xf2f2ee, sw: [0xe2691c, 0xc4551a, 0xf2f2ee] },
+    medic:  { name: 'Medevac', need: { days: 5 }, C: 0xb32a24, C2: 0x8f211c, T: 0xf2f2ee, sw: [0xb32a24, 0x8f211c, 0xf2f2ee] },
+    sky:    { name: 'Sky blue', price: 8000, C: 0x7fa6c4, C2: 0x6890ae, T: 0xf2f2ee, sw: [0x7fa6c4, 0x6890ae, 0xf2f2ee] },
+    ivory:  { name: 'Ivory', price: 40000, C: 0xe8dccb, C2: 0x6b2a2a, T: 0xc9a23a, sw: [0xe8dccb, 0x6b2a2a, 0xc9a23a] }
   },
   camo: {
     none:      { name: 'Plain', free: true, sw: [] },
@@ -41,7 +49,12 @@ const LOOKS = {
     blotch:   { name: 'Woodland', need: { flown: 20 }, style: 'blotch', cols: [0x55604a, 0x3a4334, 0x7a7f5c], scale: 0.55, sw: [0x55604a, 0x3a4334, 0x7a7f5c] },
     splinter: { name: 'Splinter', price: 12000, style: 'splinter', cols: [0x6a737b, 0x3f474e, 0x9aa3ab], scale: 0.5, sw: [0x6a737b, 0x3f474e, 0x9aa3ab] },
     dazzle:   { name: 'Dazzle', need: { repelled: 15 }, style: 'dazzle', cols: [0x1b1d20, 0xe6e8e4, 0x5f6b78], scale: 0.45, sw: [0x1b1d20, 0xe6e8e4, 0x5f6b78] },
-    tiger:    { name: 'Tiger', need: { flown: 60 }, style: 'stripes', cols: [0xc79a3a, 0x1b1d20, 0x8a6a22], scale: 0.7, sw: [0xc79a3a, 0x1b1d20, 0x8a6a22] }
+    tiger:    { name: 'Tiger', need: { flown: 60 }, style: 'stripes', cols: [0xc79a3a, 0x1b1d20, 0x8a6a22], scale: 0.7, sw: [0xc79a3a, 0x1b1d20, 0x8a6a22] },
+    weathered: { name: 'Weathered', need: { flown: 40 }, style: 'weather', cols: [0x80503a, 0x3b4046, 0x80503a], scale: 1.1, sw: [0xb9ae8c, 0x80503a, 0x3b4046] },
+    sea:      { name: 'Sea blotch', need: { repelled: 8 }, style: 'blotch', cols: [0x4f6272, 0x35465a, 0x7f93a3], scale: 0.55, sw: [0x4f6272, 0x35465a, 0x7f93a3] },
+    desert:   { name: 'Desert', need: { platforms: 14 }, style: 'blotch', cols: [0xc4a878, 0x8a6a42, 0xd9cba6], scale: 0.5, sw: [0xc4a878, 0x8a6a42, 0xd9cba6] },
+    digital:  { name: 'Digital', need: { days: 4 }, style: 'digital', cols: [0x6f7a66, 0x3d463a, 0xa3a88c], scale: 2.2, sw: [0x6f7a66, 0x3d463a, 0xa3a88c] },
+    zebra:    { name: 'Zebra', price: 18000, style: 'stripes', cols: [0xe6e8e4, 0x1b1d20, 0xe6e8e4], scale: 0.8, sw: [0xe6e8e4, 0x1b1d20, 0xe6e8e4] }
   }
 };
 const LOOK_NEED = { platforms: n => `${n} platforms standing`, flown: n => `${n} contracts flown`, repelled: n => `${n} raids held off`, days: n => `${n} ${n === 1 ? 'day' : 'days'} of running` };

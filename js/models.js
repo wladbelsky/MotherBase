@@ -58,6 +58,7 @@ const CAMO = {
       if (K.style === 'blotch') return pick3(noise(q).add(noise(q.mul(2.3).add(7.1)).mul(0.5)).div(1.5), a, b, c, 0.45, 0.6);
       if (K.style === 'splinter') return pick3(step(0.5, fract(dot(q, vec3(0.9, 0.35, 0.5)))).add(step(0.5, fract(dot(q, vec3(-0.4, 0.6, 0.85)).add(hash(floor(q.mul(0.6))).mul(0.5))))), a, b, c, 0.5, 1.5);
       if (K.style === 'stripes') return pick3(fract(dot(q, vec3(0.75, 0.45, 0.6)).add(noise(q.mul(0.7)).mul(0.9))), a, b, c, 0.42, 0.72);
+      if (K.style === 'digital') return pick3(hash(floor(q)).mul(0.45).add(hash(floor(q.mul(0.34))).mul(0.55)), a, b, c, 0.42, 0.7);   // square patches, small over large
       if (K.style === 'dazzle') { const h = hash(floor(q.mul(0.45))), d = mix(vec3(1, 0.3, 0.2), vec3(0.2, 0.4, 1), step(0.5, h)); return mix(mix(a, b, step(0.5, fract(dot(q, d).mul(h.add(0.8))))), c, step(0.82, h)); }
       return mix(vc.mul(noise(q.mul(0.8)).mul(0.3).add(0.72)), a, smoothstep(0.62, 0.8, noise(vec3(q.x.mul(2), q.y.mul(0.35), q.z.mul(2)))).mul(0.75));   // weather: faded, streaked with rust
     };

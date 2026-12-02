@@ -78,6 +78,17 @@ test('the interface fades away while the mouse is still and comes back when it m
   expect(await wp.run(() => ({ hidden: document.getElementById('hud').hidden, on: UI.on, game: GAME.on }))).toEqual({ hidden: true, on: false, game: true });
 });
 
+test('the bottom buttons go 70 % clear when left alone and come back under the pointer', async ({ wp }) => {
+  await wp.boot(); await wp.page.mouse.move(640, 300); await wp.run(() => { CFG.hudHide = 0; });
+  const dim = () => wp.run(() => ['btns', 'view'].map(id => document.getElementById(id).classList.contains('dim')));
+  await wp.sim(15); expect(await dim()).toEqual([false, false]);
+  await wp.sim(6); expect(await dim()).toEqual([true, true]);
+  expect(await wp.run(() => { const e = document.getElementById('btns'); e.style.transition = 'none'; return getComputedStyle(e).opacity; })).toBe('0.3');
+  await wp.page.hover('#crewBtn'); expect(await wp.run(() => getComputedStyle(document.getElementById('btns')).opacity)).toBe('1');
+  await wp.sim(0.2); expect(await dim()).toEqual([false, true]);
+  await wp.page.click('#crewBtn'); await wp.page.mouse.move(640, 300); await wp.sim(30); expect(await dim(), 'a card open keeps them').toEqual([false, true]);
+});
+
 test('CREW: the departments, the roster a page at a time, a department picked, a person opened; the radio reads events out', async ({ wp }) => {
   await wp.boot();
   await wp.page.click('#crewBtn');

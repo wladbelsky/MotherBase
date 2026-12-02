@@ -86,7 +86,9 @@ test('the bottom buttons go 70 % clear when left alone and come back under the p
   expect(await wp.run(() => { const e = document.getElementById('btns'); e.style.transition = 'none'; return getComputedStyle(e).opacity; })).toBe('0.3');
   await wp.page.hover('#crewBtn'); expect(await wp.run(() => getComputedStyle(document.getElementById('btns')).opacity)).toBe('1');
   await wp.sim(0.2); expect(await dim()).toEqual([false, true]);
-  await wp.page.click('#crewBtn'); await wp.page.mouse.move(640, 300); await wp.sim(30); expect(await dim(), 'a card open keeps them').toEqual([false, true]);
+  await wp.page.mouse.move(640, 300); await wp.sim(25); expect(await dim()).toEqual([true, true]);
+  await wp.run(() => UI.open({ type: 'ops' }, 150, 400)); expect(await dim(), 'at once, before any frame').toEqual([false, false]);
+  await wp.sim(30); expect(await dim(), 'a card open keeps them').toEqual([false, false]);
 });
 
 test('CREW: the departments, the roster a page at a time, a department picked, a person opened; the radio reads events out', async ({ wp }) => {

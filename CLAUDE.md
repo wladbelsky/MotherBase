@@ -424,7 +424,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   for and how far along it is, one with a price is bought with a click.
 - **The bottom buttons step back** (the user, 2026-12-02): `#btns` and `#view` go 70 % clear (`.dim`) when the
   pointer has not been over them for `BTN_DIM` 20 s and no card or mode is open; the pointer over them brings them
-  back (CSS `:hover`, then `UI.dims` resets the count). The whole interface still fades when the mouse is still.
+  back (CSS `:hover`, then `UI.dims` resets the count); opening a card or a mode brings both groups back at once (`UI.wake`) and keeps them so while it is open. The whole interface still fades when the mouse is still.
 - Not seen on a real GPU: the patterns' look and cost at full screen (five noise lookups a pixel at most).
 
 ### Music and raids (stage 8)
@@ -581,7 +581,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=21`.
+  (WE's CEF caches aggressively). Current: `v=22`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

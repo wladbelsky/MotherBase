@@ -65,7 +65,7 @@ const UI = {
     addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
     this.el.paint.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'paint') this.close(); else { this.setMode(null); this.open({ type: 'paint', tab: 'base' }, 0, 0); } };
     this.el.away.onclick = e => { e.stopPropagation(); this.awayT = 0; this.el.away.hidden = true; };
-    this.dims = [{ el: $('btns'), t: 0, busy: () => this.mode || this.card }, { el: $('view'), t: 0 }];
+    this.dims = [{ el: $('btns'), t: 0 }, { el: $('view'), t: 0 }];
     this.welcome(GAME.away);
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
     this.refresh();
@@ -89,7 +89,7 @@ const UI = {
     if (!this.on) return;
     if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) this.el.away.hidden = true;   // counted from the first mouse movement: somebody is there to read it
     this.idle += dt; if (!this.hidden && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
-    for (const d of this.dims) { d.t = d.el.matches(':hover') || (d.busy && d.busy()) ? 0 : d.t + dt; d.el.classList.toggle('dim', d.t > BTN_DIM); }
+    for (const d of this.dims) { d.t = d.el.matches(':hover') || this.mode || this.card ? 0 : d.t + dt; d.el.classList.toggle('dim', d.t > BTN_DIM); }
     if (this.mode === 'build') for (const g of this.ghosts) g.material.opacity = 0.4 + 0.2 * Math.sin(T * 3);
     if ((this.t -= dt) <= 0) { this.t = 0.25; this.refresh(); }
   },
@@ -121,6 +121,7 @@ const UI = {
     return out;
   },
   setMode(m) {
+    if (m) this.wake();
     this.mode = m; this.close();
     for (const g of this.ghosts) { g.removeFromParent(); g.geometry.dispose(); } this.ghosts.length = 0;
     if (m === 'build') {
@@ -164,7 +165,9 @@ const UI = {
     else if (this.mode === 'build') this.open({ type: 'site', i: c.i, j: c.j }, x, y);
   },
   /* ---- cards ---- */
-  open(card, x, y) { this.card = card; this.el.card.hidden = false; this.refresh(); this.place(x, y); },
+  /* the buttons back to full at once (a card or a mode has just been opened: not a frame later) */
+  wake() { for (const d of this.dims || []) { d.t = 0; d.el.classList.remove('dim'); } },
+  open(card, x, y) { this.wake(); this.card = card; this.el.card.hidden = false; this.refresh(); this.place(x, y); },
   close() { this.card = null; this.el.card.hidden = true; },
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;

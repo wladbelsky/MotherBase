@@ -344,57 +344,60 @@ const MODULES = {
      edge is its service front — a portal crane with a boom out over it and lines down to its back, a gallery at
      shoulder height; behind: the works, stores of armour, coolant, the control room. More of each with the level. */
   framebay: { name: 'Iron Frame bay', build(g, d, lvl) {
-    // Not a rig's deck: it is built like the machine (js/frame.js) — pale faceted plate over a dark frame, lit cyan
-    // lines (IRON_LIT). Two claws arch out over the stand, the hall and the tower are cut at their corners, the deck
-    // is plated dark with guide lines running to the edge. Nothing here takes the base's paint.
-    const C = FRAME_PAL, top = Y + 26, lit = (w, h, dd, x, y, z) => box(d, w, h, dd, IRON_LIT, x, y, z);
-    stg(() => {                                              // the deck: dark plates a quadrant each, lines to the sea side, chevrons at the edge
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(d, 15.4, 0.12, 15.4, C.frame, sx * 10.6, Y + 0.06, sz * 10.6);
-      for (const sx of [-1, 1]) { deckLine(d, sx * 3.4, -18, sx * 3.4, 18.6, 0.22, 0x45e6ff, Y + 0.135); deckLine(d, sx * 17.8, 3.4, sx * 17.8, 18.6, 0.22, 0x45e6ff, Y + 0.135); }
-      for (let k = 0; k < 5; k++) for (const sx of [-1, 1]) { deckLine(d, sx * (4.6 + k * 2.6), 18.4, sx * (5.9 + k * 2.6), 16.6, 0.3, 0xdcae1e, Y + 0.135); deckLine(d, sx * (5.9 + k * 2.6), 16.6, sx * (7.2 + k * 2.6), 18.4, 0.3, 0xdcae1e, Y + 0.135); }
-    });
+    // A platform like the others — the same deck, the base's own paint (the user, 2026-12-03: the machine's look on
+    // the whole platform was too much) — with buildings no other has: two claws arching out over the stand, a hall
+    // and a tower cut at their corners, a missile store. The machine's own spares (the node 'ironparts', in ITS
+    // colours) lie about the deck only once it has been brought home: IRON shows them.
+    const top = Y + 26;
     stg(() => {                                              // the claws: two blades arching out over the machine, a yoke between them, lines down to its back
       for (const s of [-1, 1]) {
-        fPlateX(d, [[8.5, Y], [16.5, Y], [18.5, Y + 9], [31, top + 1.5], [36.5, top - 2.5], [35, top - 3.5], [29.5, top - 1.5], [15, Y + 12], [10.5, Y + 12]], 2.2, C.hull, s * 6.6, 0.3);
-        fPlateX(d, [[10.5, Y + 0.2], [15, Y + 0.2], [16.4, Y + 8.6], [13.6, Y + 10.6], [11, Y + 10.6]], 2.5, C.frame, s * 6.6, 0);
-        fPlateX(d, [[18.5, Y + 9], [31, top + 1.5], [29.8, top + 1.9], [17.6, Y + 9.6]], 0.5, C.shade, s * 6.6, 0);
-        const g1 = lit(0.18, 15.5, 0.3, s * 7.75, Y + 17, 24); g1.rotation.x = -0.705; lit(0.18, 0.3, 4.4, s * 7.75, Y + 6, 13.4); lit(0.3, 0.5, 0.5, s * 6.6, top - 3.2, 36.2);
-        strut(d, [s * 6.6, top - 3, 35.4], [s * 3.2, Y + 12.6, 34.6 + s * 1.2], 0.07, C.frame); box(d, 0.8, 1.0, 0.8, C.joint, s * 3.2, Y + 12.2, 34.6 + s * 1.2);
+        fPlateX(d, [[8.5, Y], [16.5, Y], [18.5, Y + 9], [31, top + 1.5], [36.5, top - 2.5], [35, top - 3.5], [29.5, top - 1.5], [15, Y + 12], [10.5, Y + 12]], 2.2, PAL.white, s * 6.6, 0.3);
+        fPlateX(d, [[10.5, Y + 0.2], [15, Y + 0.2], [16.4, Y + 8.6], [13.6, Y + 10.6], [11, Y + 10.6]], 2.5, PAL.dark, s * 6.6, 0);
+        fPlateX(d, [[18.5, Y + 9], [31, top + 1.5], [29.8, top + 1.9], [17.6, Y + 9.6]], 0.5, PAL.yellow, s * 6.6, 0);
+        strut(d, [s * 6.6, top - 3, 35.4], [s * 3.2, Y + 12.6, 34.6 + s * 1.2], 0.07, PAL.black); box(d, 0.8, 1.0, 0.8, PAL.yellow, s * 3.2, Y + 12.2, 34.6 + s * 1.2);
         flood(s * 6.6, top - 3.6, 35.6); redLight(s * 6.6, top + 2, 31);
       }
-      box(d, 13.2, 1.6, 2.2, C.frame, 0, top - 1.2, 29.6); fPlate(d, [[-5.4, top - 2], [5.4, top - 2], [3.6, top + 0.6], [-3.6, top + 0.6]], 2.4, C.hull, 29.6); lit(8, 0.25, 0.2, 0, top - 0.9, 30.85);
-      box(d, 13.2, 1.2, 1.6, C.frame, 0, Y + 11.2, 12.6);
+      box(d, 13.2, 1.6, 2.2, PAL.steel, 0, top - 1.2, 29.6); fPlate(d, [[-5.4, top - 2], [5.4, top - 2], [3.6, top + 0.6], [-3.6, top + 0.6]], 2.4, PAL.yellow, 29.6); for (let k = -2; k <= 2; k++) box(d, 0.9, 1.0, 2.44, PAL.black, k * 1.8, top - 1.1, 29.6);
+      box(d, 13.2, 1.2, 1.6, PAL.steel, 0, Y + 11.2, 12.6);
     }, true);
     stg(() => {                                              // the gallery at its shoulders, along the edge
-      box(d, 30, 0.3, 2.2, C.frame, 0, Y + 8, H + 1.6); railing(d, [[-15, H + 2.6], [15, H + 2.6]], Y + 8.15, C.shade); railing(d, [[-15, H + 0.6], [15, H + 0.6]], Y + 8.15, C.shade); lit(29.6, 0.16, 0.12, 0, Y + 7.8, H + 2.72);
-      for (const x of [-14, -9.6, 9.6, 14]) fPlateX(d, [[H - 2.4, Y], [H - 0.6, Y], [H + 2.6, Y + 7.9], [H + 0.6, Y + 7.9]], 0.5, C.joint, x, 0);
-      stairs(d, -17.6, Y, 9, Y + 8, H + 1.2, 1.2); fPlate(d, [[-1.3, Y + 8.1], [1.3, Y + 8.1], [0.9, Y + 8.4], [-0.9, Y + 8.4]], 3.6, C.hull, H + 4.3, 0, 0, 0);   // the brow out towards it
+      box(d, 30, 0.3, 2.2, PAL.steel, 0, Y + 8, H + 1.6); railing(d, [[-15, H + 2.6], [15, H + 2.6]], Y + 8.15); railing(d, [[-15, H + 0.6], [15, H + 0.6]], Y + 8.15);
+      for (const x of [-14, -9.6, 9.6, 14]) fPlateX(d, [[H - 2.4, Y], [H - 0.6, Y], [H + 2.6, Y + 7.9], [H + 0.6, Y + 7.9]], 0.5, PAL.steel, x, 0);
+      stairs(d, -17.6, Y, 9, Y + 8, H + 1.2, 1.2); box(d, 2.4, 0.25, 3.6, PAL.yellow, 0, Y + 8.2, H + 4.3);            // the brow out towards it
+      for (const x of [-12, 12]) flood(x, Y + 9.6, H + 2.6);
+      for (let k = 0; k < 5; k++) for (const sx of [-1, 1]) { deckLine(d, sx * (4.6 + k * 2.6), 18.4, sx * (5.9 + k * 2.6), 16.6, 0.3, 0xdcae1e, Y + 0.012); deckLine(d, sx * (5.9 + k * 2.6), 16.6, sx * (7.2 + k * 2.6), 18.4, 0.3, 0xdcae1e, Y + 0.012); }   // chevrons at the edge
     }, true);
     stg(() => {                                              // the hall: a faceted shell, its door to the walkway
-      fPlateX(d, [[-17.6, Y], [-4.4, Y], [-4.4, Y + 5.2], [-6.8, Y + 8.6], [-15.2, Y + 8.6], [-17.6, Y + 5.2]], 13.4, C.hull, -11.2, 0.35);
-      fPlateX(d, [[-16.8, Y + 5.6], [-5.2, Y + 5.6], [-7.2, Y + 8.9], [-14.8, Y + 8.9]], 6, C.shade, -11.2, 0.2);
-      box(d, 0.3, 5.4, 7.2, C.frame, -4.42, Y + 2.7, -11); for (let k = 1; k < 5; k++) box(d, 0.34, 0.08, 7.2, C.joint, -4.42, Y + k * 1.08, -11); lit(0.2, 0.22, 7.6, -4.3, Y + 5.75, -11);
-      for (const z of [-15.4, -6.6]) lit(0.2, 3.4, 0.2, -4.3, Y + 2.4, z);
-      for (let k = 0; k < 3; k++) fPlate(d, [[-16, Y + 8.6], [-14.6, Y + 10.2], [-13.2, Y + 8.6]], 1.6, C.joint, -14 + k * 3, k * 3.2, 0, 0);   // vents on the roof
+      fPlateX(d, [[-17.6, Y], [-4.4, Y], [-4.4, Y + 5.2], [-6.8, Y + 8.6], [-15.2, Y + 8.6], [-17.6, Y + 5.2]], 13.4, PAL.white, -11.2, 0.35);
+      fPlateX(d, [[-16.8, Y + 5.6], [-5.2, Y + 5.6], [-7.2, Y + 8.9], [-14.8, Y + 8.9]], 6, PAL.steel, -11.2, 0.2);
+      box(d, 0.3, 5.4, 7.2, PAL.black, -4.42, Y + 2.7, -11); for (let k = 1; k < 5; k++) box(d, 0.34, 0.08, 7.2, PAL.dark, -4.42, Y + k * 1.08, -11); box(d, 0.3, 0.4, 7.8, PAL.yellow, -4.36, Y + 5.75, -11);
+      for (let k = 0; k < 3; k++) fPlate(d, [[-16, Y + 8.6], [-14.6, Y + 10.2], [-13.2, Y + 8.6]], 1.6, PAL.dark, -14 + k * 3, k * 3.2, 0, 0);   // vents on the roof
+      for (let k = 0; k < 4; k++) box(d, 1.4, 0.8, 0.12, k % 2 ? WIN_DARK() : WIN_LIT, -15.5 + k * 2.8, Y + 4, -17.66);
       flood(-4, Y + 7, -15.5); flood(-4, Y + 7, -6.5);
     });
     stg(() => {                                              // the tower: it looks out at the machine
-      fPlate(d, [[-16, Y], [-9, Y], [-9.8, Y + 6.8], [-8.2, Y + 8.4], [-8.2, Y + 10.6], [-9.6, Y + 11.6], [-15.4, Y + 11.6], [-16.8, Y + 10.6], [-16.8, Y + 8.4], [-15.2, Y + 6.8]], 7, C.hull, 8.6, 0, 0, 0.3);
-      box(d, 8.9, 1.25, 7.1, WIN_LIT, -12.5, Y + 9.5, 8.6); box(d, 7.6, 1.25, 7.3, WIN_LIT, -12.5, Y + 9.5, 8.6); fPlate(d, [[-15.6, Y + 11.6], [-9.4, Y + 11.6], [-10.8, Y + 12.5], [-14.2, Y + 12.5]], 5, C.frame, 8.6);
-      lit(0.2, 6, 0.2, -9.1, Y + 3.4, 12.2); lit(0.2, 6, 0.2, -15.9, Y + 3.4, 12.2);
-      for (const s of [-1, 1]) fPlate(d, [[-12.9, Y + 12.4], [-16.6, Y + 17.4], [-13.6, Y + 13.2]], 0.16, C.shade, 8.6 + s * 1.4, 0, 0, 0); redLight(-16.4, Y + 17.6, 8.6);
+      fPlate(d, [[-16, Y], [-9, Y], [-9.8, Y + 6.8], [-8.2, Y + 8.4], [-8.2, Y + 10.6], [-9.6, Y + 11.6], [-15.4, Y + 11.6], [-16.8, Y + 10.6], [-16.8, Y + 8.4], [-15.2, Y + 6.8]], 7, PAL.white, 8.6, 0, 0, 0.3);
+      box(d, 8.9, 1.25, 7.1, WIN_LIT, -12.5, Y + 9.5, 8.6); box(d, 7.6, 1.25, 7.3, WIN_LIT, -12.5, Y + 9.5, 8.6); fPlate(d, [[-15.6, Y + 11.6], [-9.4, Y + 11.6], [-10.8, Y + 12.5], [-14.2, Y + 12.5]], 5, PAL.dark, 8.6);
+      strut(d, [-14.6, Y + 12.5, 7], [-14.6, Y + 17, 7], 0.07, PAL.white); box(d, 1.3, 0.18, 0.3, PAL.dark, -14.6, Y + 15.8, 7); redLight(-14.6, Y + 17.2, 7);
       if (lvl >= 2) radar(g, -11.6, Y + 13.1, 8.6, 2.8);
     });
-    stg(() => {                                              // stores: its cells, spare armour on a rack, a spare blade
-      for (const [cx, cz] of lvl >= 3 ? [[16, -15.5], [16, -11.2], [12, -15.8]] : [[16, -15.5], [16, -11.2]]) { cyl(d, 1.5, 1.7, 5.4, 14, C.frame, cx, Y + 2.7, cz); for (let k = 0; k < 3; k++) cyl(d, 1.62, 1.62, 0.22, 14, IRON_LIT, cx, Y + 1.2 + k * 1.5, cz); cyl(d, 1.0, 1.5, 0.8, 14, C.joint, cx, Y + 5.8, cz); }
-      pipeRun(d, [[16, Y + 0.5, -9.4], [16, Y + 0.5, -6.4], [16, Y - 1.2, -6.4]], 0.2, C.joint); pipeRun(d, [[8.9, Y - 1.2, 10.6], [8.9, Y + 0.5, 10.6], [8.9, Y + 0.5, 12.2]], 0.2, C.joint);   // power: down through the deck, up again at a claw
-      for (let k = 0; k < 2 + lvl; k++) { const m = box(d, 5.2, 0.35, 3.0, k % 2 ? C.hull : C.shade, 9.5 + (k % 2) * 0.6, Y + 2.2 + k * 0.5, -13.2); m.rotation.z = 0.5; }
-      for (const s of [-1, 1]) strut(d, [8.2, Y, -13.2 + s * 1.2], [11.6, Y + 4.4, -13.2 + s * 1.2], 0.14, C.joint);
-      prism(d, [[5.2, -8.6], [12.4, -7.6], [5.6, -6.4]], Y + 0.4, 0.9, C.hull); box(d, 8, 0.3, 3.2, C.joint, 8.6, Y + 0.25, -7.6);
-      box(d, 3.4, 2.6, 2.6, C.joint, 5.4, Y + 1.3, -16.5); lit(3.0, 0.2, 0.1, 5.4, Y + 2.0, -15.15); forklift(d, 6.4, Y, -4.2, 2.8); drums(d, 17.2, Y, 4.6, 4, PAL.blue); reel(d, 4.6, Y, 8.4, 1.2, 0.2);
-      if (lvl >= 2) { crane(g, 14, Y, 8.4, 22, C.shade); pipeStack(d, 12.6, Y, 4.4, 6, 3, C.shade); }
-      if (lvl >= 3) { for (let k = 0; k < 6; k++) { box(d, 0.9, 0.9, 5.2, C.hull, 10.6 + (k % 3) * 1.05, Y + 0.6 + Math.floor(k / 3) * 1.0, 16.0); box(d, 0.7, 0.7, 0.5, 0x8c2a22, 10.6 + (k % 3) * 1.05, Y + 0.6 + Math.floor(k / 3) * 1.0, 18.7); }   // reloads for its pod
-        lampPost(d, 18.6, Y, -3.6, 5); lampPost(d, -18.6, Y, 3.6, 5); }
+    stg(() => {                                              // the missile store: a magazine behind blast walls, the rounds on racks by it
+      box(d, 6.4, 3.2, 5, PAL.olive, 8, Y + 1.6, -15.2); box(d, 6.8, 0.4, 5.4, PAL.dark, 8, Y + 3.4, -15.2); box(d, 2.4, 2.4, 0.14, PAL.black, 8, Y + 1.2, -12.66); box(d, 2.8, 0.3, 0.2, PAL.yellow, 8, Y + 2.6, -12.6);
+      box(d, 0.6, 2.6, 6.4, PAL.sand, 3.9, Y + 1.3, -15); box(d, 0.6, 2.6, 6.4, PAL.sand, 12.1, Y + 1.3, -15); crossMark(d, 8, Y + 3.63, -15.2, 0.9, 0xb5412d);
+      for (let r = 0; r < lvl; r++) {                          // a rack a level: six rounds, their noses red
+        const rz = -9.6 + r * 2.6; for (const sx of [-1, 1]) { box(d, 0.25, 2.3, 0.25, PAL.steel, 8 + sx * 3.6, Y + 1.15, rz); box(d, 0.25, 0.2, 1.9, PAL.steel, 8 + sx * 3.6, Y + 0.1, rz); }
+        for (let k = 0; k < 6; k++) { const my = Y + 0.55 + Math.floor(k / 3) * 0.85, mz = rz - 0.62 + (k % 3) * 0.62; hcyl(d, 0.27, 5.6, PAL.white, 7.7, my, mz, 0, 10); const n = cyl(d, 0.03, 0.27, 0.9, 10, PAL.red, 10.95, my, mz); n.rotation.z = -Math.PI / 2; box(d, 0.5, 0.62, 0.06, PAL.dark, 5.1, my, mz); }
+      }
+      tankV(d, 16.4, Y, -15.5, 1.4, 5, PAL.white); tankV(d, 16.4, Y, -11.6, 1.4, 5, PAL.teal); pipeRun(d, [[16.4, Y + 0.5, -9.9], [16.4, Y + 0.5, -8.4], [16.4, Y - 1.2, -8.4]], 0.18, PAL.teal);   // coolant: down through the deck
+      forklift(d, 15.4, Y, -4.6, 2.8); drums(d, 17.6, Y, 4.4, 4, PAL.blue); reel(d, 4.6, Y, 8.4, 1.2, 0.2);
+      if (lvl >= 2) crane(g, 15.6, Y, 14.6, 20, PAL.orange);
+      if (lvl >= 3) { lampPost(d, 18.6, Y, -3.6, 5); lampPost(d, -18.6, Y, 3.6, 5); box(d, 3.2, 2.4, 2.4, PAL.green, 11.4, Y + 1.2, 16.6); }
+      // the machine's spares, in its own colours: hidden until it is at the base (IRON.update shows the node)
+      const C = FRAME_PAL, sp = node(g, 'ironparts', 0, 0, 0, true); sp.visible = false;
+      box(sp, 8.4, 0.3, 3.4, PAL.dark, 11.6, Y + 0.15, 5.6); prism(sp, [[7.8, 4.4], [15.4, 5.6], [8.2, 6.8]], Y + 0.3, 1.0, C.hull); prism(sp, [[8.6, 5.0], [11.6, 5.5], [8.8, 6.2]], Y + 1.3, 0.25, C.shade);   // a spare forearm blade on its pallet
+      for (let k = 0; k < 3; k++) { const m = box(sp, 4.6, 0.4, 2.8, k % 2 ? C.shade : C.hull, 9.6 + k * 0.45, Y + 2.0 + k * 0.55, 10.6); m.rotation.z = 0.55; } for (const s of [-1, 1]) strut(sp, [8.2, Y, 10.6 + s * 1.1], [11.2, Y + 4.2, 10.6 + s * 1.1], 0.14, PAL.steel);   // chest plates on a rack
+      prism(sp, [[13.2, 8.6], [17.4, 9.4], [17.0, 11.4], [13.6, 11.8]], Y + 0.25, 0.5, C.hull); prism(sp, [[13.8, 9.2], [16.2, 9.7], [16.0, 10.9], [14, 11.2]], Y + 0.75, 0.3, C.frame); box(sp, 4.6, 0.25, 3.6, PAL.dark, 15.3, Y + 0.125, 10.2);   // a shin plate lying flat
+      fPlate(sp, [[10.4, Y + 0.3], [13.2, Y + 0.3], [14.4, Y + 1.2], [12.2, Y + 2.3], [10.2, Y + 1.9]], 1.9, C.hull, 2.9); cyl(sp, 0.9, 0.9, 0.6, 12, C.joint, 16.6, Y + 0.3, 7.4); cyl(sp, 0.9, 0.9, 0.6, 12, C.joint, 16.9, Y + 0.9, 7.6);   // a head's shell, joint rings
     });
   } }
 };

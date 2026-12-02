@@ -41,7 +41,6 @@ const flood = (x, y, z) => KIT.flood.push([x, y, z, 0xffdfae]), redLight = (x, y
    baked into vertex colours (userData.own). */
 const WIN_LIT = new THREE.MeshPhongMaterial({ color: 0x14202c, emissive: 0x000000, shininess: 70, specular: 0x7090b0, flatShading: true });
 WIN_LIT.userData = { shared: true, own: true };
-const IRON_LIT = new THREE.MeshBasicMaterial({ color: 0x45e6ff, fog: false }); IRON_LIT.userData.shared = true;   // the lit lines of the Iron Frame's bay (one material: they merge)
 const WIN_DARK = () => M(PAL.glass, { shininess: 70, specular: 0x7090b0 });
 
 /* a horizontal cylinder along x (ax 0) or z (ax 2) */

@@ -54,7 +54,8 @@ const IRON = {
   splash(x, z, n, r) { for (let k = 0; k < n; k++) { const a = Math.random() * TAU, v = rand(0.5, 1) * r; FX.foam.emit(x + Math.cos(a) * rand(0, 2.5), z + Math.sin(a) * rand(0, 2.5), Math.cos(a) * v, Math.sin(a) * v, rand(2.5, 6)); } },
   update(dt) {
     if (GAME.on) { const n = this.seen == null ? 0 : GAME.evN - this.seen; this.seen = GAME.evN; if (n > 0 && GAME.events.slice(-Math.min(n, GAME.events.length)).some(e => e.type === 'frame')) this.arrive = true; }   // it has just been brought home: it will walk in
-    const B = this.bay(), want = B && this.here() ? (GAME.on ? GAME.S.look.frame : 'stock') : null;
+    const B = this.bay(); if (B) { if (B.parts === undefined) B.parts = B.group.getObjectByName('ironparts') || null; if (B.parts) B.parts.visible = this.here(); }   // its spares lie about the bay once it is home
+    const want = B && this.here() ? (GAME.on ? GAME.S.look.frame : 'stock') : null;
     if (!want) { this.drop(); return; }
     if (this.g && this.skin !== want) { const keep = { mode: this.mode, trip: this.trip, s: this.s }; this.drop(); this.make(want); Object.assign(this, keep); }
     if (!this.g) { this.make(want); this.mode = 'stand'; this.rest = rand(40, 90); this.s = 0; this.seed = (B.i * 7919) ^ (B.j * 104729) ^ 0x51ed27; }

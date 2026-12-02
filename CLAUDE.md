@@ -464,11 +464,13 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   on. **strike**: a swat with the right arm. Tested in `tests/frame.spec.js`; sheets `-g "frame "`.
 - **The Iron Frame in the game.** `framebay` (one only, `pier: true` like the dock: its +z side is kept to the sea —
   `DEFS[key].pier` is what `canBuild`, the BUILD sites and `linkBase` read now; 150 k / 950 k / 5 M, asks for Command
-  3 and a Workshop 2). **Its look is the machine's, not a rig's** (the user: more unique): pale faceted plate over a
-  dark frame with lit cyan lines (`IRON_LIT`, one shared material), a dark-plated deck with guide lines and chevrons
-  to the sea side, two claws arching out over the stand with a yoke between them, a gallery at its shoulders, a
-  faceted hall, a tower that looks out at it, power cells with lit rings, spare armour. It takes none of the base's
-  paint (`FRAME_PAL` colours). Three more special contracts once it stands (Iron Rumour, Clear Water, Iron Tide —
+  3 and a Workshop 2). **A platform like the others with buildings no other has** (the user, 2026-12-03, after a bay done wholly in
+  the machine's look — dark deck, cyan lines — was turned down: "give it back the look of the other platforms, just
+  put unique buildings on it"): the base's deck and paint (`PAL`), two claws arching out over the stand with a yoke
+  between them, a gallery at its shoulders, a faceted hall, a tower cut at its corners, **a missile store** (a
+  magazine behind blast walls, a rack of six rounds a level). **The machine's spares lie about the deck only once it
+  is home**: the node `ironparts` (a forearm blade, chest plates, a shin plate, a head's shell — in `FRAME_PAL`
+  colours), hidden when built, shown by `IRON.update`. Three more special contracts once it stands (Iron Rumour, Clear Water, Iron Tide —
   `need: { framebay: 1, … }`); the last has `frame: true`: `S.frame.home` (`SIM_V` 8, `MIGRATE[7]`), event `frame`.
   From then on `SIM.frameGuard` adds the bay's `frame` (6 / 9 / 13) to `defence` — nothing while the bay is knocked
   out — and the rating counts 300. It cannot be lost.
@@ -706,7 +708,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=28`.
+  (WE's CEF caches aggressively). Current: `v=29`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

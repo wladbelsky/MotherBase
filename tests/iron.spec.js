@@ -10,9 +10,11 @@ const see = wp => wp.run(() => { if (!IRON.g) return null; const g = IRON.g; g.u
 test('no machine until it has been brought home; then it stands off its bay, walks the row over and under the gangways, and comes back', async ({ wp }) => {
   await wp.boot(); await base(wp); await wp.sim(1);
   expect(await see(wp), 'the bay alone: an empty cradle').toBe(null);
+  const parts = () => wp.run(() => { const n = IRON.bay().group.getObjectByName('ironparts'); return !!n && n.visible; });
+  expect(await parts(), 'none of its spares lie about before it is here').toBe(false);
   expect(await wp.run(() => [SIM.lookState(GAME.S, 'frame', 'stock'), GAME.cmd('setLook', 'frame', 'stock').ok])).toEqual([{ open: false, why: 'hidden' }, false]);
   await wp.run(() => { GAME.S.frame.home = true; }); await wp.sim(1);
-  let v = await see(wp); expect([v.mode, v.x, v.z]).toEqual(['stand', -76, 34]); expect(v.top).toBeGreaterThan(36); expect(v.low).toBeCloseTo(-14, 0);
+  let v = await see(wp); expect([v.mode, v.x, v.z]).toEqual(['stand', -76, 34]); expect(await parts()).toBe(true); expect(v.top).toBeGreaterThan(36); expect(v.low).toBeCloseTo(-14, 0);
   const geo = await wp.run(() => { __t.render(); return renderer.info.memory.geometries; }), nav = await wp.run(() => NAV_MATS.length);
   expect(await wp.run(() => IRON.plan(IRON.bay(), 1).map(k => k === 'walk' ? 'walk' : 'gang')), 'two gangways, then a platform with nothing across').toEqual(['gang', 'gang', 'walk']);
   expect(await wp.run(() => IRON.go(1))).toBe(true);

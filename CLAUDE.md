@@ -261,6 +261,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   gangways and `BOUNDS` (the camera's target and frame height). **The dock's pier takes its +z side**: no gangway
   there (stage 4 must not offer that site). The command platform carries the base's first small well (`o.well`).
 - **Weather** (`CFG.weather`, default `auto`: starts clear, a new kind every 8–20 min, a storm lasts 3–6 min; `CFG.weatherInt` %). Hooks: `updateEnvironment` → `WEATHER.apply` / `capture`; `step` → `WAVE.amp = waves × WEATHER.waveMul` (capped at `WAVE_MAX` 3.2: the dock's pier, 5.5 m, stays above the crests) and `WEATHER.update`; `updatePlatform` reads `WEATHER.windK` (the flares lean) and `foamK` (spray off the legs; in a rough sea the whitecaps are put on the crests). The sea state fades over ~12 s × a few, the light in 2.5 s. The water's colour follows the wave height (`colorNode` in `buildWater`), so a swell reads under a flat sky. Moored boats are dynamic nodes `ship` and ride the waves. Weather harms nothing. The tests boot with `weather=off` unless they ask.
+- **The walkways stay clear**: two aisles (`AISLE` 4 m, painted by `platformBase`) run from gate to gate along the x and the z axis. A module puts nothing on the deck within 2 m of either axis; what must cross goes overhead (a pipe rack, `skyBridge` between blocks, a raised helideck, catwalks). Buildings sit a quadrant each. `modules.spec.js` checks every module and level with rays. **Pipes go somewhere**: `pipeRun` (a polyline with joints) from one thing to another or down through the deck, never a loose length.
 - Test layouts: `?base=demo&lvl=2` (every module), `?base=row:rig` (one module, levels 1–3), `?base=one:dock&lvl=3`.
 - **Reuse from `../CarrierWallpaper`**: the water (`WAVE` / `waveH` / `waveNodes` in `js/core.js`, `buildWater` in
   `js/main.js`), `Foam`, `Splashes`, `GLOW`, `SpriteFX`, `Tracers` (`js/effects.js`), the weather (`js/weather.js`),
@@ -290,7 +291,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=4`.
-- Personal git identity in this repo (`wladbelsky`, set locally). No remote yet. Commits and pushes only when asked.
+  (WE's CEF caches aggressively). Current: `v=5`.
+- Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

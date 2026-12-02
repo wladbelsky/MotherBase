@@ -7,7 +7,7 @@ const PAL = { leg: 0xd2a021, splash: 0x4a4638, steel: 0x6c737b, deck: 0x7d838a, 
   orange: 0xe2691c, green: 0x2c6a52, pipe: 0x9ea4aa, yellow: 0xdcae1e, rust: 0x80503a, glass: 0x14202c, black: 0x1b1d20,
   olive: 0x59603f, sand: 0xb9ae8c, blue: 0x2f5f8a, teal: 0x2a8f7a };
 const DECK_HALF = 20, MAIN_Y = 24, CELLAR_Y = 17, GRID = 76;
-const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], GATE_W = 3.2;   // a platform's sides (+x, −x, +z, −z); the gangway's gate
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], GATE_W = 3.2, AISLE = 4;   // a platform's sides (+x, −x, +z, −z); the gangway's gate; the walkways' width
 /* lifeboat stations along a side, clear of the gangway that may land in its middle */
 const BOAT_Z = [6.8, 15.2, -6.8, -15.2];
 const KIT = { root: null, flood: [], red: [], green: [], flares: [], pads: [] };
@@ -23,6 +23,10 @@ const WIN_DARK = () => M(PAL.glass, { shininess: 70, specular: 0x7090b0 });
 function hcyl(p, r, L, c, x, y, z, ax, seg) { const m = cyl(p, r, r, L, seg || 10, c, x, y, z); if (ax === 2) m.rotation.x = Math.PI / 2; else m.rotation.z = Math.PI / 2; return m; }
 function ball(p, r, c, x, y, z) { const m = shade(new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), mm(c))); m.position.set(x, y, z); p.add(m); return m; }
 
+/* A pipe along a polyline [[x, y, z], …] with a joint at every bend: it starts and ends at something */
+function pipeRun(p, pts, r, c) {
+  for (let i = 0; i + 1 < pts.length; i++) { strut(p, pts[i], pts[i + 1], r, c, 6); if (i) ball(p, r * 1.25, c, pts[i][0], pts[i][1], pts[i][2]); }
+}
 /* A square truss from a to b ([x, y, z]), w0 wide at a and w1 at b, n bays; chords of radius r */
 const _lx = new V3(1, 0, 0), LAT_C = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
 function lattice(p, a, b, w0, w1, c, n, r) {
@@ -168,16 +172,17 @@ function gantry(p, x, y, z, span, len, h) {
 }
 
 /* A drilling derrick on its drill floor: base w wide at (x, y, z), h tall. Conductors run down into the sea. */
-function derrick(p, x, y, z, w, h) {
+function derrick(p, x, y, z, w, h, side) {   // side: where the driller's cabin stands (−1: −x, the default), the pipe rack opposite
+  side = side || -1;
   box(p, w + 2, 3.2, w + 2, PAL.steel, x, y + 1.6, z); box(p, w + 2.6, 0.3, w + 2.6, PAL.dark, x, y + 3.35, z);
   railing(p, rect(x, z, w + 2.4, w + 2.4), y + 3.5);
   lattice(p, [x, y + 3.5, z], [x, y + 3.5 + h, z], w, 2.2, PAL.red, Math.round(h / 4), 0.17);
   box(p, 3.4, 0.3, 3.4, PAL.dark, x, y + 3.5 + h, z); box(p, 2.0, 1.6, 2.0, PAL.steel, x, y + 4.4 + h, z);   // crown block
   box(p, 3.0, 0.25, 3.0, PAL.dark, x + 0.4, y + 3.5 + h * 0.62, z);                                          // monkey board
   strut(p, [x, y + 3.5 + h, z], [x, y + 9, z], 0.09, PAL.black); box(p, 1.0, 1.8, 1.0, PAL.yellow, x, y + 8.5, z);   // travelling block
-  box(p, 4.0, 2.6, 3.0, PAL.white, x - w / 2 - 2.6, y + 1.3, z + 1.5);                                       // driller's cabin
+  box(p, 4.0, 2.6, 3.0, PAL.white, x + side * (w / 2 + 2.6), y + 1.3, z + 1.5);                                       // driller's cabin
   for (let i = 0; i < 6; i++) cyl(p, 0.34, 0.34, y + 14, 8, PAL.rust, x - 1.2 + (i % 3) * 1.2, (y - 14) / 2, z - 0.6 + Math.floor(i / 3) * 1.2);
-  for (let i = 0; i < 7; i++) hcyl(p, 0.11, w + 1.2, PAL.rust, x + w / 2 + 2.2, y + 0.3 + (i % 2) * 0.22, z - 2.4 + i * 0.3, 2, 6);   // pipe on the rack
+  for (let i = 0; i < 7; i++) hcyl(p, 0.11, w + 1.2, PAL.rust, x - side * (w / 2 + 2.2), y + 0.3 + (i % 2) * 0.22, z - 2.4 + i * 0.3, 2, 6);   // pipe on the rack
   redLight(x, y + 5.7 + h, z); flood(x, y + 3.5 + h * 0.4, z); flood(x, y + 3.5 + h * 0.75, z); flood(x - w / 2, y + 4.2, z + w / 2);
 }
 
@@ -361,6 +366,12 @@ function platformBase(g) {
   stairs(cellar, H - 1.2, CELLAR_Y, -4, MAIN_Y, 5, 1.4);
   const main = node(g, 'main');
   deckSlab(main, H * 2, H * 2, MAIN_Y);
+  // the walkways: from every gate to the middle, AISLE wide — **a module keeps them clear** (nothing standing on the
+  // deck within AISLE / 2 of either axis; what crosses them goes overhead)
+  for (const [a, b] of [[1, 0], [0, 1]]) {
+    deckLine(main, -a * H, -b * H, a * H, b * H, AISLE - 0.6, 0x6f767d, MAIN_Y + 0.008);
+    for (const s of [-1, 1]) deckLine(main, -a * H + b * s * (AISLE / 2 - 0.3), -b * H + a * s * (AISLE / 2 - 0.3), a * H + b * s * (AISLE / 2 - 0.3), b * H + a * s * (AISLE / 2 - 0.3), 0.16, 0xd8b020, MAIN_Y + 0.012);
+  }
   // the rail leaves a gate in the middle of each side; the nodes 'gate0'…'gate3' (dynamic, in the order of SIDES)
   // close it and are hidden where a gangway lands (linkBase)
   SIDES.forEach(([sx, sz], k) => {

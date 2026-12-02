@@ -29,6 +29,26 @@ test('every module builds at its three levels with a sane model', async ({ wp })
   }
 });
 
+test('the walkways from gate to gate are clear on every module at every level', async ({ wp }) => {
+  await wp.boot();
+  const blocked = await wp.run(() => {
+    const out = [], rc = new THREE.Raycaster(), o = new V3(), dir = new V3();
+    for (const k of MODULE_KEYS) for (const l of [1, 2, 3]) {
+      const P = buildPlatform(k, l, {}); P.group.updateMatrixWorld(true);
+      const meshes = []; P.group.traverse(n => { if (n.isMesh && !/^gate/.test(n.name) && !(n.parent && /^gate/.test(n.parent.name))) meshes.push(n); });
+      for (const along of ['x', 'z']) for (const off of [-1.7, -0.8, 0, 0.8, 1.7]) for (const h of [0.4, 1.2, 2.1]) {
+        if (along === 'x') { o.set(-19.6, MAIN_Y + h, off); dir.set(1, 0, 0); } else { o.set(off, MAIN_Y + h, -19.6); dir.set(0, 0, 1); }
+        rc.set(o, dir); rc.far = 39.2;
+        const hit = rc.intersectObjects(meshes, false)[0];
+        if (hit) { out.push(`${k} L${l}: the ${along} walkway is blocked at ${hit.point.x.toFixed(1)}, ${(hit.point.y - MAIN_Y).toFixed(1)}, ${hit.point.z.toFixed(1)}`); break; }
+      }
+      disposePlatform(P);
+    }
+    return out;
+  });
+  expect(blocked).toEqual([]);
+});
+
 test('a base of every module runs and renders; rebuilding it leaks nothing', async ({ wp }) => {
   await wp.boot({ query: '?base=demo&lvl=3' });
   await wp.sim(10);

@@ -51,7 +51,7 @@ const RAID = {
   start() {
     const r = GAME.cmd('raidWave', Date.now()); if (!r.ok) return;
     GAME.cmd('raidAlert', true);
-    RADIO.say(`Raid alert — ${r.n} contacts inbound. Flights are held.`);
+    RADIO.say(`Raid alert — ${r.n} contacts inbound. Flights go out hot.`);
     this.plan = r; this.pend = r.loss || null; if (this.pend) GAME.sync();   // veiled until it is seen to land
     this.phase = 'wave'; this.t = 0; this.fired = false; this.tB = rand(16, 26); this.stats.waves++;
     const near = PLATFORMS.filter(P => P.stage == null).sort((a, b) => a.group.position.distanceToSquared(CAM_TGT) - b.group.position.distanceToSquared(CAM_TGT)).slice(0, 4);
@@ -88,7 +88,7 @@ const RAID = {
     this.fly(dt);
   },
   wave(dt, armed) {
-    this.t += dt; const over = this.t >= RAID_LEN || !armed, guns = this.guns().length > 0;
+    this.t += dt; const over = this.t >= RAID_LEN || !armed, guns = this.guns().length > 0 || HELIS.list.some(V => V.ph === 'cap' || V.cap);
     for (const e of this.list) {
       e.t += dt;
       if (e.st === 'in' || e.st === 'orbit' || e.st === 'out') {
@@ -141,10 +141,21 @@ const RAID = {
     if (band === 'low') { this.lastLow = AUD.t; this.volley(k); if (k > 1.9) this.salvo(); }
     else if (band === 'mid') this.incoming();
   },
+  /* the attack helicopters up over the base fire with the turrets: a burst from the nose at the nearest raider */
+  gunships(live) {
+    for (const V of HELIS.list) {
+      if (V.ph !== 'cap') continue;
+      let e = null, bd = 260 * 260; for (const x of live) { const d = x.g.position.distanceToSquared(V.g.position); if (d < bd) { bd = d; e = x; } } if (!e) continue;
+      _rp.copy(V.g.position).setY(V.g.position.y + 0.8); _rv.copy(e.g.position).sub(_rp); const d = _rv.length(); _rv.multiplyScalar(1 / d); _rp.addScaledVector(_rv, 5);
+      for (let n = 0; n < 3; n++) { _rq.copy(_rv).multiplyScalar(300); _rq.x += rand(-5, 5); _rq.y += rand(-3, 3); _rq.z += rand(-5, 5); FX.tracers.spawn(_rp, _rq, { life: d / 300, len: 7, w: 0.3, color: 0xffd070 }); }
+      this.stats.shots++; if (Math.random() < 0.6) { this.hurt(e, 1); FX.flame.spawn(e.g.position, { s0: 1.6, s1: 0.4, life: 0.18, a0: 0.9, color: 0xffc070 }); }
+    }
+  },
   guns() { const out = []; for (const P of PLATFORMS) if (!P.down && P.stage == null) for (const t of P.turrets) out.push({ P, t }); return out; },
   /* every turret that has a raider within reach lays on the nearest and fires a burst */
   volley(k) {
     const live = this.alive(); if (!live.length) return;
+    this.gunships(live);
     for (const { P, t } of this.guns()) {
       _rp.set(P.group.position.x + t.node.position.x, t.node.position.y + 1.4, P.group.position.z + t.node.position.z);
       let e = null, bd = 320 * 320; for (const x of live) { const d = x.g.position.distanceToSquared(_rp); if (d < bd) { bd = d; e = x; } } if (!e) continue;

@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 
 function load() {
   const src = ['sim', 'ops', 'staff', 'xo', 'threat', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE })', { btoa, atob, escape, unescape });
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -556,9 +556,32 @@ test('a module knocked out gives nothing until it is repaired; a hit helicopter 
   const l = SIM.raidLoss(H, T0, []); expect(l).toMatchObject({ type: 'heli', heli: 'light', paid: 100 }); expect(H.res.money).toBe(0);
   const h = H.helis[0]; expect([h.st, h.hit]).toEqual(['repair', true]); expect(h.t).toBe(1440); expect(HELI_PRICE.light).toBe(300);
   SIM.tick(H, 1445); expect([h.st, h.hit]).toEqual(['ready', undefined]);
-  // the alert: nothing new takes off, by hand or by the dispatcher; coming back clears it
-  const A = SIM.create(T0, 6); A.res.fuel = 500; SIM.raidAlert(A, true);
-  expect(SIM.dispatch(A, A.helis[0].id, A.board[0].id).why).toBe('alert'); expect(SIM.tick(A, 60).filter(e => e.type === 'launch')).toEqual([]);
-  SIM.raidAlert(A, false); expect(SIM.tick(A, 10).filter(e => e.type === 'launch').length).toBe(1);
-  SIM.raidAlert(A, true); SIM.resume(A, T0 + 3600e3); expect(A.raid.alert).toBe(false);
+  // coming back clears the alert
+  const A = SIM.create(T0, 6); SIM.raidAlert(A, true); SIM.resume(A, T0 + 3600e3); expect(A.raid.alert).toBe(false);
+});
+
+test('under a raid flights go out a quarter quicker and may be hit, within the same daily budget; the attack helicopter stays', () => {
+  const { SIM, RAID_RUSH, RAID_FLAK } = load(), S = quiet(SIM, 14), h = S.helis[0];
+  const c = { id: 1, kind: 'supply', min: 10, fuel: 16, chance: 0.9, reward: { mat: 30 } };
+  const t0 = SIM.sortie(S, { type: 'medium' }, c); SIM.raidAlert(S, true); const t1 = SIM.sortie(S, { type: 'medium' }, c);
+  expect(RAID_RUSH).toBe(0.75); expect(t1.time).toBe(450); expect(t0.time).toBe(600); expect(t1.reward).toEqual(t0.reward); expect(t1.fuel).toBe(t0.fuel);
+  expect(SIM.canDispatch(S, 99, 1).why).toBe('unknown');
+  S.helis.push({ id: 77, type: 'attack', i: 0, j: 0, slot: 5, st: 'ready', t: 0, c: null }); S.board.push({ id: 900, kind: 'cash', min: 5, fuel: 1, chance: 0.9, reward: { money: 10 }, exp: 1e12 });
+  expect(SIM.canDispatch(S, 77, 900).why, 'it stays to defend').toBe('alert'); SIM.raidAlert(S, false); expect(SIM.canDispatch(S, 77, 900).ok).toBe(true); S.helis.pop();
+  // many flights through raids on one day: two are hit at most (the budget), each fails, lands damaged and hurts its crew
+  S.stats.spent = 2e5; S.res.fuel = 1e9; let flak = 0, flights = 0; const all = [];
+  for (let k = 0; k < 300; k++) {
+    SIM.raidAlert(S, true); const b = S.board.find(x => SIM.fits(h, x)), ev = []; const r = SIM.dispatch(S, h.id, b.id, ev); expect(r.ok).toBe(true); flights++;
+    const fl = ev.some(e => e.type === 'flak'); expect(h.c.rush).toBe(true); if (fl) { flak++; expect(h.c.ok).toBe(false); expect(h.c.flak).toBe(true); }
+    SIM.raidAlert(S, false); all.push(...SIM.tick(S, h.c.time + 21)); expect(h.hit, 'damaged on its pad only when it was hit').toBe(fl ? true : undefined); if (fl) expect(h.st).toBe('repair');
+    S.staff.forEach(p => { delete p.w; }); h.st = 'ready'; h.t = 0; delete h.hit;
+  }
+  expect(flak).toBe(2); expect(S.raid.log.length).toBe(2); expect(all.filter(e => e.type === 'wounded').length).toBeGreaterThanOrEqual(2);
+  expect(RAID_FLAK).toBeLessThanOrEqual(0.3);
+  // coming home during a raid is a risk too; none of it in the mode for show, none with no budget
+  const B = quiet(SIM, 15); B.stats.spent = 2e5; B.res.fuel = 1e9; let hit = 0;
+  for (let k = 0; k < 200 && hit === 0; k++) { const x = B.helis[0]; SIM.dispatch(B, x.id, B.board.find(q => SIM.fits(x, q)).id); x.c.ok = true; SIM.tick(B, x.c.time - 2); SIM.raidAlert(B, true); const ev = SIM.tick(B, 3); SIM.raidAlert(B, false); if (ev.some(e => e.type === 'flak')) { hit++; expect(ev.find(e => e.type === 'landed').ok).toBe(false); } SIM.tick(B, 30); x.st = 'ready'; x.t = 0; delete x.hit; B.staff.forEach(p => { delete p.w; }); }
+  expect(hit).toBe(1);
+  for (const mode of ['cosmetic', 'losses']) { const C = quiet(SIM, 16); C.stats.spent = 2e5; C.res.fuel = 1e9; SIM.setRaids(C, mode); if (mode === 'losses') SIM.setRaidMax(C, 0);
+    for (let k = 0; k < 120; k++) { const x = C.helis[0]; SIM.raidAlert(C, true); const ev = []; SIM.dispatch(C, x.id, C.board.find(q => SIM.fits(x, q)).id, ev); expect(ev.some(e => e.type === 'flak')).toBe(false); expect(x.c.rush).toBe(true); x.st = 'ready'; x.c = null; } }
 });

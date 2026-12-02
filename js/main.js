@@ -128,6 +128,8 @@ function addPlatform(key, lvl, i, j, o) {
   const P = buildPlatform(key, lvl, Object.assign({ seed: (i * 73856093) ^ (j * 19349663) ^ 0x5bd1e995 }, o)); P.i = i; P.j = j;
   P.group.position.set(i * GRID, 0, j * GRID); scene.add(P.group); P.group.updateMatrixWorld(true);
   P.flares.forEach(f => f.p.add(P.group.position)); P.legs = P.legs.map(l => [l[0] + i * GRID, l[1] + j * GRID, l[2]]);
+  // alarm beacons: red, at the deck's corners, lit only while a raid is on (updateLights), day and night
+  if (P.deck) { const H = DECK_HALF - 1.2, al = navLights(P.group, [[H, MAIN_Y + 4.5, H, 0xff2a1a], [-H, MAIN_Y + 4.5, H, 0xff2a1a], [H, MAIN_Y + 4.5, -H, 0xff2a1a], [-H, MAIN_Y + 4.5, -H, 0xff2a1a]], { period: 0.9, duty: 0.45, phase: ((i * 7 + j * 3) % 4) / 4 }, 3.6); al.material.userData.alarm = true; P.navMats.push(al.material); }
   PLATFORMS.push(P); return P;
 }
 function removePlatform(P) { disposePlatform(P); PLATFORMS.splice(PLATFORMS.indexOf(P), 1); }
@@ -314,7 +316,7 @@ function updateEnvironment() {
 }
 function updateLights() {
   for (const m of NAV_MATS) {
-    let a = m.userData.day ? Math.max(ENV.lightsOn, 0.55) : ENV.lightsOn; const b = m.userData.blink;
+    let a = m.userData.alarm ? (GAME.on && GAME.S.raid.alert ? 1 : 0) : m.userData.day ? Math.max(ENV.lightsOn, 0.55) : ENV.lightsOn; const b = m.userData.blink;
     if (b) { const ph = ((T / b.period) + (b.phase || 0)) % 1; a *= ph < b.duty ? 1 : 0; }
     m.opacity = a; m.size = m.userData.scale * ENV.ppu; m.userData.obj.visible = a > 0.005;   // not drawn at all while dark
   }

@@ -108,10 +108,9 @@ test('ui xo', async ({ wp }) => {
 test('ui raid', async ({ wp }) => {
   await wp.boot({ query: '?hour=19.3&az=150&raids=losses&demo=128' });
   await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.res.money = 48200; S.res.mat = 900;
-    S.cells.push({ i: 1, j: 0, key: 'defence', lvl: 3, job: null }, { i: 0, j: 1, key: 'rig', lvl: 2, job: null }, { i: -1, j: 0, key: 'refinery', lvl: 1, job: null }, { i: 0, j: -1, key: 'storage', lvl: 2, job: null }, { i: 1, j: 1, key: 'helipad', lvl: 1, job: null });
+    S.cells.push({ i: 1, j: 0, key: 'defence', lvl: 3, job: null }, { i: 0, j: 1, key: 'rig', lvl: 2, job: null }, { i: -1, j: 0, key: 'refinery', lvl: 1, job: null }, { i: 0, j: -1, key: 'storage', lvl: 2, job: null }, { i: 1, j: 1, key: 'helipad', lvl: 3, job: null });
     S.stats.spent = 400000; SIM.fleetSync(S); SIM.at(S, -1, 0).down = true; GAME.sync(); SIM.repelChance = () => 1; __t.sim(12); });
   for (let k = 0; k < 40 && await wp.run(() => RAID.phase !== 'wave'); k++) await wp.sim(1);
   fs.mkdirSync('test-results', { recursive: true });
-  let best = 0; for (let k = 0; k < 60; k++) { await wp.sim(0.25); const n = await wp.run(() => FX.tracers.live + RAID.missiles.length * 4 + (RAID.alive().length ? 0 : -99)); if (RAID_T(k) && n >= best) { best = n; await wp.snap('test-results/ui-raid.jpg'); } }
-  function RAID_T(k) { return k > 24; }
+  let best = -1e9; for (let k = 0; k < 90; k++) { await wp.sim(0.25); const n = await wp.run(() => FX.tracers.live + RAID.missiles.length * 4 + RAID.alive().length * 3 + (HELIS.list.some(V => V.ph === 'cap') ? 30 : 0)); if (k > 20 && n > best) { best = n; await wp.snap('test-results/ui-raid.jpg'); } }
 });

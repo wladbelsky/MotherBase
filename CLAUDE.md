@@ -277,7 +277,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/threat.js` | **raids as the game counts them, part of `SIM`** (pure): `RAID_MODES`, `RAID_DAY`, `RAID_SHARE`, `RAID_MAX`, `REPAIR_K`, `HELI_PRICE`; `SIM.raidInit`, `setRaids` / `setRaidMax`, `raidAlert`, `threat` / `defence` / `repelChance`, `raidBudget`, **`raidWave`** (a wave decided), `raidLoss`, `repairCost` / `canRepair` / `repair`, `fixStep` (damage control), `MIGRATE[4]` |
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `peek` (the newest slot, read without touching anything), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
 | `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, **`cmd(fn, …args)`** (every action of the player: a SIM action by name, `CMDS`), `prop` (a WE property applied when it changes), the instances' lock (`claim`, `beat`, `follow`, `post`, `leave`; `leader`, `id`), `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
-| `js/helis.js` | the models: `HELI_PAINT`, the parts (`hLoft` a body lofted through stations with glazing set in, `hLoftAt`, `hSkin`, `hSlab`, `hFin`, `hTube`, `hWheel`, `hRotor`, `hTailRotor`), `heliLight` / `heliMedium` / `heliHeavy` / `heliAttack`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`; the heavy one has `rotor2` → `blades2` / `disc2` and no tail rotor), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
+| `js/helis.js` | the models: `HELI_PAINT`, the parts (`hLoft` a body lofted through stations with glazing set in, `hLoftAt`, `hSkin`, `hSlab`, `hFin`, `hTube`, `hWheel`, `hRotor`, `hTailRotor`), `heliLight` / `heliMedium` / `heliHeavy` / `heliAttack`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`; the heavy one has `rotor2` → `blades2` / `disc2` and no tail rotor), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked; `cap`: an attack helicopter over the base during a raid), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
 | `js/audio.js` | `AUD`: the spectrum from WE (`feed`), beats per band (`BANDS` → `AUD.listeners`), `pulse`, the latch `armed` (`ARM` 5 s of sound, `HOLD` 5 s after it stops), the synthetic beat `?demo=124`; timed on the scene's clock |
 | `js/raid.js` | `RAID`: a wave on the screen — the pooled raiders (`RAIDERS`, `raidBoat`, `raidDrone`, an attack helicopter in `RAID_PAINT`), `start` / `wave` / `end`, `volley` (turrets on the low beats), `salvo` (a launcher's missile on a strong one), `incoming`, `missile` / `fly` / `blast`, the veil over a loss not yet seen (`veiled`, `reveal`) |
 | `js/radio.js` | `RADIO`: the feed at the bottom — `text(S, e)` turns an event into a line with names, a queue shown a line every 1.4 s, three at most, 9 s each; stays when the interface fades |
@@ -403,9 +403,17 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   its last level's time (the difficulty scales all three), not counted into the base's worth. With the autopilot
   on `assist` or `full` damage control does it by itself as soon as it can pay (`fixStep`, on the XO's beat); `off`:
   the REPAIR button on the module's card.
-- **The sirens** (`S.raid.alert`, set by the view for the length of a wave, cleared by `resume`): nothing new takes
-  off, by hand or by the dispatcher. Building and extraction go on (the design said building waits too; with music
-  on all day that would stop the game, so a wave only holds the flights, for under a minute).
+- **The sirens** (`S.raid.alert`, set by the view for the length of a wave, cleared by `resume`). Nothing stops for
+  them (the design said building and flights wait; with music on all day that would stop the game). Instead (the
+  user, 2026-12-02): **a sortie sent out under a raid takes `RAID_RUSH` 75 % of its time, and a helicopter leaving
+  or coming home through one may be hit** (`raidFlak`: `RAID_FLAK` 30 % with no defences, less with them) — the
+  sortie fails, it lands damaged (`hit`), its crew is hurt. Only in the mode `losses` and only within the same daily
+  budget as every other loss. The attack helicopter takes no contract during a raid: it defends.
+- **Alarm beacons**: four red lights at each deck's corners (`addPlatform`, `userData.alarm`), lit and blinking only
+  while the alert is on, day and night.
+- **The attack helicopter goes up** (`HELIS` phase `cap`): at home and ready when a wave comes, it spools up, lifts
+  and flies round the middle of the view, firing with the turrets (`RAID.gunships`), then lands on its pad. A view
+  of its own: in the game it never left (`ready`, and it counts in `defence`).
 - **On the screen** (`RAID`, the leading instance only): waves come `RAID_FIRST` 8–15 s after arming, then at
   least `RAID_NEXT` 4–8 min apart however often the music stops and starts; a wave lasts `RAID_LEN` 52 s. Two to
   eight raiders (boats; drones and a helicopter as the threat grows) spiral in from beyond the frame to a ring
@@ -419,8 +427,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - Settings: the command platform's card (RAIDS: mode, losses a day; it shows how often the base holds, and the
   day's count), the WE properties `raids`, `raidlosses`, `audiosensitivity` (applied when changed, as the
   autopilot's), `?raids=`, `?raidmax=`, `?demo=124`.
-- Left out for now: the tempo speeding the sea, red beacons on the platforms, the attack helicopter flying out
-  to meet a raid.
+- Left out for now: the tempo speeding the sea.
 
 ### Time away, the autopilot, several monitors (stage 7)
 - **Back after a while**: `GAME.away` (what `SIM.resume` returned) is summed up by `UI.welcome` in the `#away` panel
@@ -532,7 +539,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=16`.
+  (WE's CEF caches aggressively). Current: `v=17`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

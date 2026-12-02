@@ -11,6 +11,7 @@
    money negative. Its own random stream (S.raid.rng). */
 const RAID_MODES = ['off', 'cosmetic', 'losses'], RAID_DAY = 86400000, RAID_SHARE = 0.05, RAID_MAX = 5;
 const REPAIR_K = { money: 0.15, mat: 0.1, time: 0.25 };   // a repair against what the module's levels cost
+const RAID_RUSH = 0.75, RAID_FLAK = 0.3;   // a sortie sent out under a raid takes this share of its time; the chance a helicopter crossing a raid is hit, with no defences at all
 const HELI_PRICE = { light: 300, medium: 600, heavy: 1500, attack: 1200 }, HELI_DOWN = 6;   // a hit helicopter: this to mend, HELI_DOWN × the usual repair time
 
 Object.assign(SIM, {
@@ -72,6 +73,16 @@ Object.assign(SIM, {
     if (hurt.length && ev) ev.push({ type: 'wounded', ids: hurt, raid: true });   // raid: not read out before the hit is seen
     this.deptCheck(S, ev);
     return { type: 'module', i: c.i, j: c.j, key: c.key };
+  },
+  /* a helicopter leaving or coming home through a raid may be hit: the sortie fails, it lands damaged, its crew is
+     hurt. Only in the mode 'losses', and only while the day's budget has room — the same budget as every loss. */
+  raidFlak(S, h, ev) {
+    if (S.raid.mode !== 'losses' || !h.c || !h.c.ok) return false;
+    if (this.rrand(S) >= RAID_FLAK * (1 - this.repelChance(S)) / 0.75) return false;
+    const now = S.lastSeen, b = this.raidBudget(S, now), v = HELI_PRICE[h.type] * this.prog(S).cost; if (b.left <= 0 || v > b.value) return false;
+    h.c.ok = false; h.c.flak = true; S.raid.log.push({ t: now, v });
+    if (ev) ev.push({ type: 'flak', id: h.id, heli: h.type });
+    return true;
   },
   /* put a knocked-out module right: paid at once, back in action when the job is done */
   canRepair(S, i, j) {

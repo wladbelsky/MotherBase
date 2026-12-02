@@ -40,6 +40,7 @@ const RADIO = {
   },
   rest(S, e) {
     switch (e.type) {
+      case 'flak': return `The ${HELI[e.heli].name} took fire crossing the raid — coming back damaged.`;
       case 'repaired': return `${DEFS[e.key].name} is back in action.`;
       case 'ordered': return e.act === 'repair' ? `Damage control: repairing the ${DEFS[e.key].name.toLowerCase()}.` : e.act === 'build' ? `XO: a ${DEFS[e.key].name.toLowerCase()} platform ordered.` : `XO: ${DEFS[e.key].name} going up to level ${e.lvl}.`;
     }

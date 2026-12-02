@@ -15,13 +15,15 @@ test('silence brings nothing; five seconds of music arm the base and a wave come
   await untilWave(wp);
   let s = await state(wp); expect(s).toMatchObject({ phase: 'wave', alert: true, waves: 1 }); expect(s.n).toBeGreaterThanOrEqual(2); expect(s.t).toBeLessThan(1.1);
   expect(await wp.run(() => { UI.refresh(); return [document.querySelector('#bar .alert').textContent, RADIO.q.concat(RADIO.lines.map(l => l.s)).some(x => /Raid alert/.test(x))]; })).toEqual(['RAID', true]);
-  expect(await wp.run(() => { const h = GAME.S.helis.find(h => h.st === 'ready'); return h ? GAME.dispatch(h.id, GAME.S.board.find(c => SIM.fits(h, c)).id).why : 'alert'; })).toBe('alert');
+  expect(await wp.run(() => { const S = GAME.S, h = S.helis[0], c = { id: 1, kind: 'supply', min: 10, fuel: 16, chance: 0.9, reward: { mat: 30 } }; return [SIM.sortie(S, { type: 'medium' }, c).time, PLATFORMS[0].navMats.some(m => m.userData.alarm && m.opacity > 0 || m.userData.alarm), NAV_MATS.filter(m => m.userData.alarm).length]; }), 'flights go out a quarter quicker; the alarm beacons are there').toEqual([450, true, 1]);
+  await wp.sim(0.5); expect(await wp.run(() => { let lit = 0; for (let k = 0; k < 20; k++) { __t.sim(0.1); if (NAV_MATS.find(m => m.userData.alarm).userData.obj.visible) lit++; } return lit; }), 'the beacons blink').toBeGreaterThan(3);
   await wp.sim(22);
   const seen = await wp.run(() => RAID.list.filter(e => e.g.visible).map(e => { const v = e.g.position.clone().project(camera); return Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; }));
   expect(seen.filter(Boolean).length, 'raiders circling in the frame').toBeGreaterThanOrEqual(1);
   expect((await wp.run(() => __t.stats())).spread).toBeGreaterThan(40);
   await wp.sim(75);
   s = await state(wp); expect(s).toMatchObject({ phase: 'calm', alert: false, n: 0, waves: 1 });
+  expect(await wp.run(() => NAV_MATS.find(m => m.userData.alarm).userData.obj.visible), 'the beacons are dark again').toBe(false);
   expect(await wp.run(() => [RAID.pool.every(e => e.st === 'off' && !e.g.visible), RAID.cool > 100, GAME.S.cells.some(c => c.down), RAID.missiles.length])).toEqual([true, true, false, 0]);
   await wp.sim(60); expect((await state(wp)).waves, 'the next wave is minutes away').toBe(1);
   expect(await wp.run(() => GAME.S.helis.some(h => h.st === 'out')), 'flights are on again').toBe(true);
@@ -69,4 +71,24 @@ test('the guns answer on the beat; a breach is seen before the module smokes; re
   expect(await wp.run(() => [GAME.S.raid.max, GAME.S.raid.mode])).toEqual([3, 'off']);
   await wp.run(() => { RAID.cool = 0; RAID.wait = 0.1; }); await wp.sim(20);
   expect((await state(wp)).phase, 'off: music brings nothing').toBe('calm');
+});
+
+test('the attack helicopter goes up to meet a raid, fires on it and comes back to its pad', async ({ wp }) => {
+  await wp.boot({ query: '?raids=cosmetic&demo=124' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 3, job: null }); S.stats.spent = 80000; GAME.sync(); SIM.fleetSync(S); SIM.repelChance = () => 1; __t.sim(2); });
+  expect(await wp.run(() => GAME.S.helis.map(h => h.type))).toContain('attack');
+  await untilWave(wp);
+  const seen = new Set(); let top = 0, shots0 = await wp.run(() => RAID.stats.shots), far = 0;
+  for (let k = 0; k < 110; k++) {
+    await wp.sim(1);
+    const v = await wp.run(() => { const V = HELIS.list.find(v => v.type === 'attack'), p = PLATFORMS.find(p => p.key === 'helipad').group.position; return { ph: V.ph, y: V.g.position.y, d: Math.hypot(V.g.position.x - p.x, V.g.position.z - p.z), vis: V.g.visible, st: GAME.S.helis.find(h => h.id === V.id).st }; });
+    if (seen.size === 0 || [...seen].pop() !== v.ph) seen.add(v.ph); top = Math.max(top, v.y); if (v.ph === 'cap') far = Math.max(far, v.d);
+    expect(v.st, 'it never left the base in the game').toBe('ready');
+    if (v.ph === 'parked' && seen.has('descend')) break;
+  }
+  expect([...seen].filter(p => p !== 'parked' && p !== 'away')).toEqual(['spool', 'lift', 'cap', 'inbound', 'descend']);
+  expect(top).toBeGreaterThan(40); expect(far).toBeGreaterThan(30);
+  expect(await wp.run(() => RAID.stats.shots)).toBeGreaterThan(shots0 + 5);
+  const end = await wp.run(() => { const V = HELIS.list.find(v => v.type === 'attack'), p = V.pad; return [V.ph, Math.hypot(V.g.position.x - p.x, V.g.position.z - p.z) < 0.01, RAID.stats.kills >= 1]; });
+  expect(end).toEqual(['parked', true, true]);
 });

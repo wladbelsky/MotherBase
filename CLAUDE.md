@@ -26,7 +26,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
    gangways, the camera framing the base, `showroom.html` — done.
    Weather (asked for early by the user, done with stage 2): `js/weather.js` — off / auto / clear / overcast / rain /
    fog / storm; the storm is a heavy sea with nothing harmed.
-3. **`SIM` core and saving**: A/B slots, snapshots, migrations — tests without graphics.
+3. **`SIM` core and saving**: A/B slots, snapshots, migrations, the progression difficulty (see "Progression
+   difficulty") — tests without graphics.
 4. **Building**: ghost sites, cards, the construction animation, the top bar.
 5. **Helicopters, contracts, unloading, the dispatcher.**
 6. **Personnel**: departments, the name generator, the roster, the radio feed.
@@ -39,6 +40,18 @@ Commits and pushes only when asked. Update the status here when a stage is finis
     rating (see "Endgame").
 
 ## Design
+
+### Progression difficulty (the user, 2026-12-02)
+- One setting, `progression`, that scales how long the game takes: multipliers on what things cost (money,
+  materials), how long they take (building, upgrades, repairs, research, contracts) and what is asked for (department
+  levels, unlock thresholds). Presets — `relaxed` / `standard` / `long` / `marathon` (names to be settled) — each a
+  row of multipliers in one table (`PROGRESSION`), `standard` = ×1 everywhere.
+- It touches **requirements only**, never income or what is already owned, so changing it mid-game cannot take
+  anything away: prices and timers of things not yet started are recomputed, a build in progress keeps the terms it
+  started with. It may be changed at any time (a WE property and the Save tab); the save records the preset.
+- It is separate from the raid settings (`raids`, the daily loss budget), which stay as they are.
+- For the code: every cost and duration in `SIM` goes through one function that applies the multiplier (never a bare
+  number at the place of use), so the setting is a table and nothing else. Comes with stage 3 (the `SIM` core).
 
 ### Endgame (the user, 2026-12-02)
 What a finished base still works towards. One piece so far, the user's:

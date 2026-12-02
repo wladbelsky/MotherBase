@@ -78,6 +78,11 @@ test('the interface fades away while the mouse is still and comes back when it m
   expect(await wp.run(() => ({ hidden: document.getElementById('hud').hidden, on: UI.on, game: GAME.on }))).toEqual({ hidden: true, on: false, game: true });
 });
 
+test('in a browser (not Wallpaper Engine) nothing fades and nothing dims', async ({ wp }) => {
+  await wp.boot({ we: false }); await wp.page.mouse.move(640, 300); await wp.sim(40);
+  expect(await wp.run(() => [CFG.we, document.getElementById('hud').classList.contains('away'), document.getElementById('btns').classList.contains('dim'), document.getElementById('view').classList.contains('dim')])).toEqual([false, false, false, false]);
+});
+
 test('the bottom buttons go 70 % clear when left alone and come back under the pointer', async ({ wp }) => {
   await wp.boot(); await wp.page.mouse.move(640, 300); await wp.run(() => { CFG.hudHide = 0; });
   const dim = () => wp.run(() => ['btns', 'view'].map(id => document.getElementById(id).classList.contains('dim')));
@@ -89,6 +94,24 @@ test('the bottom buttons go 70 % clear when left alone and come back under the p
   await wp.page.mouse.move(640, 300); await wp.sim(25); expect(await dim()).toEqual([true, true]);
   await wp.run(() => UI.open({ type: 'ops' }, 150, 400)); expect(await dim(), 'at once, before any frame').toEqual([false, false]);
   await wp.sim(30); expect(await dim(), 'a card open keeps them').toEqual([false, false]);
+});
+
+test('the interface property: full, the radio feed only, none; "Reset progress" asks on the wallpaper and only when it is switched on', async ({ wp }) => {
+  await wp.boot();
+  const prop = p => wp.run(p => wallpaperPropertyListener.applyUserProperties(p), p), shown = sel => wp.run(sel => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).display !== 'none' && !e.hidden; }, sel);
+  expect([await shown('#bar'), await shown('#btns'), await shown('#radio')]).toEqual([true, true, true]);
+  await prop({ interface: { value: 'radio' } }); expect([await shown('#bar'), await shown('#btns'), await shown('#radio')]).toEqual([false, false, true]);
+  await prop({ interface: { value: 'none' } }); expect([await shown('#bar'), await shown('#radio')]).toEqual([false, false]);
+  // a box found ticked at the start asks nothing; neither does switching it off
+  await prop({ resetprogress: { value: true } }); expect(await shown('#ask')).toBe(false);
+  await prop({ resetprogress: { value: true } }); expect(await shown('#ask')).toBe(false);
+  await prop({ resetprogress: { value: false } }); expect(await shown('#ask')).toBe(false);
+  await wp.run(() => { GAME.S.res.money = 12345; GAME.S.cells.push({ i: 1, j: 0, key: 'rig', lvl: 1, job: null }); GAME.sync(); });
+  await prop({ resetprogress: { value: true } }); expect(await shown('#ask'), 'shown even with the interface off').toBe(true);
+  await wp.page.click('#ask [data-a="n"]'); expect(await shown('#ask')).toBe(false); expect(await wp.run(() => GAME.S.cells.length)).toBe(2);
+  await prop({ resetprogress: { value: false } }); await prop({ resetprogress: { value: true } }); await prop({ interface: { value: 'full' } });
+  await wp.page.click('#ask [data-a="y"]'); await wp.sim(0.2);
+  expect(await wp.run(() => [GAME.S.cells.length, GAME.S.res.money, PLATFORMS.length, JSON.stringify(SAVE.snapshots()).includes('reset')])).toEqual([1, 300, 1, true]);
 });
 
 test('CREW: the departments, the roster a page at a time, a department picked, a person opened; the radio reads events out', async ({ wp }) => {

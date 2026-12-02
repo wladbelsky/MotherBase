@@ -19,6 +19,10 @@ const PROGRESSION = {
 
 /* The market: what a unit sells for; materials can be bought dear (the dock and the helicopters bring them cheap) */
 const PRICE = { oil: 3, fuel: 9, mat: 12 };
+/* The supply ship (the dock): it calls every SHIP_EVERY s of game time and lies alongside for SHIP_STAY; the dock's
+   materials (`mat_in`, a minute on average) are landed while it is there; leaving, it takes up to `hold` oil — never
+   more than SHIP_OIL of the stock — at SHIP_PREMIUM × the market price */
+const SHIP_EVERY = 900, SHIP_STAY = 180, SHIP_OIL = 0.5, SHIP_PREMIUM = 1.3;
 const REFINE = 2;                     // oil per unit of fuel
 
 /* Modules: per level [1, 2, 3] — money, mat (materials), time (s to build / upgrade), and what the level gives:
@@ -43,7 +47,7 @@ const DEFS = {
   comms:    { name: 'Comms', money: [1000, 8200, 55000], mat: [60, 280, 1000], time: [300, 2700, 13500], offline: [24, 48, 72], tier: [1, 2, 3], need: [{ command: 2 }, null, null] },
   medbay:   { name: 'Medbay', money: [800, 6400, 42000], mat: [50, 230, 820], time: [300, 2200, 12000], heal: [1.5, 2.5, 4], need: [{ quarters: 1 }, null, null] },
   defence:  { name: 'Defence', money: [1500, 12000, 75000], mat: [120, 520, 1600], time: [420, 3100, 16000], guard: [1, 2.5, 5], need: [{ command: 2 }, null, null] },
-  dock:     { name: 'Dock', money: [1100, 8800, 58000], mat: [70, 310, 1050], time: [360, 2700, 14400], mat_in: [4, 10, 24], need: [{ storage: 1 }, null, null] }
+  dock:     { name: 'Dock', money: [1100, 8800, 58000], mat: [70, 310, 1050], time: [360, 2700, 14400], mat_in: [4, 10, 24], hold: [150, 400, 1000], need: [{ storage: 1 }, null, null] }
 };
 /* a platform's base under any module: dearer with every platform standing — steeply for the first EARLY of them,
    then gently, so a base can go on growing for months (the limit is 80: js/main.js lets the camera roam) */
@@ -77,6 +81,28 @@ const SIM = {
   cap(S) { const cap = { oil: 0, fuel: 0, mat: 0 }; for (const c of S.cells) { const d = DEFS[c.key].cap; if (d && this.on(c)) for (const k in cap) cap[k] += d[c.lvl - 1][k]; } return cap; },
   /* per minute: what is drawn, refined, delivered */
   rates(S) { return { oil: this.sum(S, 'oil') * this.deptMul(S, 'ext'), refine: this.sum(S, 'refine'), mat: this.sum(S, 'mat_in') }; },
+  /* ---- the supply ship: where a dock's ship is at game time t (now: S.t). Nothing of it is stored: the calls are a
+     grid in S.t shifted per dock, so a reload or time away lands in the right place.
+     → { st: 'away' | 'moored', left (s to the next change) }, null: no dock working there ---- */
+  shipOff(c) { return ((c.i * 211 + c.j * 367) % SHIP_EVERY + SHIP_EVERY) % SHIP_EVERY; },
+  shipAt(S, c, t) {
+    if (!c || c.key !== 'dock' || !this.on(c)) return null;
+    const ph = (((t === undefined ? S.t : t) + this.shipOff(c)) % SHIP_EVERY + SHIP_EVERY) % SHIP_EVERY, a = SHIP_EVERY - SHIP_STAY;
+    return ph >= a ? { st: 'moored', left: SHIP_EVERY - ph } : { st: 'away', left: a - ph };
+  },
+  shipNext(S) { let h = Infinity; for (const c of S.cells) { const a = this.shipAt(S, c); if (a) h = Math.min(h, Math.max(a.left, 1e-6)); } return h; },
+  /* materials a minute being landed just now */
+  shipMat(S) { let n = 0; for (const c of S.cells) { const a = this.shipAt(S, c); if (a && a.st === 'moored') n += DEFS.dock.mat_in[c.lvl - 1] * SHIP_EVERY / SHIP_STAY; } return n; },
+  /* the last h seconds: a ship that came alongside, a ship that left (with oil, paid for) */
+  shipStep(S, h, ev) {
+    for (const c of S.cells) {
+      const b = this.shipAt(S, c, S.t - h), a = b && this.shipAt(S, c); if (!a || a.st === b.st) continue;
+      if (a.st === 'moored') { ev.push({ type: 'shipin', i: c.i, j: c.j }); continue; }
+      const oil = Math.floor(Math.min(DEFS.dock.hold[c.lvl - 1], S.res.oil * SHIP_OIL)), money = Math.round(oil * PRICE.oil * SHIP_PREMIUM);
+      S.res.oil -= oil; S.res.money += money; S.stats.earned += money; S.stats.sold.oil += oil;
+      ev.push({ type: 'shipout', i: c.i, j: c.j, oil, money });
+    }
+  },
   limit(S) { return this.best(S, 'limit', 1); },
   offlineCap(S) { return this.best(S, 'offline', OFFLINE_H) * 3600; },
   worth(S) { return S.stats.spent; },
@@ -167,6 +193,7 @@ const SIM = {
       let h = Math.min(dt, SIM_STEP);
       const speed = this.speed(S);
       for (const c of S.cells) if (c.job && c.job.left / speed < h) h = Math.max(c.job.left / speed, 1e-6);   // stop at the next job's end: rates change there
+      h = Math.min(h, this.shipNext(S));                   // a supply ship coming alongside or leaving
       h = Math.min(h, this.opsNext(S));                    // and at the next helicopter's timer / the dispatcher's beat
       this.produce(S, h);
       for (const c of S.cells) {
@@ -176,6 +203,7 @@ const SIM = {
         else if (c.job.left <= 1e-6) { const was = c.lvl; c.lvl = c.job.to; c.job = null; if (!was) S.stats.built++; this.fleetSync(S); ev.push({ type: was ? 'upgraded' : 'built', i: c.i, j: c.j, key: c.key, lvl: c.lvl }); if (S.staff) this.staffJob(S, c.key, ev); }
       }
       S.t += h; S.stats.played += h; dt -= h;
+      this.shipStep(S, h, ev);
       this.opsStep(S, h, ev, !!offline);
     }
     return ev;
@@ -186,7 +214,7 @@ const SIM = {
     R.oil += r.oil * m;                                    // nothing drawn is lost: what does not fit is sold below
     const feed = Math.min(r.refine * m, R.oil);
     R.oil -= feed; R.fuel += feed / REFINE;
-    if (R.mat < cap.mat) R.mat = Math.min(cap.mat, R.mat + r.mat * m);   // deliveries stop when the store is full (a stock over it is left alone)
+    if (R.mat < cap.mat) R.mat = Math.min(cap.mat, R.mat + this.shipMat(S) * m);   // landed while a supply ship is alongside, until the store is full (a stock over it is left alone)
     for (const k of ['oil', 'fuel']) {
       const keep = cap[k] * Math.min(1, S.sell[k]); if (R[k] <= keep) continue;
       const n = R[k] - keep; R[k] = keep; R.money += n * PRICE[k]; S.stats.earned += n * PRICE[k]; S.stats.sold[k] += n;

@@ -38,6 +38,8 @@ const CFG = {
   autopilot: null,    // 'off' | 'assist' | 'full' from a WE property / ?auto= (null: what the save holds); doctrine likewise
   doctrine: null,
   progression: null,  // 'relaxed' | 'standard' | 'long' | 'marathon' from a WE property / ?prog= (null: what the save holds)
+  we: typeof window.wallpaperRegisterAudioListener === 'function',   // inside Wallpaper Engine (or its properties have arrived): only there the interface fades and the buttons dim
+  hud: 'full',        // 'full' | 'radio' (the feed only) | 'none' — the WE property `interface`
   hudScale: 100,      // %
   hudHide: 15,        // s without mouse movement before the HUD fades away (0 = never)
   hudBottom: 48       // px kept free above the bottom edge (Windows taskbar)

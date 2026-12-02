@@ -32,6 +32,9 @@ function stg(fn, bare) {   // bare: a part that hangs out over the sea or is a f
   for (const m of made) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(_stgBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); }
   if (k === KIT.upto) KIT.work = b; if (KIT.boxes) KIT.boxes.push({ k, box: b });
 }
+/* a lamp with something to hold it: on a post standing on y0 (h up), or hung h under a deck above */
+function lampPost(p, x, y0, z, h) { cyl(p, 0.09, 0.12, h, 6, PAL.steel, x, y0 + h / 2, z); box(p, 0.55, 0.22, 0.55, PAL.dark, x, y0 + h + 0.05, z); flood(x, y0 + h - 0.2, z); }
+function lampHung(p, x, y, z, h) { cyl(p, 0.06, 0.06, h, 6, PAL.steel, x, y + h / 2, z); box(p, 0.5, 0.2, 0.5, PAL.dark, x, y + 0.05, z); flood(x, y - 0.2, z); }
 const flood = (x, y, z) => KIT.flood.push([x, y, z, 0xffdfae]), redLight = (x, y, z) => KIT.red.push([x, y, z, 0xff3020]);
 
 /* Lit windows: one material for every building (its emissive follows the dusk, updateEnvironment). Shared, but never
@@ -356,7 +359,7 @@ function pier(p, w, d) {
   }
   railing(p, [[-w / 2, z0 + 1], [-w / 2, z0 + d - 2.2]], y); railing(p, [[w / 2, z0 + 1], [w / 2, z0 + d - 2.2]], y);
   stairs(p, w / 2 - 2, y, z0 + d * 0.7, CELLAR_Y, z0 + 1.2, 1.4);
-  flood(-w / 2 + 1, y + 4, z0 + d - 1); flood(w / 2 - 1, y + 4, z0 + d - 1);
+  lampPost(p, -w / 2 + 1, y, z0 + d - 1, 4.2); lampPost(p, w / 2 - 1, y, z0 + d - 1, 4.2);
 }
 
 /* A gangway between two platforms a grid step apart: built along +x from this platform's edge, GRID − 2·DECK_HALF long */
@@ -384,7 +387,7 @@ function platformBase(g) {
     box(cellar, 7, 3.2, 5, PAL.green, 7, CELLAR_Y + 1.6, 10); box(cellar, 5, 2.6, 4, PAL.steel, -9, CELLAR_Y + 1.3, -8);
     for (let i = 0; i < 4; i++) hcyl(cellar, 0.22, 30, i % 2 ? PAL.yellow : PAL.pipe, 0, CELLAR_Y + 4.6 + (i % 2) * 0.5, 3.2 + i * 0.6, 0, 6);
     for (let i = 0; i < 3; i++) hcyl(cellar, 0.2, 26, PAL.pipe, 14 + i * 0.6, CELLAR_Y + 4.4, 1, 2, 6);
-    for (const [x, z] of [[0, H - 2.5], [-H + 2.5, 0], [H - 2.5, 0], [0, -H + 2.5]]) flood(x, CELLAR_Y + 4, z);
+    for (const [x, z] of [[0, H - 2.5], [-H + 2.5, 0], [H - 2.5, 0], [0, -H + 2.5]]) lampHung(cellar, x, CELLAR_Y + 4.2, z, MAIN_Y - CELLAR_Y - 4.6);   // hung from the main deck's underside
   });
   stg(() => {
     KIT.deck = true;
@@ -403,7 +406,7 @@ function platformBase(g) {
       railing(main, [[ex + px * H, ez + pz * H], [ex + px * w, ez + pz * w]], MAIN_Y); railing(main, [[ex - px * w, ez - pz * w], [ex - px * H, ez - pz * H]], MAIN_Y);
       railing(node(g, 'gate' + k, 0, 0, 0, true), [[ex + px * w, ez + pz * w], [ex - px * w, ez - pz * w]], MAIN_Y);
     });
-    flood(-H + 1, MAIN_Y + 5, H - 1); flood(H - 1, MAIN_Y + 5, H - 1); flood(-H + 1, MAIN_Y + 5, -H + 1); flood(H - 1, MAIN_Y + 5, -H + 1);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) lampPost(main, sx * (H - 1), MAIN_Y, sz * (H - 1), 5.2);   // corner posts: a floodlight each, and the alarm beacon (main.js)
   });
   return main;
 }

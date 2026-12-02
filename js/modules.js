@@ -263,7 +263,6 @@ const MODULES = {
     stg(() => { crane(g, 10, Y, 15.5, 20 + lvl * 4, PAL.yellow); if (lvl >= 3) crane(g, -13, Y, 15.5, 22, PAL.orange); }, true);
     stg(() => {
       stackYard(d, 9.6, Y, -10, 2, 1 + lvl, 1 + lvl); stackYard(d, -9, Y, 7, 2, lvl, 2);
-      boat(node(g, 'boats'), -pw / 2 + 12, H - 3 + dd + 5.5, 22, 0);
       if (lvl >= 2) boat(node(g, 'boats'), pw / 2 + 6.5, H + 4, 16, Math.PI / 2);
     });
   } }

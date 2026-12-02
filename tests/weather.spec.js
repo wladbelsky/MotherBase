@@ -26,7 +26,7 @@ test('moored boats ride the storm; the wave height property cannot push the sea 
   await wp.boot({ query: '?base=one:dock&lvl=3&weather=storm&waves=250' });
   const ys = [];
   for (let i = 0; i < 40; i++) { await wp.sim(0.5); ys.push(await wp.run(() => PLATFORMS[0].ships.map(s => s.node.position.y))); }
-  expect(ys[0].length).toBe(2);
+  expect(ys[0].length).toBe(1);
   const y0 = ys.map(y => y[0]);
   expect(Math.max(...y0) - Math.min(...y0), 'it heaves').toBeGreaterThan(1.5);
   expect(await wp.run(() => WAVE.amp)).toBeLessThanOrEqual(3.2);

@@ -18,6 +18,7 @@ const SHOTS = {
   'weather storm': '?hour=14&weather=storm&zoom=120', 'weather storm base': '?hour=11&base=demo&lvl=2&weather=storm&az=100',
   'weather storm night': '?hour=23&base=one:dock&lvl=3&weather=storm&az=70', 'weather rain': '?hour=16&weather=rain&base=row:rig',
   'weather fog': '?hour=9&weather=fog&base=demo&lvl=1', 'weather overcast': '?hour=13&weather=overcast',
+  'ship moored': '?hour=11&base=one:dock&lvl=2&zoom=150&az=60', 'ship moored 3': '?hour=16&base=one:dock&lvl=3&zoom=140&az=120', 'ship night': '?hour=23&base=one:dock&lvl=1&zoom=150&az=75',
   'base 3 night':'?hour=23&base=demo&lvl=3&az=225', 'base 3 back': '?hour=14&base=demo&lvl=3&az=315'
 };
 for (const k of KEYS) SHOTS['row ' + k] = `?hour=${k === 'dock' ? 11 : 12.5}&base=row:${k}&zoom=118&az=${k === 'dock' ? 100 : 118}`;
@@ -26,6 +27,26 @@ for (const [name, query] of Object.entries(SHOTS)) test(name, async ({ wp }) => 
   await wp.sim(8);
   fs.mkdirSync('test-results', { recursive: true });
   await wp.shot(`test-results/${name.replace(/ /g, '-')}.jpg`);
+});
+
+// Wallpaper Engine's thumbnail (project.json "preview"): a square frame of a full base → copy to preview.jpg
+test('preview', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 768, height: 768 });
+  await wp.boot({ query: '?hour=17.5&base=demo&lvl=3&az=135&zoom=185' });
+  await wp.sim(8); fs.mkdirSync('test-results', { recursive: true });
+  await wp.shot('test-results/preview.jpg', 0.9);
+});
+
+// the supply ship running in to a dock, with its card
+test('ship in', async ({ wp }) => {
+  await wp.boot({ query: '?hour=14&az=70' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'storage', lvl: 2, job: null }, { i: 0, j: 1, key: 'dock', lvl: 2, job: null }, { i: -1, j: 0, key: 'rig', lvl: 2, job: null });
+    const c = SIM.at(S, 0, 1); S.t += SIM.shipAt(S, c).left + (SIM.shipAt(S, c).st === 'moored' ? SHIP_EVERY - SHIP_STAY : 0) - 26; GAME.sync(); });
+  await wp.sim(8); const p = await wp.run(() => { const v = new V3(0, MAIN_Y, GRID).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });
+  await wp.page.mouse.click(p.x, p.y); await wp.sim(6);
+  fs.mkdirSync('test-results', { recursive: true });
+  await wp.snap('test-results/ship-in.jpg');
+  await wp.sim(60); await wp.run(() => UI.refresh()); await wp.snap('test-results/ship-alongside.jpg');
 });
 
 // the interface over the scene: BUILD mode with a site's card, a platform's card, a base mid-build

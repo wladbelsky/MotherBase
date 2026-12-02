@@ -10,7 +10,7 @@ const GIVES = {
   oil: v => `+${v} oil / min`, refine: v => `refines ${v} oil / min`, cap: v => `stores ${fmt(v.oil)} oil · ${fmt(v.fuel)} fuel · ${fmt(v.mat)} materials`,
   limit: v => `up to ${v} platforms`, bays: v => `bases ${v} ${v === 1 ? 'helicopter' : 'helicopters'}`, staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
   discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
-  guard: v => `defence ${v}`, mat_in: v => `+${v} materials / min`
+  guard: v => `defence ${v}`, mat_in: v => `+${v} materials / min by ship`, hold: v => `the ship takes ${fmt(v)} oil`
 };
 const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one', busy: 'Work in progress', max: 'Top level', down: 'Out of action', alert: 'Standing by for the raid', empty: '', unknown: '' };
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
@@ -47,7 +47,7 @@ const UI = {
   init() {
     if (!GAME.on || QS.get('hud') === '0') return;
     const $ = id => document.getElementById(id);
-    this.el = { hud: $('hud'), away: $('away'), bar: $('bar'), build: $('buildBtn'), ops: $('opsBtn'), crew: $('crewBtn'), paint: $('paintBtn'), card: $('card'), hint: $('hint') };
+    this.el = { hud: $('hud'), away: $('away'), bar: $('bar'), build: $('buildBtn'), ops: $('opsBtn'), crew: $('crewBtn'), paint: $('paintBtn'), card: $('card'), hint: $('hint'), ask: $('ask') };
     this.el.crew.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'crew') this.close(); else { this.setMode(null); this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); } };
     this.el.ops.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'ops') this.close(); else { this.setMode(null); this.open({ type: 'ops' }, 150, innerHeight - 120); } };
     this.el.hud.hidden = false; this.on = true;
@@ -70,6 +70,14 @@ const UI = {
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
     this.refresh();
   },
+  /* a question in the middle of the screen, two buttons (it shows whatever the interface is set to) */
+  ask(html, yes, fn) {
+    const e = this.el.ask; if (!e) return;
+    e.innerHTML = `${html}<button data-a="y">${yes}</button><button data-a="n">CANCEL</button>`; e.hidden = false; e.onclick = ev => ev.stopPropagation();
+    e.querySelector('[data-a=y]').onclick = () => { e.hidden = true; fn(); }; e.querySelector('[data-a=n]').onclick = () => { e.hidden = true; };
+  },
+  /* the WE property "Reset progress" switched on: nothing is reset without this click */
+  askReset() { this.ask('<b>RESET ALL PROGRESS?</b><span>The base starts again from one platform. A snapshot of this game is kept.</span>', 'RESET', () => { this.close(); this.setMode(null); GAME.reset(); RADIO.say('Progress reset — a new base.'); }); },
   /* "while you were away": what the time away brought, shown once on return (a click or AWAY_SHOW s put it away) */
   welcome(a) {
     if (!a || a.credited < AWAY_MIN) return;
@@ -78,6 +86,7 @@ const UI = {
     const st = ['oil', 'fuel', 'mat'].filter(k => Math.abs(g[k]) >= 1).map(k => `${g[k] > 0 ? '+' : '−'}${fmt(Math.abs(g[k]))} ${k === 'mat' ? 'materials' : k}`); if (st.length) L.push(st.join(' · '));
     const jobs = n('built') + n('upgraded'); if (jobs) L.push(`${jobs} ${jobs === 1 ? 'job' : 'jobs'} finished` + (n('built') ? ` — ${n('built')} new ${n('built') === 1 ? 'platform' : 'platforms'}` : ''));
     const back = n('unloaded'), lost = a.events.filter(e => e.type === 'unloaded' && !e.ok).length; if (back) L.push(`${back} ${back === 1 ? 'helicopter' : 'helicopters'} came home` + (lost ? ` (${lost} damaged)` : ''));
+    const ships = n('shipout'); if (ships) L.push(`${ships} supply ${ships === 1 ? 'ship' : 'ships'} called` + (sum('shipout', e => e.money) ? ` — $${fmt(sum('shipout', e => e.money))} for oil` : ''));
     const crew = sum('hired', e => e.ids.length); if (crew) L.push(`${crew} ${crew === 1 ? 'recruit' : 'recruits'} came aboard`);
     L.push(a.capped ? `Only the first ${fmtTime(a.credited)} counted — Comms raises it.` : 'Nothing new took off while you were away.');
     this.el.away.innerHTML = `<div class="hd"><b>WHILE YOU WERE AWAY</b><span>${fmtTime(a.away)}</span><button>×</button></div>` + L.map(s => `<div>${s}</div>`).join('');
@@ -88,8 +97,8 @@ const UI = {
   update(dt) {
     if (!this.on) return;
     if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) this.el.away.hidden = true;   // counted from the first mouse movement: somebody is there to read it
-    this.idle += dt; if (!this.hidden && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
-    for (const d of this.dims) { d.t = d.el.matches(':hover') || this.mode || this.card ? 0 : d.t + dt; d.el.classList.toggle('dim', d.t > BTN_DIM); }
+    this.idle += dt; if (!this.hidden && CFG.we && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
+    for (const d of this.dims) { d.t = !CFG.we || d.el.matches(':hover') || this.mode || this.card ? 0 : d.t + dt; d.el.classList.toggle('dim', d.t > BTN_DIM); }
     if (this.mode === 'build') for (const g of this.ghosts) g.material.opacity = 0.4 + 0.2 * Math.sin(T * 3);
     if ((this.t -= dt) <= 0) { this.t = 0.25; this.refresh(); }
   },
@@ -192,6 +201,7 @@ const UI = {
       const d = DEFS[cell.key];
       h = head(d.name.toUpperCase(), cell.lvl ? 'level ' + cell.lvl : 'under construction');
       if (cell.lvl) h += '<div class="lines">' + gives(cell.key, cell.lvl).map(s => `<div>${s}</div>`).join('') + '</div>';
+      if (cell.key === 'dock') { const a = SIM.shipAt(S, cell); if (a) h += `<div class="note">Supply ship: ${a.st === 'moored' ? 'alongside — leaves in ' : 'due in '}${fmtTime(a.left)}</div>`; }
       if (cell.down && !cell.job) {
         const r = SIM.canRepair(S, c.i, c.j), cost = SIM.repairCost(S, cell);
         h += `<div class="note hit">OUT OF ACTION — hit in a raid. It gives nothing until it is repaired.</div><button class="act${r.ok ? '' : ' poor'}" data-act="repair"${r.ok ? '' : ' disabled'}>REPAIR <span class="cost">${costHtml(S, cost)} · ${fmtTime(cost.time)}</span></button>`;

@@ -29,6 +29,7 @@ if (QS.has('shadows')) CFG.shadows = QS.get('shadows') !== '0';
 /* ---- Wallpaper Engine properties ---- */
 window.wallpaperPropertyListener = {
   applyUserProperties(p) {
+    CFG.we = true;
     const has = k => p[k] !== undefined && p[k] !== null;
     if (has('zoom')) CFG.zoom = p.zoom.value;
     if (has('cameramode')) CFG.camMode = p.cameramode.value;
@@ -50,6 +51,8 @@ window.wallpaperPropertyListener = {
     if (has('raids')) { CFG.raids = p.raids.value; if (GAME.on) GAME.prop('raids', CFG.raids, 'setRaids'); }
     if (has('raidlosses')) { CFG.raidMax = p.raidlosses.value; if (GAME.on) GAME.prop('raidlosses', CFG.raidMax, 'setRaidMax'); }
     if (has('audiosensitivity')) CFG.sens = p.audiosensitivity.value;
+    if (has('interface')) { CFG.hud = p.interface.value; applyHud(); }
+    if (has('resetprogress')) resetProp(p.resetprogress.value);
     if (has('savecode')) SPIKE.code(p.savecode.value);
     if (has('spike')) SPIKE.show(p.spike.value);
     applySettings();
@@ -57,6 +60,15 @@ window.wallpaperPropertyListener = {
   applyGeneralProperties(p) { if (p.fps !== undefined) fpsLimit = p.fps; },
   setPaused(v) { paused = v; if (v) GAME.save(Date.now()); }
 };
+function applyHud() { document.body.classList.toggle('hud-radio', CFG.hud === 'radio'); document.body.classList.toggle('hud-none', CFG.hud === 'none'); }
+/* "Reset progress" asks only when it goes from off to on while we watch: WE sends every property at each start, and a
+   box left ticked must not ask again (nor must the very first value seen) */
+let resetAsk = false;
+function resetProp(v) {
+  let was = null; try { was = localStorage.getItem('mb.prop.resetprogress'); localStorage.setItem('mb.prop.resetprogress', String(!!v)); } catch (e) { return; }
+  if (!v || was !== 'false') return;
+  if (UI.on) UI.askReset(); else resetAsk = true;
+}
 function applySettings() {
   if (!ready) return;
   sunLight.castShadow = CFG.shadows;
@@ -98,7 +110,7 @@ function init() {
   WEATHER.init(scene); WEATHER.setKind(CFG.weather); WEATHER.intensity = CFG.weatherInt / 100;
   if (WEATHER.kind !== 'auto') Object.assign(WEATHER.cur, WEATHER.tgt);   // a chosen weather is there from the first frame
   // a test layout (?base=) shows models only; otherwise the game: its save decides what stands
-  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else { GAME.init(Date.now()); RADIO.init(); UI.init(); RAID.init(); }
+  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else { GAME.init(Date.now()); RADIO.init(); UI.init(); RAID.init(); if (resetAsk) { resetAsk = false; UI.askReset(); } }
 
   ready = true;
   window.addEventListener('resize', resize);
@@ -129,7 +141,7 @@ function addPlatform(key, lvl, i, j, o) {
   P.group.position.set(i * GRID, 0, j * GRID); scene.add(P.group); P.group.updateMatrixWorld(true);
   P.flares.forEach(f => f.p.add(P.group.position)); P.legs = P.legs.map(l => [l[0] + i * GRID, l[1] + j * GRID, l[2]]);
   // alarm beacons: red, at the deck's corners, lit only while a raid is on (updateLights), day and night
-  if (P.deck) { const H = DECK_HALF - 1.2, al = navLights(P.group, [[H, MAIN_Y + 4.5, H, 0xff2a1a], [-H, MAIN_Y + 4.5, H, 0xff2a1a], [H, MAIN_Y + 4.5, -H, 0xff2a1a], [-H, MAIN_Y + 4.5, -H, 0xff2a1a]], { period: 0.9, duty: 0.45, phase: ((i * 7 + j * 3) % 4) / 4 }, 3.6); al.material.userData.alarm = true; P.navMats.push(al.material); }
+  if (P.deck) { const H = DECK_HALF - 1, Y = MAIN_Y + 5.6, al = navLights(P.group, [[H, Y, H, 0xff2a1a], [-H, Y, H, 0xff2a1a], [H, Y, -H, 0xff2a1a], [-H, Y, -H, 0xff2a1a]], { period: 0.9, duty: 0.45, phase: ((i * 7 + j * 3) % 4) / 4 }, 3.6); al.material.userData.alarm = true; P.navMats.push(al.material); }
   PLATFORMS.push(P); return P;
 }
 function removePlatform(P) { disposePlatform(P); PLATFORMS.splice(PLATFORMS.indexOf(P), 1); }
@@ -428,7 +440,7 @@ function step(dt) {
   WAVE.amp = Math.min(CFG.waves / 100 * WEATHER.waveMul, WAVE_MAX);
   waveAdvance(dt);
   waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
-  if (!warming) { AUD.update(dt); GAME.step(dt, Date.now()); HELIS.update(dt); RAID.update(dt); UI.update(dt); RADIO.update(dt); }
+  if (!warming) { AUD.update(dt); GAME.step(dt, Date.now()); HELIS.update(dt); SHIPS.update(dt); RAID.update(dt); UI.update(dt); RADIO.update(dt); }
   moveCamera(dt);
   updatePlatform(dt);
   FX.flame.update(dt);

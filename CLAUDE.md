@@ -13,10 +13,10 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **stages 1–9 done — the scene, the models, the economy's core, saving, building, helicopters and contracts,
-the people, time away, the autopilot, several monitors, music and raids, the paint shop.** The game can be played, or left to play itself
+Status: **stages 1–10 done — the scene, the models, the economy's core, saving, building, helicopters and contracts,
+the people, time away, the autopilot, several monitors, music and raids, the paint shop, the supply ship, the properties and the README.** The game can be played, or left to play itself
 (`autopilot: full`): platforms go up, helicopters fly contracts, recruits join the six departments, the radio feed
-tells what goes on, a summary greets whoever comes back, music brings raids, colour schemes and camouflage are unlocked and worn. The dock's ship, properties and the README come next.
+tells what goes on, a summary greets whoever comes back, music brings raids, colour schemes and camouflage are unlocked and worn, a supply ship calls at the dock. The endgame comes next.
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage show the screenshots and STOP. Move to the next stage only when the user says so.**
@@ -45,7 +45,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
    `js/raid.js` (the view). **Not heard with real music yet** (only the synthetic beat), nor seen in WE.
 9. **Cosmetics**: unlockable camouflage for everything (platforms, helicopters) and colour schemes chosen from a list
    (see "Cosmetics") — done: `js/looks.js` (in `SIM`), `js/paint.js`, `CAMO` in `js/models.js`, the PAINT card.
-10. **The dock's supply ship, properties, README, preview, soak test.**
+10. **The dock's supply ship, properties, README, preview, soak test** — done: the ship in `SIM` (`shipAt`) and
+    `js/ship.js`, the properties `interface` and `resetprogress`, `README.md`, `preview.jpg`, `tests/soak.spec.js`.
 11. **Endgame**: the Iron Frame and its bay, the second field, the special contract chain, the monument, the base
     rating (see "Endgame").
 
@@ -161,7 +162,7 @@ scaffolding, welding.
 | Comms | contract tiers, the offline cap |
 | Medbay | the wounded back sooner |
 | Defence (turrets, SAM, radar) | the chance to repel a raid without losses |
-| Dock | the supply ship: rare big loads of materials, oil taken away in bulk |
+| Dock | the supply ship: it calls every 15 min with the dock's materials and takes oil away at a premium |
 
 Costs grow ~×1.6 per platform; pace: the second platform in ~10 min, a "full" base in some 2–3 months of ordinary PC
 use. After that: cosmetics and prestige builds (a lighthouse, a second derrick, paint, a flag / emblem, a lighting
@@ -261,7 +262,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → save → game → helis → paint → audio → raid → radio → ui → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → save → game → helis → ship → paint → audio → raid → radio → ui → spike → main`.
 
 | File | Contents |
 |---|---|
@@ -271,7 +272,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/weather.js` | `WEATHER` (kinds `WEATHER_KINDS`, the blend `cur` → `tgt`, `apply` bends the sky palette, `update`: lightning, fog range, rain), `Rain` (an InstancedMesh pool sized by the frame), `WAVE_MAX` |
 | `js/platform.js` | **the kit**: `PAL`, `DECK_HALF` / `MAIN_Y` / `CELLAR_Y` / `GRID`, `KIT` (the lights, flares and pads of the platform being built: `flood()`, `redLight()`), `WIN_LIT`; parts `lattice`, `jacket`, `deckSlab`, `railing`, `stairs`, `block`, `roofPlant`, `tower`, `helideck`, `padMarks`, `crossMark`, `crane`, `gantry`, `derrick`, `flareBoom`, `stack`, `mast`, `radar`, `radome`, `dishBig`, `lifeboat`, `container`, `stackYard`, `vessel`, `tankV`, `sphereTank`, `column`, `shed`, `hangar`, `windsock`, `turret`, `launcher`, `boat`, `pier`; `buildBridge`, `platformBase` |
 | `js/modules.js` | `MODULES[key] = { name, build(g, deck, lvl, o) }` (command, rig, refinery, storage, hangar, helipad, quarters, workshop, comms, medbay, defence, dock), `buildPlatform(key, lvl, o)` → `{ group, key, lvl, legs, flares, pads, cranes, radars, dishes, turrets, navMats }`, `disposePlatform` |
-| `js/sim.js` | **the economy, pure** (no THREE / DOM / Date / Math.random): `SIM_V`, `PROGRESSION`, `PRICE`, `REFINE`, `DEFS` (every module's numbers per level), `BASE` (a platform's base), `SIM`: `create`, reading (`at`, `level`, `count`, `sum`, `best`, `cap`, `rates`, `limit`, `offlineCap`), **`cost` / `time` / `need` / `missing`** (the only place the difficulty is applied), actions (`canBuild` / `build`, `canUpgrade` / `upgrade`, `buy`, `setProgression`, `setSell`), `tick`, `produce`, `resume`, `seen`, `valid`, `random` |
+| `js/sim.js` | **the economy, pure** (no THREE / DOM / Date / Math.random): `SIM_V`, `PROGRESSION`, `PRICE`, `REFINE`, `DEFS` (every module's numbers per level), `BASE` (a platform's base), `SIM`: `create`, reading (`at`, `level`, `count`, `sum`, `best`, `cap`, `rates`, `limit`, `offlineCap`), **`cost` / `time` / `need` / `missing`** (the only place the difficulty is applied), actions (`canBuild` / `build`, `canUpgrade` / `upgrade`, `buy`, `setProgression`, `setSell`), `tick`, `produce`, `resume`, `seen`, `valid`, `random`; the supply ship (`SHIP_EVERY`, `SHIP_STAY`, `SHIP_OIL`, `SHIP_PREMIUM`; `shipOff`, **`shipAt`**, `shipNext`, `shipMat`, `shipStep`) |
 | `js/ops.js` | **flight operations, part of `SIM`** (pure): `HELI` (the four types' factors), `HELI_COST` / `HELI_LVL` / `HELI_PREP` (buying one), `CONTRACTS` (kinds), `UNLOAD` / `SERVICE` / `REPAIR` / `OPS_BEAT`, `PRIOS`; `SIM.opsInit`, `fleetSync`, `bays` / `based` / `allBays`, `heliCost` / `canBuyHeli` / **`buyHeli`**, `canSellHeli` / `sellHeli`, `offer` / `fillBoard`, `fits`, **`sortie`** (what a contract comes to for a helicopter: the difficulty scales time and fuel, never the pay), `canDispatch` / `dispatch`, `setAuto` / `setPrio`, `opsNext` / `opsStep`, `credit`, `score` / `autoDispatch`, `staffCap`, `MIGRATE` |
 | `js/staff.js` | **the people, part of `SIM`** (pure): `DEPTS` (the six departments and what each one's level pays), `DEPT_OF` (a module's department), `GRADES`, `NAMES` / `CALLS` (the name pools: append-only), `CREW` (seats by helicopter), `WOUND`; `SIM.staffInit`, `enlist` / `assign` / `hire` / `intake`, `deptPts` / `deptLevel` / `deptMul` / `deptCheck`, `person` (a name from the seed), `status`, `promote`, `crewFor` / `crewBack`, `staffJob`, `staffBeat`, `MIGRATE[2]` |
 | `js/xo.js` | **the autopilot, part of `SIM`** (pure): `PILOTS` (off / assist / full), `DOCTRINES` (a weight per module), `XO_BEAT`, `XO_JOBS`; `SIM.pilotInit`, `setPilot`, `setDoctrine`, `xoSites`, `xoPlan` (what the XO would do next), `xoStep`, `MIGRATE[3]` |
@@ -280,6 +281,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `peek` (the newest slot, read without touching anything), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
 | `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, **`cmd(fn, …args)`** (every action of the player: a SIM action by name, `CMDS`), `prop` (a WE property applied when it changes), the instances' lock (`claim`, `beat`, `follow`, `post`, `leave`; `leader`, `id`), `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
 | `js/helis.js` | the models: `HELI_PAINT`, the parts (`hLoft` a body lofted through stations with glazing set in, `hLoftAt`, `hSkin`, `hSlab`, `hFin`, `hTube`, `hWheel`, `hRotor`, `hTailRotor`), `heliLight` / `heliMedium` / `heliHeavy` / `heliAttack`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`; the heavy one has `rotor2` → `blades2` / `disc2` and no tail rotor), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked; `cap`: an attack helicopter over the base during a raid), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
+| `js/ship.js` | `SHIPS`: the supply ship of each dock (`supplyShip` the model, `SHIP_FLY`), following `SIM.shipAt`: the run in, alongside with its load going ashore, the run out; `berth`, `far`, `sync`, `update` |
 | `js/paint.js` | `PAINT`: the look the state asks for put on the scene — `PAL0`, `PAINT_ROLES`, `roles` (fills `PAINT_OF`), `heliPaint`, `sync(look)` (called first thing in `GAME.sync`) |
 | `js/audio.js` | `AUD`: the spectrum from WE (`feed`), beats per band (`BANDS` → `AUD.listeners`), `pulse`, the latch `armed` (`ARM` 5 s of sound, `HOLD` 5 s after it stops), the synthetic beat `?demo=124`; timed on the scene's clock |
 | `js/raid.js` | `RAID`: a wave on the screen — the pooled raiders (`RAIDERS`, `raidBoat`, `raidDrone`, an attack helicopter in `RAID_PAINT`), `start` / `wave` / `end`, `volley` (turrets on the low beats), `salvo` (a launcher's missile on a strong one), `incoming`, `missile` / `fly` / `blast`, the veil over a loss not yet seen (`veiled`, `reveal`) |
@@ -299,6 +301,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - `modelDone` merges every static mesh by material kind (colours baked into vertices: **never change an `M()`
   material's colour at runtime**) — a platform is ~10–30 draw calls. Lit windows are the one shared `WIN_LIT`
   (`userData.own`: kept out of the vertex-colour merge; its emissive follows the dusk).
+- **A lamp is never left hanging in the air** (the user, 2026-12-03): `lampPost` (a post on a deck: the main deck's
+  corners, where the alarm beacons sit too; the pier) or `lampHung` (under the main deck), not a bare `flood()`
+  away from a wall.
 - Lights are point sprites collected while building (`KIT.flood` / `red` / `green`) and owned by the platform
   (`P.navMats`, taken out of `NAV_MATS` by `disposePlatform`). Real lights are a **fixed set** (one flare
   `PointLight`, two deck `SpotLight`s at the first platform, zero by day): the set must not change on WebGL 2;
@@ -397,6 +402,37 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   line: grade, department, status, the day they came aboard). View-only.
 - The radio feed is outside the interface's fade: `#hud.away` hides every child but `#radio`.
 
+### The supply ship, the last properties, the long run (stage 10)
+- **The dock's materials come by ship.** Nothing about it is stored: `SIM.shipAt(S, cell)` reads the ship's place
+  off the game clock — a call every `SHIP_EVERY` 900 s, shifted per dock (`shipOff`), `SHIP_STAY` 180 s alongside →
+  `{ st: 'away' | 'moored', left }`. A dock's `mat_in` is still its average a minute (the bar shows it); it is
+  landed five times as fast while the ship is there (`shipMat`, in `produce`), up to the store's capacity. Leaving,
+  the ship takes oil: up to the dock's `hold` (150 / 400 / 1000), never more than `SHIP_OIL` half of the stock, paid
+  at `SHIP_PREMIUM` 1.3 × the market. `tick` stops at every arrival and departure (`shipNext`), so the result does
+  not depend on the step; events `shipin { i, j }`, `shipout { i, j, oil, money }` (`shipStep` compares the state
+  before and after a step: no double count at a boundary). A dock knocked out is not called at. Time away counts
+  the calls like everything else (the summary says how many).
+- **On the screen** (`SHIPS`, `js/ship.js`): a 46 m supply vessel per dock, built when the dock stands and hidden
+  while away. The last `SHIP_FLY.in` 90 s of 'away' it runs in from beyond the frame along the lane between the
+  rows of platforms (from +x, slowing, easing `lane` 10 m over to the pier), lies at the pier's end riding the sea
+  while the six stacks on its deck (`load0`–`load5`, dynamic nodes) go ashore one by one, then runs out the other
+  way for `SHIP_FLY.out` 75 s, with a bow wave and a wake (`FX.foam`). The pier's end is its berth: the dock's small
+  boat there is gone (level 2 and 3 keep the one at the side). Without the game (`?base=`) it lies alongside. A new
+  paint scheme rebuilds it with its platform. It passes under gangways (18 m to its masthead, decks at 24).
+  **Not handled**: another dock's ship or pier in its lane two cells along is sailed through.
+- The dock's card says when the ship is due or leaves.
+- **Properties added**: `interface` — full / the radio feed only / none (`body.hud-radio`, `hud-none`; CSS only,
+  the game runs the same); `resetprogress` — a box that, **when it goes from off to on while the wallpaper runs**
+  (`resetProp`: the last value is kept in `mb.prop.resetprogress`; WE sends every property at each start), puts a
+  question on the wallpaper (`UI.ask`, `#ask`: shown whatever `interface` says); RESET there calls `GAME.reset`
+  (a snapshot first). Still to come with the Save card: listing and restoring snapshots, export / import (waiting
+  for the stage 1 spike in WE).
+- **The long run** (`tests/soak.spec.js`, ~40 min of the scene: every kind of thing at once, music on, weather
+  turning, paint changed, cards opened): geometries, textures, scene objects, light materials, the shared
+  vertex-colour materials and DOM nodes are counted after 10 minutes and again after 40 and must not have grown (but for the helicopters' slung containers, made once each: three objects a helicopter of slack).
+  It does not measure the JS heap or a real GPU's memory.
+- `preview.jpg` (WE's thumbnail, named in `project.json`) is cut from a review sheet (`-g "screens day-close"`).
+
 ### The paint shop (stage 9)
 - **State** (`SIM_V` 6, `MIGRATE[5]`): `S.look { base, heli, camo, camoH, got }` — a colour scheme and a camouflage
   for the platforms, the same for the helicopters; `got` lists what was bought or given (`'slot.id'`). Every entry
@@ -424,7 +460,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   for and how far along it is, one with a price is bought with a click.
 - **The bottom buttons step back** (the user, 2026-12-02): `#btns` and `#view` go 70 % clear (`.dim`) when the
   pointer has not been over them for `BTN_DIM` 20 s and no card or mode is open; the pointer over them brings them
-  back (CSS `:hover`, then `UI.dims` resets the count); opening a card or a mode brings both groups back at once (`UI.wake`) and keeps them so while it is open. The whole interface still fades when the mouse is still.
+  back (CSS `:hover`, then `UI.dims` resets the count) — **in Wallpaper Engine only** (`CFG.we`: the audio listener is
+  there, or properties have arrived; the user, 2026-12-03: in a browser nothing fades and nothing dims); opening a card or a mode brings both groups back at once (`UI.wake`) and keeps them so while it is open. The whole interface still fades when the mouse is still.
 - Not seen on a real GPU: the patterns' look and cost at full screen (five noise lookups a pixel at most).
 
 ### Music and raids (stage 8)
@@ -581,7 +618,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=22`.
+  (WE's CEF caches aggressively). Current: `v=23`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

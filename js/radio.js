@@ -26,6 +26,8 @@ const RADIO = {
       case 'wounded': return e.raid ? null : `${this.list(S, e.ids, n => n.name)} taken to the medbay.`;
       case 'recovered': { const n = this.nm(S, e.id); return n ? `${n.name} is back on duty.` : null; }
       case 'promoted': { const n = this.nm(S, e.id); return n ? `${n.name} made ${GRADES[e.g - 1]}.` : null; }
+      case 'shipin': return 'Supply ship alongside the dock.';
+      case 'shipout': return e.oil ? `Supply ship away with ${fmt(e.oil)} oil — $${fmt(e.money)}.` : 'Supply ship has cast off.';
       case 'dept': return `${DEPTS[e.d].name} is now level ${e.lvl}.`;
       case 'repelled': case 'breach': return e.said ? this.raidLine(e) : null;   // a wave is decided when it starts: RAID says how it went when that has been seen
     }

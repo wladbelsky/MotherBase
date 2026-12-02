@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 
 function load() {
   const src = ['sim', 'ops', 'staff', 'xo', 'threat', 'looks', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -58,6 +58,30 @@ test('storage caps the stock, the refinery turns oil into fuel, the surplus is s
   expect(S.stats.sold.fuel - f0).toBeGreaterThan(100);
   for (const k of ['money', 'oil', 'fuel', 'mat']) expect(S.res[k], k).toBeGreaterThanOrEqual(0);
   expect(S.stats.sold.oil).toBeGreaterThanOrEqual(o0);
+});
+
+test('the supply ship calls at a dock on a grid of game time: materials are landed while it is alongside, it leaves with oil', () => {
+  const { SIM, DEFS, PRICE, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM } = load(), S = SIM.create(T0, 7);
+  S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'storage', lvl: 2, job: null }, { i: 0, j: 1, key: 'dock', lvl: 1, job: null });
+  const c = SIM.at(S, 0, 1), away = SHIP_EVERY - SHIP_STAY;
+  expect(SIM.shipAt(S, SIM.at(S, 0, 0))).toBe(null); expect(SIM.rates(S).mat, 'the average a minute, for the bar').toBe(4);
+  S.t = SHIP_EVERY - SIM.shipOff(c);                       // a call has just ended
+  expect(SIM.shipAt(S, c)).toEqual({ st: 'away', left: away });
+  S.res.mat = 0; let ev = SIM.tick(S, away - 1); expect(S.res.mat, 'nothing while it is away').toBe(0); expect(ev.filter(e => e.type.startsWith('ship'))).toEqual([]);
+  ev = SIM.tick(S, 2); expect(ev.filter(e => e.type.startsWith('ship'))).toEqual([{ type: 'shipin', i: 0, j: 1 }]); expect(SIM.shipAt(S, c).st).toBe('moored');
+  S.res.oil = 400; const m0 = S.res.money, e0 = S.stats.earned;
+  ev = SIM.tick(S, SHIP_STAY).filter(e => e.type.startsWith('ship'));
+  expect(S.res.mat, 'a whole cycle\'s worth in one call').toBeCloseTo(DEFS.dock.mat_in[0] * SHIP_EVERY / 60, 3);
+  expect(ev.length).toBe(1); expect(ev[0]).toMatchObject({ type: 'shipout', i: 0, j: 1 });
+  expect(ev[0].oil).toBeLessThanOrEqual(DEFS.dock.hold[0]); expect(ev[0].oil).toBeGreaterThan(50); expect(ev[0].money).toBe(Math.round(ev[0].oil * PRICE.oil * SHIP_PREMIUM));
+  expect(S.res.money - m0).toBeGreaterThanOrEqual(ev[0].money); expect(S.stats.earned - e0).toBeGreaterThanOrEqual(ev[0].money);
+  // the same whatever the step, a full store takes no more, a dock knocked out is not called at
+  const A = SIM.create(T0, 7), B = SIM.create(T0, 7);
+  for (const X of [A, B]) { X.ops.auto = false; X.cells.push({ i: 1, j: 0, key: 'storage', lvl: 2, job: null }, { i: 0, j: 1, key: 'dock', lvl: 3, job: null }, { i: 2, j: 0, key: 'dock', lvl: 1, job: null }); }
+  const ea = SIM.tick(A, 7200).filter(e => e.type.startsWith('ship')), eb = []; for (let k = 0; k < 7200 / 0.7; k++) SIM.tick(B, 0.7, eb); SIM.tick(B, 7200 - B.t, eb);
+  expect(ea.length).toBe(32); expect(eb.filter(e => e.type.startsWith('ship')).map(e => e.type + e.i)).toEqual(ea.map(e => e.type + e.i));
+  expect(B.res.mat).toBeCloseTo(A.res.mat, 3); expect(B.res.money).toBeCloseTo(A.res.money, 1); expect(A.res.mat).toBeLessThanOrEqual(SIM.cap(A).mat);
+  const d = SIM.at(A, 0, 1); d.down = true; expect(SIM.shipAt(A, d)).toBe(null); A.res.mat = 0; expect(SIM.tick(A, 1800).filter(e => e.type.startsWith('ship') && e.i === 0)).toEqual([]);
 });
 
 test('where a platform may go: next to one, not on one, not over the limit, not at a dock\'s pier', () => {

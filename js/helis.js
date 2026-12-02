@@ -269,7 +269,7 @@ const HELIS = {
   claim(V, pad) { if (!pad) return false; const o = this.busy.get(pad.key); if (o != null && o !== V.id) { this.want.add(pad.key); return false; } this.busy.set(pad.key, V.id); V.pad = pad; return true; },
   free(V) { if (V.pad && this.busy.get(V.pad.key) === V.id) this.busy.delete(V.pad.key); V.pad = null; },
   /* where it leaves the screen / comes from: its own bearing, well beyond the frame */
-  far(V, out) { const a = V.id * 2.399 + 0.7, D = BOUNDS.span * 0.5 + ENV.viewH * 1.35; return out.set(BOUNDS.cx + Math.cos(a) * D, FLY.cruise, BOUNDS.cz + Math.sin(a) * D); },
+  far(V, out) { const a = V.id * 2.399 + 0.7, D = Math.min(BOUNDS.span, VIEW_FIT) * 0.5 + ENV.viewH * 1.5; return out.set(CAM_TGT.x + Math.cos(a) * D, FLY.cruise, CAM_TGT.z + Math.sin(a) * D); },   // from where the view is: the base may be far wider than the frame
   face(V, dx, dz, k) { if (dx * dx + dz * dz > 1e-6) V.g.rotation.y += angleWrap(Math.atan2(-dz, dx) - V.g.rotation.y) * Math.min(1, k); },
   update(dt) {
     if (!GAME.on) return;

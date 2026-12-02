@@ -20,7 +20,7 @@ function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? 
 const AWAY_MIN = 60, AWAY_SHOW = 40;   // time away worth a summary (s); how long it stays up
 const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
 const UI = {
-  on: false, awayT: 0, awaySeen: false, mode: null, card: null, sel: null, ghosts: [], ghostMat: null, t: 0, idle: 0, hidden: false, el: {},
+  on: false, drag: null, dragged: false, awayT: 0, awaySeen: false, mode: null, card: null, sel: null, ghosts: [], ghostMat: null, t: 0, idle: 0, hidden: false, el: {},
   init() {
     if (!GAME.on || QS.get('hud') === '0') return;
     const $ = id => document.getElementById(id);
@@ -31,7 +31,14 @@ const UI = {
     this.el.build.onclick = e => { e.stopPropagation(); this.setMode(this.mode === 'build' ? null : 'build'); };
     this.el.card.onclick = e => e.stopPropagation();
     this.el.bar.onclick = e => { e.stopPropagation(); const k = e.target.closest('[data-res]'); if (k && k.dataset.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); else if (k && k.dataset.res === 'fleet') this.open({ type: 'ops' }, e.clientX - 380, e.clientY + 30); else if (k && k.dataset.res === 'crew') this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); };
-    document.getElementById('c').addEventListener('click', e => this.click(e.clientX, e.clientY));
+    const cv = document.getElementById('c');
+    cv.addEventListener('click', e => { if (this.dragged) { this.dragged = false; return; } this.click(e.clientX, e.clientY); });
+    // a drag on the scene moves the view (a press that does not travel is a click)
+    cv.addEventListener('mousedown', e => { if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, far: 0 }; this.dragged = false; } });
+    addEventListener('mousemove', e => { const d = this.drag; if (!d) return; if (!(e.buttons & 1)) { this.drag = null; return; }
+      d.far += Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y); if (d.far > 6) { if (!this.dragged) { this.dragged = true; this.close(); } viewPan(e.clientX - d.x, e.clientY - d.y); } d.x = e.clientX; d.y = e.clientY; });
+    addEventListener('mouseup', () => { if (this.drag && this.dragged) viewKeep(); this.drag = null; });
+    for (const b of document.querySelectorAll('#view button')) b.onclick = e => { e.stopPropagation(); const v = b.dataset.v, P = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[v]; if (P) viewStep(P[0], P[1]); else if (v === 'home') viewHome(); else viewZoom(v === 'in' ? 1 : -1); this.roam(); };
     addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
     this.el.away.onclick = e => { e.stopPropagation(); this.awayT = 0; this.el.away.hidden = true; };
     this.welcome(GAME.away);
@@ -63,14 +70,14 @@ const UI = {
   refresh() {
     const S = GAME.S, r = S.res, cap = SIM.cap(S), rt = SIM.rates(S), jobs = S.cells.filter(c => c.job).length;
     const cell = (k, label, val, sub) => `<div class="res" data-res="${k}"><span class="lbl">${label}</span><b>${val}</b><i>${sub}</i></div>`;
-    this.el.bar.innerHTML = cell('money', 'FUNDS', '$' + fmt(r.money), '') + cell('oil', 'OIL', fmt(r.oil), `/ ${fmt(cap.oil)} · +${+rt.oil.toFixed(1)}/min`) +
-      cell('fuel', 'FUEL', fmt(r.fuel), `/ ${fmt(cap.fuel)}` + (rt.refine ? ` · +${rt.refine / REFINE}/min` : '')) +
+    this.el.bar.innerHTML = cell('money', 'FUNDS', '$' + fmt(r.money), '') + cell('oil', 'OIL', fmt(r.oil), `/ ${fmt(cap.oil)} · +${rt.oil >= 100 ? fmt(rt.oil) : +rt.oil.toFixed(1)}/min`) +
+      cell('fuel', 'FUEL', fmt(r.fuel), `/ ${fmt(cap.fuel)}` + (rt.refine ? ` · +${fmt(rt.refine / REFINE)}/min` : '')) +
       cell('mat', 'MATERIALS', fmt(r.mat), `/ ${fmt(cap.mat)}` + (rt.mat ? ` · +${rt.mat}/min` : ' · buy')) +
-      cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} in work` : '')) +
+      cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} building` : '')) +
       cell('crew', 'CREW', `${S.people.n}`, `/ ${SIM.staffCap(S)}` + (S.people.reserve ? ` · ${S.people.reserve} waiting` : '')) +
       cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready`);
     this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops'); this.el.crew.classList.toggle('on', !!this.card && this.card.type === 'crew');
-    this.el.build.classList.toggle('on', this.mode === 'build');
+    this.el.build.classList.toggle('on', this.mode === 'build'); this.roam();
     // something affordable to build: a mark on the button
     this.el.build.classList.toggle('can', this.mode !== 'build' && this.sites().length > 0 && MODULE_KEYS.some(k => { const c = SIM.cost(S, k, 1, true); return !DEFS[k].unique && !SIM.missing(S, k, 1).length && SIM.afford(S, c); }));
     if (this.card) this.draw();
@@ -105,6 +112,8 @@ const UI = {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(concatF32(pos), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(concatF32(nor), 3));
     const m = new THREE.Mesh(geo, this.ghostMat); m.renderOrder = 6; return m;
   },
+  /* the arrows and the grabbing hand are there only while the base does not fit the frame */
+  roam() { document.body.classList.toggle('roam', viewRoam()); },
   hint(s) { this.el.hint.textContent = s; this.el.hint.hidden = !s; },
   /* ---- clicks on the scene ---- */
   /* the cell under a screen point: the deck plane first, then the sea (a click on a tall building lands a little off

@@ -33,7 +33,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #hud.away > :not(#radio):not(#away) { opacity: 0; }
 #bar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 1px; background: rgba(var(--ui), .28); border: 1px solid rgba(var(--ui), .45); border-radius: 4px; overflow: hidden;
   box-shadow: 0 4px 18px rgba(0,0,0,.4); }
-#bar .res { display: flex; align-items: baseline; gap: .6em; padding: .45em 1em; background: rgba(8,14,20,.84); white-space: nowrap; }
+#bar .res { display: flex; align-items: baseline; gap: .5em; padding: .45em .7em; background: rgba(8,14,20,.84); white-space: nowrap; }
 #bar .res[data-res="mat"] { cursor: pointer; }
 #bar .lbl { opacity: .65; font-size: .85em; }
 #bar b { color: #fff; font-size: 1.15em; }
@@ -108,3 +108,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #away > div:not(.hd) { padding: .15em .9em; } #away b { color: #fff; }
 #away > div:last-child { opacity: .65; font-size: .9em; padding-top: .4em; }
 #card .sub .mini[disabled] { opacity: .4; cursor: default; }
+/* the view: zoom in / out, home (a drag on the scene pans) */
+#view { position: absolute; right: 18px; bottom: 58px; display: flex; gap: 6px; }
+#view button { font: inherit; font-size: 1.25em; line-height: 1; width: 2.1em; height: 2.1em; color: inherit; cursor: pointer; background: rgba(8,14,20,.84); border: 1px solid rgba(var(--ui), .55); border-radius: 4px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
+#view button:hover { background: rgb(var(--ui)); color: #0a1220; }
+#view .pan { display: none; } body.roam #view .pan { display: block; } #view .pan + :not(.pan) { margin-left: 8px; }
+body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }

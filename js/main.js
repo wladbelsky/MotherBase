@@ -3,7 +3,7 @@
 let scene, camera, renderer, sunLight, hemi, water, waterUniforms;
 let flareLight, floods = [];
 /* The base: platforms on a grid (cell i, j → x = i·GRID, z = j·GRID), gangways between neighbours */
-const PLATFORMS = [], BRIDGES = [], BOUNDS = { cx: 0, cz: 0, span: 40, viewH: 125 };
+const PLATFORMS = [], BRIDGES = [], BOUNDS = { cx: 0, cz: 0, hx: 0, hz: 0, span: 40, viewH: 125 };
 const FX = {};
 let T = 0, paused = false, fpsLimit = 0, lastMs = 0, ready = false, shadersReady = false;
 const ENV = { elev: 30, lightsOn: 0, night: 0, ppu: 10, viewH: 125, smokeTint: new THREE.Color(0xbbbbbb) };
@@ -138,10 +138,10 @@ function linkBase() {
   // the extent: what the camera frames and looks at
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const P of PLATFORMS) { x0 = Math.min(x0, P.i); x1 = Math.max(x1, P.i); z0 = Math.min(z0, P.j); z1 = Math.max(z1, P.j); }
-  BOUNDS.cx = (x0 + x1) / 2 * GRID; BOUNDS.cz = (z0 + z1) / 2 * GRID;
+  BOUNDS.cx = (x0 + x1) / 2 * GRID; BOUNDS.cz = (z0 + z1) / 2 * GRID; BOUNDS.hx = (x1 - x0) / 2 * GRID; BOUNDS.hz = (z1 - z0) / 2 * GRID;
   BOUNDS.span = Math.hypot((x1 - x0) * GRID + 40, (z1 - z0) * GRID + 40) / Math.SQRT2;
   BOUNDS.viewH = Math.max(125, 66 + BOUNDS.span * 0.96);
-  CAM_TGT.set(BOUNDS.cx, 22, BOUNDS.cz);
+  viewPlace();
   const c = PLATFORMS[0].group.position;
   [[-18, 16, 18, 4, 6], [20, 20, 6, 4, -6]].forEach(([x, y, z, tx, tz], k) => { floods[k].position.set(c.x + x, MAIN_Y + y, c.z + z); floods[k].target.position.set(c.x + tx, MAIN_Y, c.z + tz); });
   const f = PLATFORMS.map(p => p.flares[0]).find(Boolean); flareLight.visible = true; flareLight.userData.on = !!f; if (f) flareLight.position.copy(f.p);
@@ -200,10 +200,10 @@ const WATER_SIZE = 2400, WATER_SEG = 300;
 function buildWater() {
   const geo = new THREE.PlaneGeometry(WATER_SIZE, WATER_SIZE, WATER_SEG, WATER_SEG); geo.rotateX(-Math.PI / 2);
   const { uniform, positionLocal, normalLocal, vec3, Fn } = THREE.TSL;
-  waterUniforms = { uPh: uniform(new THREE.Vector4()), uAmp: uniform(1) };
+  waterUniforms = { uPh: uniform(new THREE.Vector4()), uAmp: uniform(1), uOff: uniform(new THREE.Vector2()) };   // uOff: where the plane is (it follows the view)
   const mat = new THREE.MeshPhongNodeMaterial({ color: 0x1c5a82, specular: 0x506070, shininess: 60 });
   mat.positionNode = Fn(() => {
-    const w = waveNodes(positionLocal.xz, waterUniforms.uPh, waterUniforms.uAmp);
+    const w = waveNodes(positionLocal.xz.add(waterUniforms.uOff), waterUniforms.uPh, waterUniforms.uAmp);
     normalLocal.assign(w.normal);
     return positionLocal.add(vec3(0, w.h, 0));
   })();
@@ -213,14 +213,41 @@ function buildWater() {
   water = new THREE.Mesh(geo, mat); water.receiveShadow = true; water.frustumCulled = false; scene.add(water);
 }
 
-/* ---- camera: orthographic, looking at CAM_TGT from CAM_D away; VIEW_H metres of height at zoom 100 ---- */
-const CAM_D = 900, CAM_TGT = new V3(0, 22, 0);
+/* ---- camera: orthographic, looking at CAM_TGT from CAM_D away ----
+   The frame follows the base while it is small (BOUNDS.viewH); past VIEW_FIT metres of height it stops growing and
+   the player moves about: a drag or the arrow buttons pan (VIEW.px / pz: metres from the base's middle, kept
+   within its extent) — **only while the base does not fit the frame** (viewRoam) —, the + / − buttons zoom (VIEW.k, from VIEW_MIN m of height out to the whole base or VIEW_FAR), ◎ comes home. The
+   view is kept in localStorage (mb.view). The water plane, the sun and its shadows follow the look-at point. */
+const CAM_D = 900, CAM_TGT = new V3(0, 22, 0), SUN_DIR = new V3(0, 1, 0);
+const VIEW = { px: 0, pz: 0, k: 1 }, VIEW_FIT = 400, VIEW_MIN = 90, VIEW_FAR = 760, VIEW_EDGE = 50;
+try { const v = JSON.parse(localStorage.getItem('mb.view')); if (v && [v.px, v.pz, v.k].every(Number.isFinite)) Object.assign(VIEW, { px: v.px, pz: v.pz, k: v.k }); } catch (e) { /* no storage, or nothing kept */ }
+const viewFit = () => Math.min(BOUNDS.viewH, VIEW_FIT);
+const viewRoam = () => BOUNDS.viewH > viewFit() * VIEW.k + 1;   // the base does not fit the frame: only then is there anywhere to go
+function viewPlace() {
+  const f = viewFit(); VIEW.k = clamp(VIEW.k, VIEW_MIN / f, Math.min(Math.max(BOUNDS.viewH, f), VIEW_FAR) / f);
+  if (!viewRoam()) VIEW.px = VIEW.pz = 0;
+  const m = Math.max(VIEW_EDGE, f * VIEW.k * 0.5);                       // as far as the base's edge in the middle of the frame
+  VIEW.px = clamp(VIEW.px, -BOUNDS.hx - m, BOUNDS.hx + m); VIEW.pz = clamp(VIEW.pz, -BOUNDS.hz - m, BOUNDS.hz + m);
+  CAM_TGT.set(BOUNDS.cx + VIEW.px, 22, BOUNDS.cz + VIEW.pz);
+}
+function viewKeep() { try { localStorage.setItem('mb.view', JSON.stringify({ px: Math.round(VIEW.px), pz: Math.round(VIEW.pz), k: +VIEW.k.toFixed(3) })); } catch (e) { /* not kept */ } }
+/* a drag of (dx, dy) pixels moves the sea under the pointer with it */
+const _va = new V3(), _vb = new V3();
+function viewPan(dx, dy) {
+  if (!viewRoam()) return false;
+  groundAt(0, 0, 22, _va); groundAt(-dx / innerWidth * 2, dy / innerHeight * 2, 22, _vb);
+  VIEW.px += _vb.x - _va.x; VIEW.pz += _vb.z - _va.z; viewPlace(); updateCameraPose(); return true;
+}
+/* a third of the frame towards a side of the screen (sx, sy: −1 / 0 / 1): the arrow buttons, for where a drag is not to be had */
+function viewStep(sx, sy) { if (viewPan(-sx * innerWidth * 0.3, sy * innerHeight * 0.3)) viewKeep(); }
+function viewZoom(dir) { VIEW.k *= dir > 0 ? 0.8 : 1.25; viewPlace(); updateCamera(); viewKeep(); }
+function viewHome() { VIEW.px = VIEW.pz = 0; VIEW.k = 1; viewPlace(); updateCamera(); viewKeep(); }
 let camAz = CFG.camAngle * DEG, camT = 0;
 function resize() { renderer.setSize(window.innerWidth, window.innerHeight, false); updateCamera(); }
 /* the frame follows the base's extent (BOUNDS.viewH at zoom 100; narrow windows get more height), the haze the frame */
 function updateCamera() {
   const w = window.innerWidth, h = window.innerHeight, aspect = w / h;
-  const viewH = BOUNDS.viewH * 100 / CFG.zoom * Math.max(1, 1.5 / aspect);
+  const viewH = viewFit() * VIEW.k * 100 / CFG.zoom * Math.max(1, 1.5 / aspect);
   camera.left = -viewH * aspect / 2; camera.right = viewH * aspect / 2; camera.top = viewH / 2; camera.bottom = -viewH / 2;
   camera.updateProjectionMatrix();
   ENV.ppu = h / viewH; ENV.viewH = viewH;
@@ -236,6 +263,9 @@ function updateCameraPose() {
   const el = CFG.camElev * DEG;
   camera.position.set(CAM_TGT.x + Math.cos(el) * Math.cos(camAz) * CAM_D, CAM_TGT.y + Math.sin(el) * CAM_D, CAM_TGT.z + Math.cos(el) * Math.sin(camAz) * CAM_D);
   camera.lookAt(CAM_TGT);
+  // what goes with the view: the sun (a direction: its shadow camera is fitted to the frame), the water plane on its 8 m grid
+  sunLight.target.position.set(CAM_TGT.x, 0, CAM_TGT.z); sunLight.position.copy(SUN_DIR).multiplyScalar(900).add(sunLight.target.position);
+  if (water) { water.position.set(Math.round(CAM_TGT.x / 8) * 8, 0, Math.round(CAM_TGT.z / 8) * 8); waterUniforms.uOff.value.set(water.position.x, water.position.z); }
 }
 function moveCamera(dt) {
   if (CFG.camMode === 'orbit') camAz += CFG.camDir * CFG.camSpeed * DEG * dt;
@@ -260,7 +290,7 @@ function updateEnvironment() {
   const dirOf = (az, el) => new V3(Math.sin(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG), -Math.cos(az * DEG) * Math.cos(el * DEG));
   const sunDir = dirOf(sp.az, Math.max(sp.elev, 7)), moonDir = dirOf(sp.az + 160, 42);
   const dir = sunDir.lerp(moonDir, smoothstep(-2, -7, sp.elev)).normalize();
-  sunLight.position.copy(dir).multiplyScalar(900); sunLight.target.position.set(0, 0, 0);
+  SUN_DIR.copy(dir); sunLight.target.position.set(CAM_TGT.x, 0, CAM_TGT.z); sunLight.position.copy(dir).multiplyScalar(900).add(sunLight.target.position);
   sunLight.color.copy(k.sun); sunLight.intensity = k.si * LIGHT_K;
   hemi.color.copy(k.hs); hemi.groundColor.copy(k.hg); hemi.intensity = k.hi * LIGHT_K;
   scene.fog.color.copy(k.fog); renderer.setClearColor(k.fog);

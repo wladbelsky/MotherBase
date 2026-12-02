@@ -8,7 +8,7 @@ const tick = wp => wp.run(() => UI.refresh());
 test('the top bar shows the stock, the rates and the platform count', async ({ wp }) => {
   await wp.boot();
   const bar = await wp.run(() => document.getElementById('bar').innerText.replace(/\s+/g, ' '));
-  expect(bar).toContain('FUNDS $300'); expect(bar).toContain('+10/min'); expect(bar).toContain('MATERIALS 40'); expect(bar).toContain('PLATFORMS 1 / 6');
+  expect(bar).toContain('FUNDS $300'); expect(bar).toContain('+10/min'); expect(bar).toContain('MATERIALS 40'); expect(bar).toContain('PLATFORMS 1 / 8');
   expect(await wp.run(() => document.getElementById('card').hidden)).toBe(true);
   await wp.sim(420);
   expect(await wp.run(() => document.getElementById('bar').innerText), 'the well earns').not.toContain('$300');
@@ -43,7 +43,7 @@ test('a platform\'s card: what it gives, the upgrade with its price or what it s
   await wp.boot();
   await click(wp, 0, 0);
   let txt = await wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
-  expect(txt).toContain('COMMAND level 1'); expect(txt).toContain('+10 oil / min'); expect(txt).toContain('up to 6 platforms'); expect(txt).toContain('LEVEL 2'); expect(txt).toContain('Needs 4 platforms standing');
+  expect(txt).toContain('COMMAND level 1'); expect(txt).toContain('+10 oil / min'); expect(txt).toContain('up to 8 platforms'); expect(txt).toContain('LEVEL 2'); expect(txt).toContain('Needs 6 platforms standing');
   expect(await wp.run(() => document.querySelector('#card .act').disabled)).toBe(true);
   // a rig built at once, then upgraded from its card
   await wp.run(() => { GAME.S.res.money = 1e5; GAME.S.res.mat = 1e4; const r = GAME.build(1, 0, 'rig'); __t.sim(r.time + 2); UI.close(); __t.render(); });
@@ -145,4 +145,48 @@ test('back after hours: "while you were away" sums it up and the radio says welc
   expect(await wp.run(() => GAME.S.auto.doc)).toBe('economy');
   await wp.page.click('#card [data-act="pilot"]');
   expect(await wp.run(() => [GAME.S.auto.mode, GAME.S.ops.auto])).toEqual(['off', false]);
+});
+
+test('the view: a drag pans within the base, + and − zoom, ◎ comes home; a big base no longer shrinks to a dot; a drag is not a click', async ({ wp }) => {
+  await wp.boot();
+  const tgt = () => wp.run(() => [Math.round(CAM_TGT.x), Math.round(CAM_TGT.z), Math.round(ENV.viewH), +VIEW.k.toFixed(2)]);
+  expect(await tgt()).toEqual([0, 0, 125, 1]);
+  const drag = async (x0, y0, x1, y1) => { await wp.page.mouse.move(x0, y0); await wp.page.mouse.down(); await wp.page.mouse.move(x1, y1, { steps: 6 }); await wp.page.mouse.up(); };
+  const shown = () => wp.run(() => [getComputedStyle(document.querySelector('#view .pan')).display, document.body.classList.contains('roam')]);
+  // a base that fits the frame stays put: no drag, no arrows
+  await drag(640, 300, 340, 420);
+  expect(await tgt()).toEqual([0, 0, 125, 1]); expect(await shown()).toEqual(['none', false]);
+  expect(await wp.run(() => [document.getElementById('card').hidden, UI.drag]), 'the drag opened no card').toEqual([true, null]);
+  // a click still opens the platform's card
+  const p = await at(wp, 0, 0); await wp.page.mouse.click(p.x, p.y);
+  expect(await wp.run(() => document.getElementById('card').innerText)).toContain('COMMAND');
+  await wp.page.click('#card [data-act="close"]');
+  // zoomed in, the platform is wider than the frame: now it pans, within its extent and a margin
+  await wp.page.click('#view [data-v="in"]'); let t = await tgt(); expect(t[2]).toBe(100); expect(await shown()).toEqual(['block', true]);
+  await drag(640, 300, 340, 420);
+  t = await tgt(); expect(Math.hypot(t[0], t[1])).toBeGreaterThan(30); expect(Math.abs(t[0])).toBeLessThanOrEqual(50); expect(Math.abs(t[1])).toBeLessThanOrEqual(50);
+  expect(JSON.parse(await wp.run(() => localStorage.getItem('mb.view'))).px).toBe(t[0]);
+  // the sun, its shadows and the water come along
+  expect(await wp.run(() => [Math.round(sunLight.target.position.x - CAM_TGT.x), Math.abs(water.position.x - CAM_TGT.x) <= 4, waterUniforms.uOff.value.x === water.position.x])).toEqual([0, true, true]);
+  await wp.page.click('#view [data-v="in"]'); await wp.page.click('#view [data-v="in"]');
+  expect((await tgt())[2], 'no closer than this').toBe(90);
+  await wp.page.click('#view [data-v="home"]'); expect(await tgt()).toEqual([0, 0, 125, 1]); expect(await shown()).toEqual(['none', false]);
+  await wp.page.click('#view [data-v="out"]'); expect((await tgt())[2], 'a small base: nothing wider than itself').toBe(125);
+  // a wide base: the frame stops at VIEW_FIT, the rest is reached by panning or zooming out
+  await wp.run(() => { for (let i = 1; i <= 9; i++) GAME.S.cells.push({ i, j: 0, key: 'rig', lvl: 1, job: null }, { i: -i, j: 0, key: 'storage', lvl: 1, job: null }); GAME.sync(); __t.render(); });
+  t = await tgt(); expect(t[2]).toBe(400); expect(await wp.run(() => Math.round(BOUNDS.viewH))).toBeGreaterThan(900);
+  await wp.run(() => UI.refresh()); expect(await shown()).toEqual(['block', true]);
+  // the arrows: a third of the frame a click, the way they point on the screen
+  const scr = () => wp.run(() => { const v = new V3(0, 22, 0).project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; });
+  const s0 = await scr(); await wp.page.click('#view [data-v="r"]'); const s1 = await scr(); await wp.page.click('#view [data-v="u"]'); const s2 = await scr();
+  expect(s0[0] - s1[0], 'the view went right: the base slid left').toBeGreaterThan(200); expect(s2[1] - s1[1], 'the view went up').toBeGreaterThan(40);
+  const s3 = await scr(); await wp.page.click('#view [data-v="l"]'); expect((await scr())[0] - s3[0], 'and back left').toBeGreaterThan(200);
+  for (let k = 0; k < 6; k++) await wp.page.click('#view [data-v="out"]');
+  expect((await tgt())[2]).toBe(760);
+  await wp.page.click('#view [data-v="home"]');
+  for (let k = 0; k < 8; k++) { await wp.page.mouse.move(900, 360); await wp.page.mouse.down(); await wp.page.mouse.move(200, 360, { steps: 4 }); await wp.page.mouse.up(); }
+  t = await tgt(); expect(Math.hypot(t[0], t[1]), 'out to the far end of the base').toBeGreaterThan(500); expect(Math.abs(t[0])).toBeLessThanOrEqual(9 * 76 + 200);
+  const s = await wp.run(() => __t.stats()); expect(s.spread, 'water and platforms out there too').toBeGreaterThan(40);
+  await wp.reload();
+  expect((await tgt()).slice(0, 2), 'the view is kept').toEqual(t.slice(0, 2));
 });

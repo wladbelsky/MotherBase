@@ -28,24 +28,25 @@ const REFINE = 2;                     // oil per unit of fuel
    need: what must stand first — { platforms, <module key>: level }. */
 const DEFS = {
   command:  { name: 'Command', unique: true,
-    money: [0, 3000, 40000], mat: [0, 150, 1200], time: [0, 900, 7200],
+    money: [0, 5000, 90000], mat: [0, 200, 1400], time: [0, 1500, 14400],
     oil: [10, 14, 20], refine: [4, 6, 10], staff: [6, 10, 16], cap: [{ oil: 400, fuel: 100, mat: 150 }, { oil: 900, fuel: 250, mat: 400 }, { oil: 2000, fuel: 600, mat: 1000 }],
-    limit: [6, 12, 20], slots: [3, 4, 6], fleet: [['light'], ['light'], ['light']],
-    need: [null, { platforms: 4 }, { platforms: 9 }] },
-  rig:      { name: 'Drilling rig', money: [250, 1500, 7000], mat: [20, 80, 300], time: [150, 900, 4800], oil: [30, 80, 200] },
-  refinery: { name: 'Refinery', money: [900, 4500, 20000], mat: [60, 200, 700], time: [300, 1500, 7200], refine: [20, 60, 160], need: [{ rig: 1 }, null, null] },
-  storage:  { name: 'Storage', money: [400, 2200, 11000], mat: [40, 160, 600], time: [180, 1200, 5400],
+    limit: [8, 24, 80], slots: [3, 4, 6], fleet: [['light'], ['light'], ['light']],
+    need: [null, { platforms: 6 }, { platforms: 18 }] },
+  rig:      { name: 'Drilling rig', money: [250, 2400, 16000], mat: [20, 100, 380], time: [150, 1350, 9000], oil: [30, 80, 200] },
+  refinery: { name: 'Refinery', money: [900, 7000, 45000], mat: [60, 260, 880], time: [300, 2200, 13500], refine: [20, 60, 160], need: [{ rig: 1 }, null, null] },
+  storage:  { name: 'Storage', money: [400, 3500, 25000], mat: [40, 200, 750], time: [180, 1800, 10000],
     cap: [{ oil: 1500, fuel: 400, mat: 300 }, { oil: 4500, fuel: 1200, mat: 900 }, { oil: 12000, fuel: 3200, mat: 2400 }] },
-  helipad:  { name: 'Helipad', money: [700, 3500, 16000], mat: [50, 180, 650], time: [240, 1200, 6000], fleet: [['medium'], ['medium', 'light'], ['heavy', 'medium', 'attack']] },
-  quarters: { name: 'Quarters', money: [500, 2800, 13000], mat: [50, 200, 700], time: [240, 1500, 6600], staff: [12, 30, 70] },
-  workshop: { name: 'Workshop', money: [1200, 6000, 26000], mat: [80, 280, 900], time: [360, 1800, 7800], speed: [1.15, 1.3, 1.5], discount: [0.05, 0.1, 0.15], need: [{ command: 2 }, null, null] },
-  comms:    { name: 'Comms', money: [1000, 5200, 24000], mat: [60, 220, 800], time: [300, 1800, 7200], offline: [24, 48, 72], tier: [1, 2, 3], need: [{ command: 2 }, null, null] },
-  medbay:   { name: 'Medbay', money: [800, 4000, 18000], mat: [50, 180, 650], time: [300, 1500, 6600], heal: [1.5, 2.5, 4], need: [{ quarters: 1 }, null, null] },
-  defence:  { name: 'Defence', money: [1500, 7500, 32000], mat: [120, 400, 1300], time: [420, 2100, 9000], guard: [1, 2.5, 5], need: [{ command: 2 }, null, null] },
-  dock:     { name: 'Dock', money: [1100, 5500, 25000], mat: [70, 240, 850], time: [360, 1800, 7800], mat_in: [4, 10, 24], need: [{ storage: 1 }, null, null] }
+  helipad:  { name: 'Helipad', money: [700, 5500, 36000], mat: [50, 230, 820], time: [240, 1800, 11000], fleet: [['medium'], ['medium', 'light'], ['heavy', 'medium', 'attack']] },
+  quarters: { name: 'Quarters', money: [500, 4500, 30000], mat: [50, 260, 880], time: [240, 2200, 12000], staff: [12, 30, 70] },
+  workshop: { name: 'Workshop', money: [1200, 9500, 60000], mat: [80, 360, 1100], time: [360, 2700, 14400], speed: [1.15, 1.3, 1.5], discount: [0.05, 0.1, 0.15], need: [{ command: 2 }, null, null] },
+  comms:    { name: 'Comms', money: [1000, 8200, 55000], mat: [60, 280, 1000], time: [300, 2700, 13500], offline: [24, 48, 72], tier: [1, 2, 3], need: [{ command: 2 }, null, null] },
+  medbay:   { name: 'Medbay', money: [800, 6400, 42000], mat: [50, 230, 820], time: [300, 2200, 12000], heal: [1.5, 2.5, 4], need: [{ quarters: 1 }, null, null] },
+  defence:  { name: 'Defence', money: [1500, 12000, 75000], mat: [120, 520, 1600], time: [420, 3100, 16000], guard: [1, 2.5, 5], need: [{ command: 2 }, null, null] },
+  dock:     { name: 'Dock', money: [1100, 8800, 58000], mat: [70, 310, 1050], time: [360, 2700, 14400], mat_in: [4, 10, 24], need: [{ storage: 1 }, null, null] }
 };
-/* a platform's base under any module: dearer with every platform standing */
-const BASE = { money: 250, mat: 20, time: 120, growth: 1.6, matGrowth: 1.35, timeGrowth: 1.2, timeMax: 3600 };
+/* a platform's base under any module: dearer with every platform standing — steeply for the first EARLY of them,
+   then gently, so a base can go on growing for months (the limit is 80: js/main.js lets the camera roam) */
+const BASE = { money: 250, mat: 20, time: 120, growth: 1.8, matGrowth: 1.35, late: 1.25, matLate: 1.03, early: 12, timeGrowth: 1.2, timeMax: 3600 };
 const OFFLINE_H = 8;                  // hours credited at most without Comms
 const SIM_STEP = 30;                  // a long stretch is simulated in steps of at most this (s)
 
@@ -86,7 +87,7 @@ const SIM = {
   cost(S, key, lvl, newSite) {
     const d = DEFS[key], p = this.prog(S), disc = 1 - this.best(S, 'discount', 0), n = S.cells.length;
     let money = d.money[lvl - 1], mat = d.mat[lvl - 1];
-    if (newSite) { money += BASE.money * Math.pow(BASE.growth, n - 1); mat += BASE.mat * Math.pow(BASE.matGrowth, n - 1); }
+    if (newSite) { const a = Math.min(n - 1, BASE.early - 1), b = Math.max(0, n - BASE.early); money += BASE.money * Math.pow(BASE.growth, a) * Math.pow(BASE.late, b); mat += BASE.mat * Math.pow(BASE.matGrowth, a) * Math.pow(BASE.matLate, b); }
     return { money: this.round(money * p.cost * disc), mat: this.round(mat * p.cost * disc) };
   },
   time(S, key, lvl, newSite) {

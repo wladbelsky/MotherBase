@@ -74,12 +74,12 @@ test('where a platform may go: next to one, not on one, not over the limit, not 
   expect(SIM.build(S, 0, 2, 'rig').why).toBe('apart');
   expect(SIM.build(S, 0, 1, 'rig').ok).toBe(true);
   expect(SIM.canBuild(S, 0, -1, 'dock').why, 'a dock needs its own +z side free').toBe('pier');   // (0, 0) is south of it
-  for (const [i, j] of [[-1, 0], [-1, 1]]) expect(SIM.build(S, i, j, 'rig').ok).toBe(true);
-  expect(S.cells.length).toBe(6);
-  expect(SIM.canBuild(S, 2, 0, 'rig').why, 'command level 1 holds six platforms').toBe('limit');
+  for (const [i, j] of [[-1, 0], [-1, 1], [0, -1], [-1, -1]]) expect(SIM.build(S, i, j, 'rig').ok).toBe(true);
+  expect(S.cells.length).toBe(8);
+  expect(SIM.canBuild(S, 2, 0, 'rig').why, 'command level 1 holds eight platforms').toBe('limit');
   finish(SIM, S);
-  expect(SIM.upgrade(S, 0, 0).ok, 'command to level 2: four platforms stand').toBe(true); finish(SIM, S);
-  expect(SIM.limit(S)).toBe(12);
+  expect(SIM.upgrade(S, 0, 0).ok, 'command to level 2: six platforms stand').toBe(true); finish(SIM, S);
+  expect(SIM.limit(S)).toBe(24);
   expect(SIM.canBuild(S, 2, 0, 'workshop').ok).toBe(true);
 });
 
@@ -99,12 +99,12 @@ test('an upgrade keeps the module working, costs more each level, stops at three
   SIM.upgrade(S, 1, 0); finish(SIM, S);
   expect(SIM.upgrade(S, 1, 0).why).toBe('max');
   // the workshop: jobs run faster, things cost less
-  for (const [i, j, k] of [[-1, 0, 'rig'], [0, 1, 'rig'], [0, -1, 'rig']]) SIM.build(S, i, j, k); finish(SIM, S);
+  for (const [i, j, k] of [[-1, 0, 'rig'], [0, 1, 'rig'], [0, -1, 'rig'], [-1, 1, 'rig']]) SIM.build(S, i, j, k); finish(SIM, S);
   SIM.upgrade(S, 0, 0); finish(SIM, S);
   const before = SIM.cost(S, 'storage', 1, true);
   expect(SIM.build(S, 2, 0, 'workshop').ok).toBe(true); finish(SIM, S);
   const after = SIM.cost(S, 'storage', 1, true);
-  expect(after.money).toBeLessThan(before.money * 1.6);          // one platform more makes the base dearer, the discount takes 5 % off
+  expect(after.money).toBeLessThan(before.money * 1.8);          // one platform more makes the base dearer, the discount takes 5 % off
   const j = SIM.build(S, 1, 1, 'storage'); let t = 0; while (SIM.at(S, 1, 1).job && t < 1e5) { SIM.tick(S, 1); t++; }
   expect(t).toBeLessThan(j.time); expect(t).toBeGreaterThan(j.time / 1.2);
 });
@@ -119,8 +119,8 @@ test('progression difficulty scales costs, times and thresholds — never income
     expect(SIM.cost(mar, key, lvl, site).mat).toBeGreaterThan(c.mat * 2);
     expect(SIM.time(rel, key, lvl, site)).toBeLessThanOrEqual(Math.ceil(t * 0.5)); expect(SIM.time(mar, key, lvl, site)).toBe(t * 4);
   }
-  expect(SIM.missing(mar, 'command', 2)).toEqual([{ what: 'platforms', need: 6 }]);
-  expect(SIM.missing(rel, 'command', 2)).toEqual([{ what: 'platforms', need: 3 }]);
+  expect(SIM.missing(mar, 'command', 2)).toEqual([{ what: 'platforms', need: 9 }]);
+  expect(SIM.missing(rel, 'command', 2)).toEqual([{ what: 'platforms', need: 5 }]);
   for (const S of [std, rel, mar]) SIM.tick(S, 600);
   expect(rel.res.oil).toBe(std.res.oil); expect(mar.res.oil).toBe(std.res.oil);          // income is the same
   expect(SIM.setProgression(std, 'nonsense').ok).toBe(false);
@@ -128,7 +128,7 @@ test('progression difficulty scales costs, times and thresholds — never income
   rich(std); const r = SIM.build(std, 1, 0, 'rig'); SIM.setProgression(std, 'marathon');
   expect(SIM.at(std, 1, 0).job.left).toBe(r.time);
   expect(jobs(SIM.tick(std, r.time + 1)).length).toBe(1);
-  expect(SIM.cost(std, 'rig', 2).money).toBe(Math.ceil(1500 * PROGRESSION.marathon.cost / 10) * 10);
+  expect(SIM.cost(std, 'rig', 2).money).toBe(Math.ceil(2400 * PROGRESSION.marathon.cost / 10) * 10);
 });
 
 test('time away is credited up to the cap; a clock set back credits nothing and never moves lastSeen back', () => {
@@ -481,4 +481,19 @@ test('autopilot: off, assist, full — the XO builds a base by its doctrine, onl
   const away = SIM.resume(W, T0 + 6 * 3600e3);
   expect(away.events.filter(e => e.type === 'ordered')).toEqual([]); expect(W.cells.length).toBe(1);
   expect(SIM.tick(W, 30).filter(e => e.type === 'ordered').length, 'back at the screen it orders at once').toBe(1);
+});
+
+test('a base can go on growing: eighty platforms, the first dozen dearer steeply, the rest gently', () => {
+  const { SIM, DEFS, BASE } = load(), S = quiet(SIM, 1);
+  expect(DEFS.command.limit).toEqual([8, 24, 80]);
+  const at = n => { S.cells.length = 1; for (let k = 1; k < n; k++) S.cells.push({ i: k, j: 0, key: 'rig', lvl: 1, job: null }); return SIM.cost(S, 'rig', 1, true); };
+  const c = [1, 2, 6, 12, 13, 24, 40, 80].map(n => at(n));
+  expect(c[0]).toEqual({ money: 500, mat: 40 });
+  expect(c[1].money - 250).toBe(450); expect((c[3].money - 250) / (c[2].money - 250)).toBeCloseTo(Math.pow(1.8, 6), -1);
+  expect((c[4].money - 250) / (c[3].money - 250), 'past the twelfth: a quarter more each').toBeCloseTo(1.25, 2);
+  expect(c[5].money).toBeLessThan(5e6); expect(c[6].money).toBeGreaterThan(c[5].money * 10); expect(c[7].money).toBeGreaterThan(1e9);
+  expect(c[7].mat, 'materials stay within what a few stores hold').toBeLessThan(4 * 2400);
+  expect(BASE.early).toBe(12);
+  // dearer and slower at levels two and three than at one, by more than the output grows
+  for (const k in DEFS) { const d = DEFS[k]; if (d.unique) continue; expect(d.money[1] / d.money[0], k).toBeGreaterThan(6); expect(d.money[2] / d.money[1], k).toBeGreaterThan(5); expect(d.time[2], k).toBeGreaterThan(d.time[1] * 4); }
 });

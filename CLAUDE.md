@@ -279,7 +279,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/radio.js` | `RADIO`: the feed at the bottom — `text(S, e)` turns an event into a line with names, a queue shown a line every 1.4 s, three at most, 9 s each; stays when the interface fades |
 | `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market, flight operations, the crew: departments and the roster in pages), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
-| `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
+| `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`; the view: `VIEW`, `viewPlace`, `viewPan`, `viewZoom`, `viewHome`, `viewKeep`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
 | `js/showroom.js`, `showroom.html` | one model on a plain background: buttons for module, level, helicopter (`?h=heavy`), view, night, `spin`; `SHOW.info` |
 | `project.json` | Wallpaper Engine: title, properties (`applyUserProperties` in main.js reads each) |
 | `tests/`, `tools/test.ps1` | Playwright in Docker (SwiftShader, WebGL 2 backend); `tools/preview.spec.js` renders the review sheets |
@@ -409,6 +409,24 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - The tests hold the clock still, so a beat happens only when a test calls `GAME.beat(now)`; a second page over the
   same storage is `new Wallpaper(page2).boot({ keep: true })`.
 
+### The view (the user, 2026-12-02: a movable camera, so the base need not fit the screen)
+- The frame follows the base while it is small (`BOUNDS.viewH`); past `VIEW_FIT` 400 m of height (about 5 × 5
+  cells) it stops growing. Then the player moves about: **a drag on the scene or the arrow buttons pan** (`viewPan`,
+  `viewStep`: a third of the frame a click; `VIEW.px` / `pz`, metres from the base's middle, held within its extent + half
+  a frame) — **only while the base does not fit the frame** (`viewRoam`; the user's wish: no dragging a small
+  base about; the arrows and the grabbing hand show only then, `body.roam`) —, the **+ / −** buttons zoom (`viewZoom`:
+  `VIEW.k`, from `VIEW_MIN` 90 m out to the whole base or `VIEW_FAR` 760 m), **◎** comes home (`viewHome`). The view
+  is kept in `localStorage` (`mb.view`). No wheel, no keyboard (WE passes neither). **Whether WE passes a drag is not
+  known** (the user had not tried): the arrows do the same without one.
+- A press that travels more than 6 px is a drag, not a click (`UI.drag` / `dragged`): it opens no card.
+- What goes with the look-at point (`updateCameraPose`): the sun and its target (`SUN_DIR`: the shadow camera is
+  fitted to the frame as before), the water plane on its 8 m grid with `waterUniforms.uOff` (the waves are a function
+  of world position on the GPU as on the CPU), the rain. Helicopters leave for and come from beyond the frame
+  (`HELIS.far` is measured from `CAM_TGT`).
+- The WE property `zoom` still scales the whole thing; orbit and drift turn about the look-at point.
+- **Not measured**: the frame rate with 60–80 platforms on a real GPU (each is 10–30 draw calls; those off the frame
+  are culled, a full zoom-out shows them all).
+
 ### How a platform goes up (stage 4)
 - **Building stages**: the builders wrap each thing that goes up as one step in `stg(() => { … })` — the jacket,
   the cellar deck, the main deck (`platformBase`), then each structure of the module, big ones first, the yard last.
@@ -444,7 +462,13 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - `tick(S, dt)` stops at every job's end (rates change there), in steps of `SIM_STEP` 30 s at most, so a frame, an
   hour and three days give the same result; it returns events (`built`, `upgraded`).
 - Numbers to tune live in `DEFS` / `BASE` / `PRICE` only. Pace at `standard`: the first rig is affordable ~10 min in.
-  Command level sets the platform limit (6 / 12 / 20) and asks for platforms standing (4 / 9) to upgrade.
+  Command level sets the platform limit (**8 / 24 / 80**) and asks for platforms standing (6 / 18) to upgrade.
+- **Pace (the user, 2026-12-02: slower, and a base that can go on growing)**: a platform's base is dearer by
+  `BASE.growth` for each of the first `BASE.early` 12 standing, then by `BASE.late` (materials: `matGrowth` /
+  `matLate`), so the eightieth is out of reach for months but never forbidden; levels 2 and 3 cost 6–10× and 5–7×
+  the level before and take 5–9× as long. Measured with `autopilot: full`, balanced, running round the clock
+  (2026-12-02): 8 platforms in 2.5 h, 12 in 10 h, 20 in 31 h, 24 in 2 days, 40 in 12 days, 50 in 38 days, 57 after
+  90 days. Before the change: 19 in a day and the limit of 20 the day after.
 - Time away (`SIM.resume`): capped by `offlineCap` (8 h; Comms 24 / 48 / 72), a clock set back credits nothing and
   never moves `lastSeen` back. `GAME.away` holds the summary (shown from stage 7).
 - **A new field in the state = a new `SIM_V` and a `SAVE.MIGRATIONS[old]`**; `SIM.valid` must still accept it.
@@ -467,7 +491,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=14`.
+  (WE's CEF caches aggressively). Current: `v=15`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

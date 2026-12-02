@@ -43,7 +43,10 @@ test('a base of every module runs and renders; rebuilding it leaks nothing', asy
   for (let i = 0; i < 3; i++) { await wp.run(() => layoutBase('demo', 3)); await wp.sim(2); }
   const b = await wp.run(() => { __t.render(); return { nav: NAV_MATS.length, geo: renderer.info.memory.geometries, live: FX.flame.live.length }; });
   expect(b.nav).toBe(a.nav);
-  expect(b.geo).toBe(a.geo);
+  expect(b.geo, 'no more than at start (the warm-up also uploads the hidden gates)').toBeLessThanOrEqual(a.geo);
+  const c = await wp.run(() => { layoutBase('demo', 3); __t.sim(2); __t.render(); return { geo: renderer.info.memory.geometries, open: PLATFORMS.reduce((s, p) => s + p.gates.filter(g => !g.visible).length, 0), bridges: BRIDGES.length }; });
+  expect(c.geo, 'steady from one rebuild to the next').toBe(b.geo);
+  expect(c.open, 'two gates open per gangway').toBe(c.bridges * 2);
   expect(b.live).toBeGreaterThan(10);
 });
 

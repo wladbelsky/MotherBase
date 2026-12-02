@@ -7,6 +7,9 @@ const PAL = { leg: 0xd2a021, splash: 0x4a4638, steel: 0x6c737b, deck: 0x7d838a, 
   orange: 0xe2691c, green: 0x2c6a52, pipe: 0x9ea4aa, yellow: 0xdcae1e, rust: 0x80503a, glass: 0x14202c, black: 0x1b1d20,
   olive: 0x59603f, sand: 0xb9ae8c, blue: 0x2f5f8a, teal: 0x2a8f7a };
 const DECK_HALF = 20, MAIN_Y = 24, CELLAR_Y = 17, GRID = 76;
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], GATE_W = 3.2;   // a platform's sides (+x, −x, +z, −z); the gangway's gate
+/* lifeboat stations along a side, clear of the gangway that may land in its middle */
+const BOAT_Z = [6.8, 15.2, -6.8, -15.2];
 const KIT = { root: null, flood: [], red: [], green: [], flares: [], pads: [] };
 const flood = (x, y, z) => KIT.flood.push([x, y, z, 0xffdfae]), redLight = (x, y, z) => KIT.red.push([x, y, z, 0xff3020]);
 
@@ -178,9 +181,16 @@ function derrick(p, x, y, z, w, h) {
   redLight(x, y + 5.7 + h, z); flood(x, y + 3.5 + h * 0.4, z); flood(x, y + 3.5 + h * 0.75, z); flood(x - w / 2, y + 4.2, z + w / 2);
 }
 
-/* The flare: a truss leaning out from (x, y, z) along (dx, dz), len long, a gas line on it; k: the flame's size */
+/* The flare: a truss leaning out from (x, y, z) along (dx, dz) — from a corner along the diagonal, so it never
+   reaches over a neighbouring platform or a gangway, len long, a gas line on it; k: the flame's size */
 function flareBoom(p, x, y, z, dx, dz, len, k) {
   const el = 34 * DEG, q = Math.cos(el) * len / Math.hypot(dx, dz), tip = [x + dx * q, y + Math.sin(el) * len, z + dz * q];
+  // its footing: a plinth on the deck's corner, a knee brace from under the deck, two stays back to the deck edges
+  const h = Math.hypot(dx, dz), ux = dx / h, uz = dz / h, at = t => [x + (tip[0] - x) * t, y + (tip[1] - y) * t, z + (tip[2] - z) * t];
+  box(p, 4.2, 3.4, 4.2, PAL.steel, x - ux * 1.2, y + 0.2, z - uz * 1.2).rotation.y = -Math.atan2(uz, ux);
+  box(p, 4.8, 0.3, 4.8, PAL.dark, x - ux * 1.2, y + 2.0, z - uz * 1.2).rotation.y = -Math.atan2(uz, ux);
+  strut(p, [x - ux * 2.5, y - 6.2, z - uz * 2.5], at(0.3), 0.3, PAL.red, 6);
+  for (const s of [-1, 1]) strut(p, [x - ux * 3 - uz * s * 4.6, y + 1.2, z - uz * 3 + ux * s * 4.6], at(0.45), 0.16, PAL.red, 6);
   const g = lattice(p, [x, y, z], tip, 2.6, 1.0, PAL.red, Math.round(len / 3.6), 0.13);
   hcyl(g, 0.2, len + 1.5, PAL.pipe, len / 2 + 0.75, 0, 0, 0, 6);
   cyl(g, 0.34, 0.26, 1.2, 8, PAL.dark, len + 1.4, 0, 0).rotation.z = Math.PI / 2;
@@ -351,7 +361,13 @@ function platformBase(g) {
   stairs(cellar, H - 1.2, CELLAR_Y, -4, MAIN_Y, 5, 1.4);
   const main = node(g, 'main');
   deckSlab(main, H * 2, H * 2, MAIN_Y);
-  railing(main, rect(0, 0, H * 2, H * 2), MAIN_Y);
+  // the rail leaves a gate in the middle of each side; the nodes 'gate0'…'gate3' (dynamic, in the order of SIDES)
+  // close it and are hidden where a gangway lands (linkBase)
+  SIDES.forEach(([sx, sz], k) => {
+    const px = -sz, pz = sx, ex = sx * H, ez = sz * H, w = GATE_W / 2;   // (px, pz): along the edge
+    railing(main, [[ex + px * H, ez + pz * H], [ex + px * w, ez + pz * w]], MAIN_Y); railing(main, [[ex - px * w, ez - pz * w], [ex - px * H, ez - pz * H]], MAIN_Y);
+    railing(node(g, 'gate' + k, 0, 0, 0, true), [[ex + px * w, ez + pz * w], [ex - px * w, ez - pz * w]], MAIN_Y);
+  });
   for (const [x, z] of [[0, H - 2.5], [-H + 2.5, 0], [H - 2.5, 0], [0, -H + 2.5]]) flood(x, CELLAR_Y + 4, z);
   flood(-H + 1, MAIN_Y + 5, H - 1); flood(H - 1, MAIN_Y + 5, H - 1); flood(-H + 1, MAIN_Y + 5, -H + 1); flood(H - 1, MAIN_Y + 5, -H + 1);
   return main;

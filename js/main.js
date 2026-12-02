@@ -120,8 +120,10 @@ function removePlatform(P) { disposePlatform(P); PLATFORMS.splice(PLATFORMS.inde
 function linkBase() {
   for (const b of BRIDGES) { NAV_MATS.splice(NAV_MATS.indexOf(b.userData.navMat), 1); b.removeFromParent(); disposeTree(b); } BRIDGES.length = 0;
   const at = (i, j) => PLATFORMS.find(p => p.i === i && p.j === j);
+  for (const P of PLATFORMS) for (const gt of P.gates) gt.visible = true;
   for (const P of PLATFORMS) for (const [di, dj] of [[1, 0], [0, 1]]) {
-    if (!at(P.i + di, P.j + dj) || (dj && P.key === 'dock')) continue;
+    const Q = at(P.i + di, P.j + dj); if (!Q || (dj && P.key === 'dock')) continue;
+    P.gates[dj ? 2 : 0].visible = false; Q.gates[dj ? 3 : 1].visible = false;   // the rail opens where the gangway lands
     const b = buildBridge(); b.position.copy(P.group.position); if (dj) b.rotation.y = -Math.PI / 2; scene.add(b); BRIDGES.push(b);
   }
   // the extent: what the camera frames and looks at

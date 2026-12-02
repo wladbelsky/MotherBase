@@ -35,7 +35,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 9. **Cosmetics**: unlockable camouflage for everything (platforms, helicopters) and colour schemes chosen from a list
    (see "Cosmetics").
 10. **The dock's supply ship, properties, README, preview, soak test.**
-11. **Endgame**: the mech and its bay (see "Endgame"); further endgame content as it is thought of.
+11. **Endgame**: the Iron Frame and its bay, the second field, the special contract chain, the monument, the base
+    rating (see "Endgame").
 
 ## Design
 
@@ -52,15 +53,20 @@ What a finished base still works towards. One piece so far, the user's:
   at random, each with an animation worth watching. Out of a raid it stands in its bay being serviced, or patrols the
   base's edge now and then.
 - With it the daily loss budget hardly matters: it is the reward for the long game. It cannot be lost.
+- **Its name is "Iron Frame"** (the user's; the module is the Iron Frame bay).
 - **It is our own design**: a nod to the genre, not a copy — no name, silhouette, markings or sounds of any existing
   game's machine. Needs a concept first (model sheet in the showroom, the walk / vault / duck animations, a
   performance check) before it is built out, as the pedestrians were in Code 3.
 - For the code: its path runs through the water cells between platforms (the grid's gaps are 36 m wide — its
   size follows from that), gangways are obstacles it knows by cell; it is one more thing `linkBase` has to tell
   where the gangways are.
-- Ideas not yet approved (Claude's): a second field to expand into once the first is full (the camera moves between
-  them); a rare giant contract chain with a unique reward module; a lighthouse / monument built from surplus as a
-  pure money sink; a "base rating" that rises with what is built and unlocks cosmetics.
+- **Also approved by the user (2026-12-02)**:
+  - a **second field** to expand into once the first is full (the camera moves between them);
+  - a rare **chain of special contracts** with a unique module as its reward;
+  - a **lighthouse / monument** built from surplus: a pure money sink;
+  - a **base rating** that rises with what is built and done.
+- **Cosmetics come from several sources, not the rating alone**: rating thresholds, **special contracts** (a
+  camouflage or a scheme as the reward of a particular mission or chain), milestones, and some bought with money.
 
 ### Cosmetics (the user, 2026-12-02)
 - **Colour schemes**: the base's paint is chosen from a list of ready schemes (no free colour picker) — each a set of
@@ -243,7 +249,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - A platform = `platformBase` (jacket, cellar deck, main deck) + a module's `build`. **A new module is an entry in
   `MODULES`; a level differs only in what `build` puts down.** Parts take the node to build into; a builder hangs
   static nodes (`node(g, name)`) for what never moves and the kit makes **dynamic nodes by name** for what does:
-  `crane`, `radar`, `dish`, `turret` → `gun`. `buildPlatform` finds them by name and `updatePlatform` moves them.
+  `crane`, `radar`, `dish`, `turret` → `gun`, `ship`, and `gate0`–`gate3` (the rail across each side's gate, in the order of `SIDES`; `linkBase` hides the one a gangway lands at). Lifeboats hang at `BOAT_Z`, clear of the gates. `buildPlatform` finds them by name and `updatePlatform` moves them.
 - `modelDone` merges every static mesh by material kind (colours baked into vertices: **never change an `M()`
   material's colour at runtime**) — a platform is ~10–30 draw calls. Lit windows are the one shared `WIN_LIT`
   (`userData.own`: kept out of the vertex-colour merge; its emissive follows the dusk).
@@ -284,7 +290,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=3`.
+  (WE's CEF caches aggressively). Current: `v=4`.
 - Personal git identity in this repo (`wladbelsky`, set locally). No remote yet. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

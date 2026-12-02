@@ -19,10 +19,10 @@ const MODULES = {
     if (lvl >= 2) radome(d, qx - 4.5, roof, qz + 4.5, 2.1);
     if (lvl >= 3) { tower(d, qx + 5.5, roof, qz - 4, 4, 5.5); radome(d, qx - 0.5, roof, qz + 5, 1.5); }
     flood(qx + qw / 2, roof - 1, qz + qd / 2); flood(qx - qw / 2, roof - 1, qz + qd / 2);
-    for (const z of [1.5, 10.5]) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, z, -1);
+    for (let i = 0; i < 2; i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
     if (o.well !== false) {
       derrick(node(g, 'derrick'), 9.5, Y, -9, 7 + lvl * 0.5, 22 + lvl * 2);
-      flareBoom(node(g, 'flare'), H - 1, Y - 1.2, -H + 1, 1, -0.55, 32, 0.9);
+      flareBoom(node(g, 'flare'), H - 1, Y - 1.2, -H + 1, 1, -1, 32, 0.9);
       for (let i = 0; i < 3; i++) hcyl(d, 0.2, 13, i === 1 ? PAL.yellow : PAL.pipe, 16.8 + i * 0.55, Y + 0.5, -10, 2, 6);
     } else { vessel(d, 9, Y, -11, 1.6, 8, PAL.white, 0); stackYard(d, 11, Y, -5, 2, 1, 2); }
     crane(g, 14.5, Y, 14.5, 22 + lvl);
@@ -39,7 +39,7 @@ const MODULES = {
     const hgt = [0, 30, 38, 40][lvl];
     if (lvl < 3) derrick(node(g, 'derrick'), -3, Y, -5, 8 + lvl * 0.5, hgt);
     else { derrick(node(g, 'derrick'), -10, Y, -7, 9, hgt); derrick(node(g, 'derrick2'), 6, Y, -7, 8.5, 34); }
-    flareBoom(node(g, 'flare'), H - 1, Y - 1.2, H - 1, 1, 0.6, 30 + lvl * 5, 0.9 + lvl * 0.25);
+    flareBoom(node(g, 'flare'), H - 1, Y - 1.2, H - 1, 1, 1, 30 + lvl * 4, 0.9 + lvl * 0.25);
     for (let i = 0; i < 2 + lvl; i++) tankV(d, -15.5 + i * 5.2, Y, 14.5, 2.2, 4.2 + (i % 2), i % 2 ? PAL.pipe : PAL.white);   // mud tanks
     box(d, 9, 3.6, 5, PAL.green, 9, Y + 1.8, 9); box(d, 3, 1.4, 3, PAL.steel, 7, Y + 4.3, 9); stack(d, 12.5, Y + 3.6, 9, 0.4, 5, 0);   // shaker house, engines
     for (let k = 0; k < lvl; k++) for (let i = 0; i < 9; i++) hcyl(d, 0.13, 12, PAL.rust, 12 + k * 0.1, Y + 0.25 + k * 0.5 + (i % 2) * 0.1, -16.5 + i * 0.33 + k * 3.6, 0, 6);   // pipe deck
@@ -103,7 +103,7 @@ const MODULES = {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 5).rotateX(-Math.PI / 2), markMat(PAL.teal)); m.position.set(-11, r1 + 0.02, -9.5); m.receiveShadow = true; d.add(m);
     for (const s of [-1, 1]) deckLine(d, -15, -9.5 + s * 2.5, -7, -9.5 + s * 2.5, 0.15, 0xe8e8e0, r1 + 0.04); deckLine(d, -11, -12, -11, -7, 0.15, 0xe8e8e0, r1 + 0.04);
     railing(d, rect(-7, -9.5, 23, 13), r1, PAL.white);
-    for (let i = 0; i < lvl + 1; i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, -13 + i * 9.5, -1);
+    for (let i = 0; i < lvl + 1; i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
     mast(g, node(g, 'mast'), lvl >= 2 ? 15 : 0, top, lvl >= 2 ? 0 : -13, 7);
     if (lvl === 1) { stackYard(d, 10, Y, 10, 2, 2, 1); tankV(d, -14, Y, 12, 2.2, 5, PAL.pipe); }
     flood(-7, r1 - 1, -2.6); flood(4, Y + 6, 6);
@@ -146,7 +146,7 @@ const MODULES = {
     else { stackYard(d, 9, Y, 11, 1, 2, 1); tankV(d, 14, Y, 2, 1.8, 4, PAL.white); }
     box(d, 5.4, 2.4, 2.4, PAL.white, 13, Y + 1.2, -15.5); crossMark(d, 13, Y + 2.43, -15.5, 0.9, 0x39b070);   // a container clinic
     cyl(d, 1.0, 1.0, 3.2, 10, PAL.white, 16, Y + 1.6, -11); cyl(d, 1.0, 1.0, 3.2, 10, 0x39b070, 16, Y + 1.6, -8.4);   // oxygen
-    for (let i = 0; i < Math.min(2, lvl); i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, 2 + i * 9.5, -1);
+    for (let i = 0; i < Math.min(2, lvl); i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
     flood(-H + w / 2 + 2, r - 0.6, -3.2);
   } },
 
@@ -193,7 +193,7 @@ function buildPlatform(key, lvl, o) {
   if (KIT.red.length) navLights(g, KIT.red, { period: 1.6, duty: 0.5, phase: Math.random() }, 2.6, { day: true });
   navLights(g, g.userData.legs.map(l => [l[0], 9, l[1], 0xfff0d0]), { period: 4, duty: 0.12, phase: Math.random() }, 2.0);
   modelDone(g);
-  const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, cranes: [], radars: [], dishes: [], turrets: [], ships: [], navMats: NAV_MATS.slice(nav0) };
+  const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, cranes: [], radars: [], dishes: [], turrets: [], ships: [], gates: [0, 1, 2, 3].map(k => g.getObjectByName('gate' + k)), navMats: NAV_MATS.slice(nav0) };
   g.traverse(n => {
     if (n.name === 'crane') P.cranes.push({ node: n, yaw: n.rotation.y, tgt: n.rotation.y, wait: rand(2, 15) });
     else if (n.name === 'radar') P.radars.push(n);

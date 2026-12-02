@@ -8,10 +8,10 @@
    Everything here that is asked for — a sortie's time, its fuel — goes through SIM.sortie, which applies the
    progression difficulty; rewards are never scaled by it. */
 /* the keys are the classes (light / medium / heavy / attack: what the code and the save use); name is what the player
-   reads (the user's choice, 2026-12-02: Blackhawk, Chinook, Viper; Super Puma is Claude's pick for the medium one) */
+   reads (the user's choice, 2026-12-02: Blackhawk, Puma, Chinook, Viper) */
 const HELI = {
   light:  { name: 'Blackhawk',  cls: 'light',  speed: 1.35, load: 0.6, fuel: 0.55, people: 1.3 },
-  medium: { name: 'Super Puma', cls: 'medium', speed: 1.0,  load: 1.0, fuel: 1.0,  people: 1.0 },
+  medium: { name: 'Puma',       cls: 'medium', speed: 1.0, load: 1.0, fuel: 1.0,  people: 1.0 },
   heavy:  { name: 'Chinook',    cls: 'heavy',  speed: 0.85, load: 2.2, fuel: 2.0,  people: 1.6 },
   attack: { name: 'Viper',      cls: 'attack', speed: 1.2,  load: 0.5, fuel: 1.2,  people: 0, combat: true }
 };

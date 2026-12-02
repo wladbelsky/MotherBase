@@ -59,3 +59,15 @@ test('ui helis', async ({ wp }) => {
   await wp.run(() => { CFG.zoom = 260; CAM_TGT.set(GRID, 26, 0); updateCamera(); __t.sim(0.1); });
   await wp.snap('test-results/ui-helis-close.jpg');
 });
+
+// the helicopters in the showroom: each from the front quarter, the rear quarter, the side and above
+for (const h of ['light', 'medium', 'heavy', 'attack']) test('model ' + h, async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  fs.mkdirSync('test-results', { recursive: true });
+  for (const [name, q] of [['front', 'view=iso&az=50'], ['rear', 'view=iso&az=215'], ['side', 'view=side'], ['top', 'view=top&az=90'], ['spin', 'view=iso&az=120&spin=1']]) {
+    await page.goto(`/showroom.html?gl=webgl2&h=${h}&${q}`);
+    await page.waitForFunction(() => SHOW.ready); await page.waitForTimeout(700);
+    await page.screenshot({ path: `test-results/model-${h}-${name}.jpg`, type: 'jpeg', quality: 90 });
+  }
+  if (errors.length) throw new Error(errors.join('\n'));
+});

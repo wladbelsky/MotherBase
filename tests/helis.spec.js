@@ -5,15 +5,18 @@ test('the four models: sane, bigger by class, with their rotors', async ({ wp })
   await wp.boot();
   const rows = await wp.run(() => ['light', 'medium', 'heavy', 'attack'].map(t => {
     const g = buildHeli(t); let tris = 0, meshes = 0; g.traverse(o => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
-    const b = new THREE.Box3(); g.updateMatrixWorld(true); g.traverse(o => { if (o.isMesh && o.name !== 'disc') b.expandByObject(o); }); const r = { t, tris, meshes, len: b.max.x - b.min.x, lo: b.min.y, R: g.userData.R, rotor: !!g.getObjectByName('rotor'), tail: !!g.getObjectByName('trotor'), disc: !!g.getObjectByName('disc'), parts: g.children.filter(c => c.userData.part).length };
+    const b = new THREE.Box3(); g.updateMatrixWorld(true); g.traverse(o => { if (o.isMesh && !/^disc/.test(o.name)) b.expandByObject(o); });
+    const has = n => !!g.getObjectByName(n), r = { t, tris, meshes, len: b.max.x - b.min.x, wide: Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z), lo: b.min.y, R: g.userData.R, rotor: has('rotor') && has('blades') && has('disc'), rotor2: has('rotor2') && has('blades2') && has('disc2'), tail: has('trotor'), parts: g.children.filter(c => c.userData.part).length };
     disposeTree(g); return r;
   }));
   for (const r of rows) {
-    expect(r.rotor && r.tail && r.disc, r.t).toBe(true);
+    expect(r.rotor, r.t).toBe(true);
+    expect([r.rotor2, r.tail], r.t + ': two main rotors and no tail rotor, or one and a tail rotor').toEqual(r.t === 'heavy' ? [true, false] : [false, true]);
     expect(r.parts, r.t + ' static nodes folded away').toBe(0);
-    expect(r.tris, r.t).toBeGreaterThan(200); expect(r.tris, r.t).toBeLessThan(4000);
+    expect(r.tris, r.t).toBeGreaterThan(1200); expect(r.tris, r.t).toBeLessThan(5000);
     expect(r.meshes, r.t + ' merged').toBeLessThan(14);
     expect(Math.abs(r.lo), r.t + ' stands on the ground').toBeLessThan(0.15);
+    expect(r.wide, r.t + ': nose, tail and blades stay over a helideck (r 11)').toBeLessThanOrEqual(11.5);
   }
   const R = Object.fromEntries(rows.map(r => [r.t, r.R]));
   expect(R.light).toBeLessThan(R.medium); expect(R.medium).toBeLessThan(R.heavy);

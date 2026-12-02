@@ -261,11 +261,11 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/ops.js` | **flight operations, part of `SIM`** (pure): `HELI` (the four types' factors), `CONTRACTS` (kinds), `UNLOAD` / `SERVICE` / `REPAIR` / `OPS_BEAT`, `PRIOS`; `SIM.opsInit`, `fleetSync`, `offer` / `fillBoard`, `fits`, **`sortie`** (what a contract comes to for a helicopter: the difficulty scales time and fuel, never the pay), `canDispatch` / `dispatch`, `setAuto` / `setPrio`, `opsNext` / `opsStep`, `credit`, `score` / `autoDispatch`, `staffCap`, `MIGRATE` |
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
 | `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
-| `js/helis.js` | `HELI_SHAPE`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
+| `js/helis.js` | the models: `HELI_PAINT`, the parts (`hLoft` a body lofted through stations with glazing set in, `hLoftAt`, `hSkin`, `hSlab`, `hFin`, `hTube`, `hWheel`, `hRotor`, `hTailRotor`), `heliLight` / `heliMedium` / `heliHeavy` / `heliAttack`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`; the heavy one has `rotor2` → `blades2` / `disc2` and no tail rotor), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
 | `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
 | `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
-| `js/showroom.js`, `showroom.html` | one module on a plain background: buttons for module, level, view, night; `SHOW.info` |
+| `js/showroom.js`, `showroom.html` | one model on a plain background: buttons for module, level, helicopter (`?h=heavy`), view, night, `spin`; `SHOW.info` |
 | `project.json` | Wallpaper Engine: title, properties (`applyUserProperties` in main.js reads each) |
 | `tests/`, `tools/test.ps1` | Playwright in Docker (SwiftShader, WebGL 2 backend); `tools/preview.spec.js` renders the review sheets |
 
@@ -309,8 +309,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   `unload` (`UNLOAD` 20 s: **the reward is credited when unloading ends**) → `service` (30 s) → `ready`; a failed
   sortie brings nothing and ends in `repair`. The fleet follows what stands: `DEFS[key].fleet[lvl]` lists the types
   a module bases (command: a light one; helipad: medium / medium + light / heavy + medium + attack). The classes
-  are the keys in code and saves; the player reads their names — **Blackhawk** (light), **Super Puma** (medium),
-  **Chinook** (heavy), **Viper** (attack): the user's, 2026-12-02 (Super Puma is Claude's pick).
+  are the keys in code and saves; the player reads their names — **Blackhawk** (light), **Puma** (medium),
+  **Chinook** (heavy), **Viper** (attack): the user's, 2026-12-02.
 - Contracts: supply (materials), charter (money), crew pickup (people), survey (intel: charters pay more), escort
   (money, attack helicopters only — offered once one is based). `SIM.sortie(S, h, c)` is the only place a contract is
   turned into numbers for a helicopter. Rewards grow with the Comms tier.
@@ -325,6 +325,14 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   `FLY.lead` s before its sortie ends so it touches down on time; after a reload a helicopter out on a sortie is
   simply away. One helicopter a pad (`HELIS.busy`); an idle one gives its pad up (it is 'in the hangar': hidden).
   A flight that cannot be shown (no pad built yet) is not shown, and pays all the same.
+- **The models** (redone at the user's word, 2026-12-02: the first ones were boxes): built Danger Close's way, in
+  metres — a body lofted round through stations (`hLoft`: superellipse sections, the glazing set into its cells with
+  the body left between panes as frames), stripes and bands following its curve (`hSkin`), then the parts. Each has
+  its own silhouette: the Blackhawk low and wide with a tail wheel, the Puma tall with a row of windows and gear
+  fairings, the **Chinook with two rotors turning against each other** on pylons and no tail rotor, the Viper narrow
+  with a stepped canopy, stub wings and skids. ~2000–3000 triangles, 7–10 meshes each. `userData.R` is the circle its
+  rotors sweep (the Chinook: both); nose, tail and blades stay within 11.5 m of the pad's centre (tested). Colours: `HELI_PAINT`
+  (stage 9's schemes take it over). Look a changed model over in the showroom (`?h=`), sheets: `-g model`.
 - The FLIGHTS card: the fleet with states, the board (a click sends the first ready helicopter that fits), AUTO
   on / off, the priority. It is docked over its button.
 
@@ -381,12 +389,12 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   local Node; `$env:SEED = N`). The harness (`tests/support/harness.js`): seeded `Math.random`, fixed date, no
   `requestAnimationFrame` (time advances through `wp.sim(sec)`), `__t.render()` draws a frame as three's animation
   loop would, `wp.shot(file)` saves it. Run them after a change.
-- Review sheets: `tools/test.ps1 -c tools/preview.config.js [-g "screens|base|row|weather"]` → `test-results/*.jpg`.
+- Review sheets: `tools/test.ps1 -c tools/preview.config.js [-g "screens|base|row|weather|model"]` → `test-results/*.jpg`.
 - `repo.spec.js` checks the cache-buster, the load order line above and the three.js version.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=10`.
+  (WE's CEF caches aggressively). Current: `v=11`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

@@ -5,44 +5,240 @@
    coming back in time to touch down as the sortie ends, unloading. Nothing here feeds back into the game: a flight
    that cannot be shown (no pad yet, the pad taken) simply is not, and the reward arrives all the same.
    A helicopter's pad: its home platform's P.pads[slot % n]; one helicopter per pad at a time (HELIS.busy), an idle
-   one gives its pad up to one that needs it (the rest are "in the hangar": hidden). */
-const HELI_SHAPE = {   // L, W, H: the cabin; boom: the tail; R: the rotor's radius; gy: the belly's height on the ground
-  light:  { L: 4.6,  W: 1.8,  H: 1.9, boom: 5.0, R: 5.2,  blades: 3, gy: 0.75, skids: true, paint: 0xd8dcd6, trim: 0xe2691c },
-  medium: { L: 7.6,  W: 2.4,  H: 2.3, boom: 6.6, R: 8.0,  blades: 4, gy: 0.9,  paint: 0x55626e, trim: 0xe2691c },
-  heavy:  { L: 11.5, W: 3.0,  H: 2.9, boom: 8.5, R: 11.0, blades: 6, gy: 1.0,  paint: 0x4d5a52, trim: 0xdcae1e, pods: true },
-  attack: { L: 7.2,  W: 1.25, H: 2.0, boom: 6.2, R: 7.2,  blades: 4, gy: 0.9,  paint: 0x4a5040, trim: 0x3b4046, wings: true }
+   one gives its pad up to one that needs it (the rest are "in the hangar": hidden).
+   The models (Danger Close's way: bodies lofted round through stations, glazing set into them, then the kit of
+   parts): metres, the nose to +x, standing on y = 0, the origin under the rotor (the heavy one: between its two). */
+const HELI_PAINT = {   // C the paint, C2 fairings and panels, T the trim (stage 9's schemes take this table over)
+  light:  { C: 0x4b5560, C2: 0x3e4750, T: 0xe2691c },
+  medium: { C: 0xd8dcd6, C2: 0xbfc5c0, T: 0xe2691c },
+  heavy:  { C: 0x55604a, C2: 0x485240, T: 0xdcae1e },
+  attack: { C: 0x626a71, C2: 0x50575e, T: 0x2c3035 }
 };
-/* A helicopter facing +x, standing on y = 0. Dynamic nodes: 'rotor' (with the blades and the blurred 'disc'), 'trotor'.
-   userData: R, top (the rotor's height), belly */
+const HELI_GLASS = () => M(PAL.glass, { shininess: 70, specular: 0x7090b0 });
+/* ---- the parts ---- */
+function hTube(p, x0, x1, r0, r1, c, y, z, seg) { const m = cyl(p, r1, r0, x1 - x0, seg || 10, c, (x0 + x1) / 2, y, z); m.rotation.z = -Math.PI / 2; return m; }
+function hWheel(p, x, z, r, w) { const m = cyl(p, r, r, w, 12, PAL.black, x, r, z); m.rotation.x = Math.PI / 2; cyl(p, r * 0.45, r * 0.45, w + 0.04, 8, PAL.steel, x, r, z).rotation.x = Math.PI / 2; return m; }
+/* a plate from an outline in the side view ([[x, y], …]), t thick, at z */
+function hSlab(p, pts, t, c, z) {
+  const s = new THREE.Shape(); pts.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1]));
+  const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); g.translate(0, 0, (z || 0) - t / 2);
+  const m = shade(new THREE.Mesh(g, mm(c))); p.add(m); return m;
+}
+/* a fin: base front, base rear, tip rear, tip front; its top (from f up) in the trim */
+function hFin(p, q, t, C, T, f, z) {
+  hSlab(p, q, t, C, z); if (T == null) return;
+  const L = (a, b) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  hSlab(p, [L(q[0], q[3]), L(q[1], q[2]), q[2], q[3]], t + 0.03, T, z);
+}
+/* a flat pane of glass: the quad q set a little out along its face's normal N */
+function hPane(pos, nor, q, N) {
+  q = q.map(p => p.clone().addScaledVector(N, 0.02)); if (new V3().subVectors(q[1], q[0]).cross(new V3().subVectors(q[2], q[0])).dot(N) < 0) q.reverse();
+  for (const p of [q[0], q[1], q[2], q[0], q[2], q[3]]) { pos.push(p.x, p.y, p.z); nor.push(N.x, N.y, N.z); }
+}
+/* a rounded body lofted along x: stations [x, y, w, hb, ht, k] in rising x (y its centre line, w the half width, hb /
+   ht down and up from y; the section a superellipse: k 2 an ellipse, higher a box with round corners, o.k for all),
+   o.seg points round (from the +z side over the top), the ends closed, o.z: its centre line off to a side.
+   o.glass [[x0, x1, a0, a1, na, nx]]: the cells between stations within x0..x1 whose middle is a0..a1 degrees round
+   (0 the +z side, 90 the top, 180 the -z side, -90 the bottom) glazed with o.G, a pane every na cells round and nx
+   along (1 by default); o.fr of the body round each pane is its frame */
+function hLoft(g, st, C, o) {
+  o = o || {}; const seg = o.seg || 16, z0 = o.z || 0, pos = [], idx = [], R = [];
+  for (const [x, y, w, hb, ht, k] of st) {
+    const e = 2 / (k || o.k || 2.5), ring = [];
+    for (let i = 0; i < seg; i++) { const a = i / seg * TAU, ca = Math.cos(a), sa = Math.sin(a), cz = Math.sign(ca) * Math.abs(ca) ** e, cy = Math.sign(sa) * Math.abs(sa) ** e, p = new V3(x, y + cy * (cy > 0 ? ht : hb), z0 + cz * w); ring.push(p); pos.push(p.x, p.y, p.z); }
+    R.push(ring);
+  }
+  const n = st.length, I = (s, i) => s * seg + (i % seg);
+  for (let s = 0; s < n - 1; s++) for (let i = 0; i < seg; i++) idx.push(I(s, i), I(s + 1, i), I(s, i + 1), I(s + 1, i), I(s + 1, i + 1), I(s, i + 1));
+  for (const [s, f] of [[0, false], [n - 1, true]]) {   // the ends: a fan round the middle
+    const c = pos.length / 3; pos.push(st[s][0], st[s][1], z0);
+    for (let i = 0; i < seg; i++) f ? idx.push(c, I(s, i + 1), I(s, i)) : idx.push(c, I(s, i), I(s, i + 1));
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const m = shade(new THREE.Mesh(geo, mm(C))); g.add(m);
+  if (o.glass) {
+    const gp = [], gn = [], fr = o.fr || 0.07, am = i => { const a = (i + 0.5) / seg * 360; return a > 270 ? a - 360 : a; };
+    const pn = (s, i) => {   // the pane a cell is part of (its entry, its place round and along), null: not glazed
+      if (s < 0 || s >= n - 1) return null; i = (i + seg) % seg;
+      const e = o.glass.findIndex(([x0, x1, a0, a1]) => st[s][0] >= x0 - 1e-6 && st[s + 1][0] <= x1 + 1e-6 && am(i) >= a0 && am(i) <= a1); if (e < 0) return null;
+      const [x0, , a0, , na, nx] = o.glass[e]; let j = 0, r = 0;
+      for (let k = 0; k < seg; k++) if (am(k) >= a0 && am(k) < am(i)) j++;
+      for (let t = 0; t < s; t++) if (st[t][0] >= x0 - 1e-6) r++;
+      return e + ':' + Math.floor(j / (na || 1)) + ':' + Math.floor(r / (nx || 1));
+    };
+    for (let s = 0; s < n - 1; s++) for (let i = 0; i < seg; i++) {
+      const P = pn(s, i); if (!P) continue;
+      const p = [R[s][i], R[s + 1][i], R[s + 1][(i + 1) % seg], R[s][(i + 1) % seg]];
+      const N = new V3().subVectors(p[1], p[0]).cross(new V3().subVectors(p[3], p[0])); if (N.lengthSq() < 1e-10) continue; N.normalize();
+      const eu = (p[0].distanceTo(p[1]) + p[3].distanceTo(p[2])) / 2, ev = (p[0].distanceTo(p[3]) + p[1].distanceTo(p[2])) / 2;
+      const f = (ds, di, len) => pn(s + ds, i + di) === P ? 0 : Math.min(0.4, fr / Math.max(len, 1e-6));   // a frame only where the pane ends
+      const u0 = f(-1, 0, eu), u1 = 1 - f(1, 0, eu), v0 = f(0, -1, ev), v1 = 1 - f(0, 1, ev);
+      const L = (u, v) => new V3().addScaledVector(p[0], (1 - u) * (1 - v)).addScaledVector(p[1], u * (1 - v)).addScaledVector(p[2], u * v).addScaledVector(p[3], (1 - u) * v);
+      hPane(gp, gn, [L(u0, v0), L(u1, v0), L(u1, v1), L(u0, v1)], N);
+    }
+    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute(gn, 3));
+    g.add(shade(new THREE.Mesh(gg, mm(o.G)), false));
+  }
+  return m;
+}
+/* how far out the side of a lofted body is (its half width) at x and height y; 0 above or below it */
+function hLoftAt(st, x, y, k0) {
+  let i = 0; while (i < st.length - 2 && st[i + 1][0] < x) i++;
+  const a = st[i], b = st[i + 1], t = clamp((x - a[0]) / (b[0] - a[0]), 0, 1), L = j => a[j] + (b[j] - a[j]) * t;
+  const yc = L(1), ka = a[5] || k0 || 2.5, kb = b[5] || k0 || 2.5, k = ka + (kb - ka) * t, d = Math.abs(y - yc) / (y < yc ? L(3) : L(4));
+  return d >= 1 ? 0 : L(2) * (1 - d ** k) ** (1 / k);
+}
+/* a panel painted on both sides of a lofted body from x0 to x1, y0 to y1, following its curve (a stripe, a door) */
+function hSkin(g, st, x0, x1, y0, y1, c, k0) {
+  const nx = Math.max(2, Math.ceil((x1 - x0) / 0.5)), ny = 3;
+  for (const s of [-1, 1]) {
+    const pos = [], idx = [], I = (i, j) => j * (nx + 1) + i;
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = x0 + (x1 - x0) * i / nx, y = y0 + (y1 - y0) * j / ny; pos.push(x, y, s * (hLoftAt(st, x, y, k0) + 0.025)); }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) s > 0 ? idx.push(I(i, j), I(i + 1, j), I(i, j + 1), I(i + 1, j), I(i + 1, j + 1), I(i, j + 1)) : idx.push(I(i, j), I(i, j + 1), I(i + 1, j), I(i + 1, j), I(i, j + 1), I(i + 1, j + 1));
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    g.add(shade(new THREE.Mesh(geo, mm(c)), false));
+  }
+}
+/* a main rotor (the dynamic node 'rotor' + sfx): the mast, swashplate, hub and grips; its n blades in 'blades' + sfx,
+   the blur of them at speed 'disc' + sfx (the flight shows one or the other). dir: which way it turns */
+function hRotor(g, sfx, x, y, n, R, chord, dir, phase) {
+  const r = node(g, 'rotor' + sfx, x, y, 0, true), H = PAL.dark; r.userData.dir = dir || 1; r.rotation.y = phase || 0;
+  cyl(r, 0.1, 0.13, 0.8, 8, H, 0, -0.5, 0); cyl(r, 0.4, 0.4, 0.06, 12, H, 0, -0.3, 0); cyl(r, 0.26, 0.32, 0.3, 10, H, 0, 0, 0); cyl(r, 0.12, 0.2, 0.2, 8, H, 0, 0.25, 0);
+  const bl = node(r, 'blades' + sfx, 0, 0, 0, true);
+  for (let i = 0; i < n; i++) {
+    const a = i * TAU / n, h = new THREE.Group(); h.rotation.y = a; r.add(h);
+    box(h, 0.6, 0.14, 0.22, H, 0.5, 0, 0); strut(h, [0.36, -0.3, 0.14], [0.52, -0.05, 0.16], 0.03, H);          // the grip, its pitch link
+    const b = new THREE.Group(); b.rotation.y = a; bl.add(b); const k = new THREE.Group(); k.position.x = 0.75; k.rotation.z = -0.022; b.add(k);   // drooping a little at rest
+    const L = R - 0.75; prism(k, [[0, -chord * 0.5], [L * 0.9, -chord * 0.45], [L, -chord * 0.2], [L, chord * 0.3], [L * 0.9, chord * 0.45], [0, chord * 0.5]], -0.03, 0.06, PAL.black);
+    box(k, 0.5, 0.065, chord * 0.9, PAL.yellow, L - 0.45, 0, 0);                                                // the tip's band
+  }
+  const disc = new THREE.Mesh(new THREE.RingGeometry(0.4, R, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x20242a, transparent: true, opacity: 0.2, depthWrite: false }));
+  disc.name = 'disc' + sfx; disc.position.y = 0.04; disc.visible = false; r.add(disc);
+  return r;
+}
+/* a tail rotor (the dynamic node 'trotor'): n blades in the side view's plane round a hub, it turns about z */
+function hTailRotor(g, x, y, z, R, n) {
+  const t = node(g, 'trotor', x, y, z, true);
+  cyl(t, 0.1, 0.1, 0.3, 8, PAL.dark, 0, 0, 0).rotation.x = Math.PI / 2;
+  for (let i = 0; i < n; i++) { const h = new THREE.Group(); h.rotation.z = i * TAU / n; t.add(h); box(h, 0.17, R, 0.04, PAL.black, 0, R / 2 + 0.06, 0); }
+  return t;
+}
+const hBoth = fn => { fn(-1); fn(1); };
+
+/* ---- the four ---- (each returns what the flight needs to know: R the circle it takes up, half its half width,
+   nav [x, y, z] the starboard light, tail [x, y] the strobe) */
+/* Blackhawk (light): low and wide, a long flat cabin, two engines by the rotor, a tail wheel, the stabilator */
+function heliLight(g, P) {
+  const G = HELI_GLASS(), D = PAL.dark, K = PAL.black, bo = node(g, 'body'), en = node(g, 'engines'), ta = node(g, 'tail'), ge = node(g, 'gear'), k = 3.4;
+  const st = [[-7.3, 2.05, 0.14, 0.18, 0.2, 2.2], [-3.0, 1.75, 0.5, 0.55, 0.6, 2.4], [-2.2, 1.55, 0.95, 0.85, 0.85], [-1.2, 1.45, 1.1, 0.95, 0.95], [0.3, 1.45, 1.1, 0.95, 0.95], [1.8, 1.45, 1.1, 0.95, 0.95],
+    [2.6, 1.42, 1.06, 0.92, 0.92], [3.3, 1.32, 0.96, 0.82, 0.72], [3.9, 1.15, 0.72, 0.62, 0.4], [4.3, 1.0, 0.36, 0.34, 0.16]];
+  hLoft(bo, st, P.C, { k, G, glass: [[3.3, 3.9, 45, 135, 2], [2.6, 3.9, 0, 45, 2], [2.6, 3.9, 135, 180, 2], [-1.2, 1.8, 0, 45, 2], [-1.2, 1.8, 135, 180, 2]] });
+  hSkin(bo, st, -2.4, 2.9, 0.98, 1.2, P.T, k); hSkin(bo, st, -6.6, -6.0, 1.75, 2.25, P.T, k);                  // the stripe, the boom's band
+  hLoft(en, [[-2.7, 2.5, 0.25, 0.12, 0.15], [-1.8, 2.5, 0.78, 0.2, 0.42], [0.9, 2.5, 0.82, 0.2, 0.5], [1.7, 2.42, 0.5, 0.12, 0.22]], P.C2, { k: 3 });
+  hBoth(s => {
+    hTube(en, -1.9, 0.5, 0.33, 0.33, P.C2, 2.52, s * 0.74); hTube(en, 0.5, 0.64, 0.33, 0.27, D, 2.52, s * 0.74); hTube(en, 0.62, 0.66, 0.2, 0.2, K, 2.52, s * 0.74, 8);   // engine, lip, intake
+    box(en, 0.75, 0.32, 0.4, D, -2.2, 2.5, s * 0.84).rotation.y = s * 0.4; box(en, 0.1, 0.24, 0.3, K, -2.56, 2.5, s * 1.0).rotation.y = s * 0.4;                        // the exhaust and its mouth
+    box(bo, 3.2, 0.05, 0.05, D, 0.1, 2.3, s * (hLoftAt(st, 0, 2.3, k) + 0.03)); box(bo, 0.06, 1.5, 0.04, P.C2, -1.2, 1.5, s * 1.12);                                    // the door's rail, its edge
+    hWheel(ge, 1.9, s * 1.42, 0.32, 0.24); strut(ge, [1.9, 0.34, s * 1.3], [1.9, 1.2, s * 1.0], 0.07, D); strut(ge, [1.9, 0.42, s * 1.3], [0.6, 0.85, s * 0.95], 0.05, D);
+    strut(bo, [4.1, 1.25, s * 0.35], [4.75, 1.25, s * 0.38], 0.025, D);                                                                                                  // pitots
+  });
+  box(bo, 0.5, 0.18, 0.22, D, 1.5, 2.36, 0.9); strut(bo, [1.5, 2.3, 0.9], [1.5, 2.3, 1.3], 0.035, D);                                                                    // the hoist
+  strut(bo, [3.0, 2.3, 0], [2.6, 2.8, 0], 0.035, D); strut(bo, [-1.0, 0.5, 0], [-1.0, 0.25, 0], 0.05, D);                                                               // wire cutter, cargo hook
+  hFin(ta, [[-6.3, 2.15], [-7.3, 2.0], [-8.2, 4.2], [-7.5, 4.2]], 0.2, P.C, P.T, 0.72);
+  prism(ta, [[-7.6, -1.55], [-6.7, -1.55], [-6.7, 1.55], [-7.6, 1.55]], 2.2, 0.08, P.C);                                                                                // the stabilator
+  box(ta, 3.6, 0.08, 0.12, P.C2, -4.9, 2.2, 0).rotation.z = -0.07; strut(ta, [-4.0, 2.2, 0], [-4.3, 2.75, 0], 0.03, D); strut(ta, [-5.4, 2.25, 0], [-5.6, 2.65, 0], 0.03, D);   // the shaft's cover, antennas
+  hWheel(ge, -5.3, 0, 0.2, 0.16); strut(ge, [-5.3, 0.22, 0], [-5.0, 1.56, 0], 0.06, D);
+  hRotor(g, '', 0, 3.5, 4, 5.9, 0.42, 1); hTailRotor(g, -7.85, 3.95, 0.24, 1.05, 4);
+  return { R: 5.9, half: 1.1, belly: 0.5, nav: [0.4, 1.5, 1.14], tail: [-8.0, 4.3] };
+}
+/* Puma (medium): a tall cabin with a row of windows, a glazed nose, the engines over its front, gear fairings on the
+   sides, the boom set high */
+function heliMedium(g, P) {
+  const G = HELI_GLASS(), D = PAL.dark, K = PAL.black, bo = node(g, 'body'), en = node(g, 'engines'), ta = node(g, 'tail'), ge = node(g, 'gear'), k = 3;
+  const st = [[-8.8, 2.75, 0.15, 0.2, 0.22, 2.2], [-4.6, 2.5, 0.5, 0.5, 0.55, 2.4], [-3.4, 2.1, 1.0, 1.1, 0.95], [-2.4, 1.9, 1.25, 1.2, 1.2], [-1.25, 1.9, 1.25, 1.2, 1.2], [-0.1, 1.9, 1.25, 1.2, 1.2], [1.05, 1.9, 1.25, 1.2, 1.2],
+    [2.6, 1.9, 1.25, 1.2, 1.2], [3.6, 1.8, 1.2, 1.1, 1.05], [4.4, 1.6, 1.0, 0.9, 0.7], [5.0, 1.4, 0.7, 0.65, 0.35], [5.4, 1.2, 0.35, 0.35, 0.15]];
+  hLoft(bo, st, P.C, { k, G, glass: [[3.6, 5.0, 45, 135, 2, 2], [2.6, 5.0, 0, 45, 2], [2.6, 5.0, 135, 180, 2], [4.4, 5.0, -45, 0, 2], [4.4, 5.0, 180, 225, 2], [-2.4, 1.05, 0, 45, 2], [-2.4, 1.05, 135, 180, 2]] });
+  hSkin(bo, st, -3.0, 3.4, 1.0, 1.5, P.T, k); hSkin(bo, st, -7.6, -6.8, 2.4, 3.0, P.T, k);
+  hLoft(en, [[-2.9, 3.2, 0.3, 0.1, 0.2], [-1.8, 3.25, 0.85, 0.2, 0.6], [1.4, 3.25, 0.9, 0.2, 0.65], [2.4, 3.2, 0.72, 0.15, 0.42], [2.9, 3.15, 0.4, 0.1, 0.15]], P.C2, { k: 3 });
+  hBoth(s => {
+    hTube(en, 2.35, 2.75, 0.3, 0.26, D, 3.42, s * 0.36); hTube(en, 2.74, 2.78, 0.19, 0.19, K, 3.42, s * 0.36, 8);                                                       // the intakes
+    box(en, 0.8, 0.34, 0.36, D, -1.7, 3.5, s * 0.8).rotation.y = s * 0.35; box(en, 0.1, 0.26, 0.28, K, -2.1, 3.5, s * 0.95).rotation.y = s * 0.35;                       // the exhausts
+    hLoft(ge, [[-3.0, 1.0, 0.12, 0.2, 0.2], [-2.1, 1.0, 0.42, 0.42, 0.4], [-0.5, 1.0, 0.42, 0.42, 0.4], [0.3, 1.0, 0.12, 0.2, 0.2]], P.C2, { k: 2.6, z: s * 1.45, seg: 10 });   // the gear's fairing
+    hWheel(ge, -1.3, s * 1.5, 0.38, 0.3); strut(ge, [-1.3, 0.4, s * 1.5], [-1.3, 0.9, s * 1.5], 0.08, D);
+    hWheel(ge, 3.6, s * 0.17, 0.28, 0.16);
+    box(bo, 3.4, 0.05, 0.05, D, -0.4, 2.98, s * (hLoftAt(st, 0, 2.98, k) + 0.03)); box(bo, 0.06, 2.0, 0.04, P.C2, -0.1, 1.95, s * 1.27); box(bo, 0.06, 2.0, 0.04, P.C2, 2.5, 1.95, s * 1.27);   // the door: its rail and edges
+    strut(bo, [5.2, 1.3, s * 0.3], [5.85, 1.3, s * 0.33], 0.025, D);
+  });
+  strut(ge, [3.6, 0.3, 0], [3.6, 0.85, 0], 0.08, D);
+  box(bo, 0.55, 0.2, 0.24, D, 1.6, 3.12, 1.05); strut(bo, [1.6, 3.05, 1.0], [1.6, 3.05, 1.5], 0.04, D);                                                                  // the hoist
+  ball(bo, 0.26, P.C2, 5.5, 1.05, 0); strut(bo, [0, 0.72, 0], [0, 0.45, 0], 0.05, D);                                                                                    // the radar's nose, the cargo hook
+  hFin(ta, [[-7.7, 2.9], [-8.8, 2.6], [-10.0, 5.1], [-9.2, 5.1]], 0.24, P.C, P.T, 0.7);
+  prism(ta, [[-9.6, -2.0], [-8.7, -2.0], [-8.6, 0], [-9.6, 0]], 4.3, 0.09, P.C);                                                                                        // the tailplane, to port only
+  hSlab(ta, [[-7.4, 2.5], [-8.6, 2.5], [-8.9, 1.9], [-8.4, 1.9]], 0.12, P.C2); strut(ta, [-8.6, 1.9, 0], [-8.9, 1.55, 0], 0.04, D);                                     // the ventral fin, the tail skid
+  box(ta, 3.6, 0.09, 0.14, P.C2, -6.4, 2.98, 0).rotation.z = -0.06; strut(ta, [-5.2, 3.0, 0], [-5.5, 3.6, 0], 0.03, D); strut(ta, [3.0, 3.0, 0], [2.8, 3.5, 0], 0.03, D);
+  hRotor(g, '', 0, 4.35, 4, 7.1, 0.5, 1); hTailRotor(g, -9.6, 4.75, 0.3, 1.3, 5);
+  return { R: 7.1, half: 1.6, belly: 0.7, nav: [0.4, 1.9, 1.3], tail: [-9.7, 5.2] };
+}
+/* Chinook (heavy): a long box of a body, a rotor on a pylon at each end turning against each other, the engines on the
+   rear pylon's sides, fuel pods along the sides, four gear legs, the ramp under the tail */
+function heliHeavy(g, P) {
+  const G = HELI_GLASS(), D = PAL.dark, K = PAL.black, bo = node(g, 'body'), en = node(g, 'engines'), ge = node(g, 'gear'), k = 4;
+  const st = [[-5.95, 2.65, 0.95, 0.45, 0.7], [-5.0, 2.25, 1.35, 1.0, 1.05], [-3.6, 2.05, 1.45, 1.3, 1.3], [0, 2.05, 1.45, 1.3, 1.3], [3.2, 2.05, 1.45, 1.3, 1.3], [4.2, 2.0, 1.4, 1.25, 1.2], [5.0, 1.8, 1.2, 1.05, 0.85],
+    [5.6, 1.55, 0.85, 0.75, 0.45], [5.95, 1.35, 0.4, 0.4, 0.2]];
+  hLoft(bo, st, P.C, { k, G, glass: [[4.2, 5.6, 45, 135, 2, 2], [4.2, 5.6, 0, 45, 2], [4.2, 5.6, 135, 180, 2], [5.0, 5.6, -45, 0, 2], [5.0, 5.6, 180, 225, 2]] });
+  hSkin(bo, st, -4.6, 4.0, 2.85, 3.05, P.T, k);
+  hLoft(bo, [[2.5, 3.35, 0.3, 0.1, 0.2], [3.3, 3.4, 0.62, 0.2, 0.8], [4.7, 3.4, 0.62, 0.2, 1.0], [5.3, 3.3, 0.35, 0.15, 0.4]], P.C, { k: 2.6 });                          // the front pylon
+  hLoft(bo, [[-6.2, 3.6, 0.22, 0.5, 1.5], [-5.3, 3.4, 0.55, 0.4, 2.4], [-3.9, 3.4, 0.6, 0.3, 2.45], [-2.9, 3.4, 0.42, 0.2, 1.2], [-2.2, 3.35, 0.2, 0.1, 0.3]], P.C, { k: 2.6 });   // the rear one
+  box(bo, 5.6, 0.3, 0.55, P.C2, -0.1, 3.42, 0);                                                                                                                         // the shaft's tunnel
+  box(bo, 2.5, 0.07, 2.3, P.C2, -4.85, 1.4, 0).rotation.z = -0.555;                                                                                                     // the ramp
+  hBoth(s => {
+    hLoft(bo, [[-4.7, 1.15, 0.1, 0.3, 0.3], [-3.9, 1.15, 0.42, 0.5, 0.5], [2.5, 1.15, 0.42, 0.5, 0.5], [3.3, 1.15, 0.1, 0.3, 0.3]], P.C2, { k: 3, z: s * 1.55, seg: 10 });   // the fuel pod
+    for (const x of [-3.0, -1.5, 0, 1.5, 3.0]) cyl(bo, 0.24, 0.24, 0.05, 10, G, x, 2.5, s * 1.46).rotation.x = Math.PI / 2;                                             // portholes
+    hTube(en, -5.5, -3.6, 0.4, 0.42, P.C2, 3.85, s * 1.18); hTube(en, -3.6, -3.42, 0.42, 0.34, D, 3.85, s * 1.18); hTube(en, -3.44, -3.4, 0.25, 0.25, K, 3.85, s * 1.18, 8);
+    hTube(en, -5.9, -5.5, 0.3, 0.38, D, 3.85, s * 1.18); strut(en, [-4.5, 3.85, s * 0.8], [-4.5, 3.9, s * 0.4], 0.12, P.C2);                                              // its exhaust, its pylon
+    for (const x of [3.0, -3.4]) { hWheel(ge, x, s * 1.6, 0.4, 0.3); strut(ge, [x, 0.4, s * 1.55], [x, 0.8, s * 1.55], 0.09, D); }
+    strut(bo, [5.75, 1.45, s * 0.3], [6.3, 1.45, s * 0.33], 0.025, D);
+  });
+  strut(bo, [0, 0.76, 0], [0, 0.48, 0], 0.06, D); strut(bo, [1.2, 3.55, 0], [1.0, 4.1, 0], 0.03, D); strut(bo, [-1.2, 3.55, 0], [-1.4, 4.1, 0], 0.03, D);
+  hRotor(g, '', 4.4, 4.8, 3, 6.85, 0.55, 1); hRotor(g, '2', -4.5, 6.15, 3, 6.85, 0.55, -1, Math.PI / 3);
+  return { R: 11.3, half: 2.0, belly: 0.75, nav: [0, 2.1, 1.5], tail: [-5.2, 6.0] };
+}
+/* Viper (attack): narrow, two seats one behind the other under a stepped canopy, stub wings with their load, a gun
+   under the chin, on skids */
+function heliAttack(g, P) {
+  const G = HELI_GLASS(), D = PAL.dark, K = PAL.black, bo = node(g, 'body'), en = node(g, 'engines'), wi = node(g, 'wings'), ta = node(g, 'tail'), ge = node(g, 'gear'), k = 2.6;
+  const st = [[-7.6, 2.0, 0.12, 0.16, 0.18], [-3.2, 1.75, 0.38, 0.5, 0.5], [-2.2, 1.6, 0.52, 0.7, 0.7], [-0.8, 1.55, 0.56, 0.75, 0.9], [0.6, 1.55, 0.56, 0.75, 1.42], [1.6, 1.5, 0.56, 0.7, 1.36], [2.6, 1.45, 0.53, 0.65, 1.0],
+    [3.4, 1.4, 0.48, 0.6, 0.74], [4.2, 1.3, 0.38, 0.45, 0.3], [4.9, 1.2, 0.2, 0.25, 0.15], [5.3, 1.15, 0.08, 0.1, 0.08]];
+  hLoft(bo, st, P.C, { k, G, fr: 0.06, glass: [[0.6, 4.2, 22, 158, 3]] });
+  hSkin(bo, st, -6.9, -6.4, 1.75, 2.2, P.T, k); hSkin(bo, st, -2.0, 3.6, 1.0, 1.14, P.T, k);
+  hLoft(en, [[-2.7, 2.45, 0.2, 0.1, 0.15], [-1.7, 2.45, 0.5, 0.25, 0.42], [0.1, 2.5, 0.5, 0.25, 0.5], [0.7, 2.55, 0.3, 0.1, 0.2]], P.C2, { k: 2.6 });
+  hBoth(s => {
+    hTube(en, -2.3, -0.3, 0.34, 0.36, P.C2, 2.2, s * 0.62); hTube(en, -0.3, -0.16, 0.36, 0.28, D, 2.2, s * 0.62); hTube(en, -0.18, -0.14, 0.2, 0.2, K, 2.2, s * 0.62, 8);
+    box(en, 0.6, 0.3, 0.34, D, -2.5, 2.3, s * 0.66).rotation.z = -0.35;                                                                                                // the exhaust, turned up
+    prism(wi, [[-0.7, s * 0.45], [0.5, s * 0.45], [0.25, s * 2.25], [-0.55, s * 2.25]], 1.45, 0.12, P.C);                                                                // the stub wing
+    hTube(wi, -1.0, 0.6, 0.25, 0.25, D, 1.15, s * 1.45, 8); hTube(wi, 0.6, 0.64, 0.2, 0.2, K, 1.15, s * 1.45, 8); box(wi, 0.5, 0.2, 0.06, P.C2, -0.2, 1.38, s * 1.45);  // the rocket pod on its pylon
+    for (const z of [-0.14, 0.14]) hTube(wi, -0.9, 0.5, 0.075, 0.075, P.C2, 1.18, s * 2.0 + z, 6); box(wi, 0.9, 0.08, 0.4, D, -0.2, 1.3, s * 2.0);                      // two missiles on their rack
+    hTube(wi, -0.9, 0.6, 0.06, 0.06, P.C2, 1.6, s * 2.27, 6);                                                                                                           // the tip's rail
+    hTube(ge, -1.7, 2.7, 0.07, 0.07, D, 0.07, s * 1.0, 6); strut(ge, [2.7, 0.07, s * 1.0], [3.1, 0.3, s * 1.0], 0.07, D);                                                 // the skid, its toe
+    for (const x of [1.9, -0.9]) strut(ge, [x, 0.1, s * 1.0], [x, 1.0, s * 0.42], 0.06, D);
+    prism(ta, [[-6.5, s * 0.1], [-5.8, s * 0.1], [-6.0, s * 1.25], [-6.5, s * 1.25]], 2.0, 0.07, P.C); box(ta, 0.6, 0.5, 0.05, P.C, -6.25, 2.05, s * 1.25);              // the tailplane and its end plate
+  });
+  cyl(bo, 0.24, 0.2, 0.3, 10, D, 3.7, 0.72, 0); hTube(bo, 3.75, 5.0, 0.055, 0.055, K, 0.62, 0, 6);                                                                       // the turret and its gun
+  ball(bo, 0.24, D, 5.35, 1.1, 0); box(bo, 0.3, 0.2, 0.34, D, 0.75, 3.0, 0);                                                                                            // the nose sight, a sensor on the roof
+  hFin(ta, [[-6.4, 2.1], [-7.6, 1.95], [-8.5, 4.2], [-7.8, 4.2]], 0.18, P.C, P.T, 0.74);
+  strut(ta, [-7.1, 1.85, 0], [-7.6, 1.1, 0], 0.045, D); box(ta, 3.4, 0.07, 0.1, P.C2, -4.9, 2.15, 0).rotation.z = -0.055; strut(ta, [-4.6, 2.15, 0], [-4.9, 2.7, 0], 0.03, D);
+  hRotor(g, '', 0, 3.55, 4, 6.2, 0.46, 1); hTailRotor(g, -8.1, 3.95, 0.22, 1.05, 4);
+  return { R: 6.2, half: 1.0, belly: 0.8, nav: [-0.1, 1.55, 2.3], tail: [-8.3, 4.3] };
+}
+const HELI_BUILD = { light: heliLight, medium: heliMedium, heavy: heliHeavy, attack: heliAttack };
+/* A helicopter facing +x, standing on y = 0. Dynamic nodes: 'rotor' (→ 'blades', 'disc'; the heavy one a second set
+   with the suffix 2), 'trotor' (not the heavy one). userData: R (the circle it takes up), half, belly */
 function buildHeli(type) {
-  const g = new THREE.Group(), s = HELI_SHAPE[type], y0 = s.gy, yc = y0 + s.H / 2, top = y0 + s.H;
-  const body = node(g, 'body');
-  taper(body, s.L, s.H, s.W, s.paint, 0, yc, 0, 0.82, 0.78);                                              // the cabin
-  taper(body, s.L * 0.34, s.H * 0.86, s.W * 0.96, PAL.glass, s.L * 0.56, yc - s.H * 0.05, 0, 0.35, 0.6, -s.L * 0.1);   // the nose, glazed
-  box(body, s.L * 0.55, 0.26, s.W + 0.06, s.trim, -s.L * 0.05, y0 + s.H * 0.42, 0);                       // the stripe
-  for (const z of [-1, 1]) for (let i = 0; i < (s.wings ? 0 : Math.max(1, Math.round(s.L / 3))); i++) box(body, 0.9, 0.6, 0.06, PAL.glass, s.L * 0.18 - i * 1.5, y0 + s.H * 0.68, z * (s.W / 2 - 0.02));
-  taper(body, s.L * 0.5, 0.75, s.W * 0.7, PAL.dark, -s.L * 0.08, top + 0.3, 0, 0.7, 0.7);                 // engines under the rotor
-  if (s.pods) for (const z of [-1, 1]) { hcyl(body, 0.62, s.L * 0.34, PAL.dark, -s.L * 0.1, top + 0.15, z * s.W * 0.42, 0, 8); box(body, s.L * 0.3, 0.9, 0.9, s.paint, -s.L * 0.02, y0 + 0.5, z * (s.W / 2 + 0.35)); }
-  const bx = -s.L / 2 - s.boom / 2 + 0.4, by = y0 + s.H * 0.72;
-  taper(body, s.boom, 0.62, 0.55, s.paint, bx, by, 0, 1, 0.6).rotation.z = -0.04;                          // the tail boom
-  const fin = taper(body, 1.5, 2.4, 0.22, s.paint, bx - s.boom / 2 + 0.3, by + 1.25, 0, 0.55, 1, -0.5); fin.rotation.z = 0;
-  box(body, 1.0, 0.1, 2.2, s.trim, bx - s.boom / 2 + 1.0, by + 0.35, 0);                                  // tailplane
-  if (s.wings) { for (const z of [-1, 1]) { box(body, 1.6, 0.16, 2.0, s.paint, -0.3, y0 + s.H * 0.45, z * (s.W / 2 + 1.0)); hcyl(body, 0.28, 2.0, PAL.dark, -0.2, y0 + s.H * 0.3, z * (s.W / 2 + 1.5), 0, 8); }
-    hcyl(body, 0.09, 1.6, PAL.black, s.L * 0.62, y0 + 0.15, 0, 0, 6); }                                   // the chin gun
-  if (s.skids) for (const z of [-1, 1]) { hcyl(body, 0.07, s.L * 0.9, PAL.dark, 0.1, 0.07, z * s.W * 0.62, 0, 6); for (const x of [-1, 1]) strut(body, [x * s.L * 0.25, 0.1, z * s.W * 0.62], [x * s.L * 0.22, y0 + 0.1, z * s.W * 0.4], 0.05, PAL.dark); }
-  else for (const [x, z] of [[s.L * 0.38, 0], [-s.L * 0.22, -s.W * 0.55], [-s.L * 0.22, s.W * 0.55]]) { const w = cyl(body, 0.36, 0.36, 0.3, 10, PAL.black, x, 0.36, z); w.rotation.x = Math.PI / 2; strut(body, [x, 0.4, z], [x, y0 + 0.2, z * 0.7], 0.07, PAL.dark); }
-  cyl(body, 0.16, 0.2, 0.9, 8, PAL.dark, -s.L * 0.08, top + 0.95, 0);                                     // the mast
-  const r = node(g, 'rotor', -s.L * 0.08, top + 1.4, 0, true);
-  cyl(r, 0.36, 0.36, 0.22, 10, PAL.dark, 0, 0, 0);
-  const bl = node(r, 'blades', 0, 0, 0, true);
-  for (let i = 0; i < s.blades; i++) { const b = box(bl, s.R, 0.07, 0.36, PAL.black, 0, 0, 0); b.geometry.translate(s.R / 2, 0, 0); b.rotation.y = i / s.blades * TAU; }
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(s.R, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x20242a, transparent: true, opacity: 0.22, depthWrite: false })); disc.name = 'disc'; disc.visible = false; r.add(disc);
-  const tr = node(g, 'trotor', bx - s.boom / 2 + 0.25, by + 1.7, 0.3, true);
-  for (let i = 0; i < 2; i++) { const b = box(tr, 0.12, 2.3, 0.06, PAL.black, 0, 0, 0); b.rotation.z = i * Math.PI / 2; }
-  navLights(g, [[0, top + 0.2, -s.W / 2 - 0.1, 0xff3020], [0, top + 0.2, s.W / 2 + 0.1, 0x40ff60]], null, 1.3);
-  navLights(g, [[bx - s.boom / 2, by + 2.6, 0, 0xffffff]], { period: 1.1, duty: 0.12 }, 1.8);
+  const g = new THREE.Group(), u = HELI_BUILD[type](g, HELI_PAINT[type]);
+  navLights(g, [[u.nav[0], u.nav[1], -u.nav[2], 0xff3020], [u.nav[0], u.nav[1], u.nav[2], 0x40ff60]], null, 1.3);
+  navLights(g, [[u.tail[0], u.tail[1], 0, 0xffffff]], { period: 1.1, duty: 0.12 }, 1.8);
   modelDone(g);
-  Object.assign(g.userData, { R: s.R, top: top + 1.4, belly: y0, half: s.W / 2 });
+  Object.assign(g.userData, u);
   g.rotation.order = 'YZX';
   return g;
 }
@@ -58,7 +254,7 @@ const HELIS = {
     for (let k = this.list.length - 1; k >= 0; k--) { const V = this.list[k]; if (!S.helis.some(h => h.id === V.id && h.type === V.type)) { this.free(V); V.g.removeFromParent(); disposeTree(V.g); V.extra.forEach(m => { m.removeFromParent(); }); this.list.splice(k, 1); } }
     for (const h of S.helis) if (!this.list.some(V => V.id === h.id)) {
       const g = buildHeli(h.type); g.visible = false; scene.add(g);
-      const V = { id: h.id, type: h.type, g, ph: 'away', t: 0, rot: 0, pad: null, from: new V3(), to: new V3(), rotor: g.getObjectByName('rotor'), blades: g.getObjectByName('blades'), disc: g.getObjectByName('disc'), tr: g.getObjectByName('trotor'),
+      const V = { id: h.id, type: h.type, g, ph: 'away', t: 0, rot: 0, pad: null, from: new V3(), to: new V3(), rotors: ['', '2'].map(x => ({ r: g.getObjectByName('rotor' + x), blades: g.getObjectByName('blades' + x), disc: g.getObjectByName('disc' + x) })).filter(o => o.r), disc: g.getObjectByName('disc'), tr: g.getObjectByName('trotor'),
         cargo: null, figs: [], extra: [], smoke: 0, unloaded: true, kind: null, ok: true, navs: [] };
       g.traverse(o => { if (o.name === 'lights') V.navs.push(o); });
       this.list.push(V);
@@ -120,8 +316,8 @@ const HELIS = {
           break; }
       }
       // rotors, the lights
-      V.rotor.rotation.y += V.rot * dt * 26; V.tr.rotation.x += V.rot * dt * 40;
-      V.disc.visible = V.rot > 0.55; V.blades.visible = V.rot < 0.85;
+      for (const o of V.rotors) { o.r.rotation.y += o.r.userData.dir * V.rot * dt * 26; o.disc.visible = V.rot > 0.55; o.blades.visible = V.rot < 0.85; }
+      if (V.tr) V.tr.rotation.z += V.rot * dt * 40;
       if (V.cargo && V.cargo.userData.slung) V.cargo.position.set(g.position.x, g.position.y - 6.5, g.position.z);
     }
   },

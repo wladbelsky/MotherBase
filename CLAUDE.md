@@ -13,7 +13,7 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **stages 1–10 done — the scene, the models, the economy's core, saving, building, helicopters and contracts,
+Status: **stages 1–10 done, stage 11 under way — the scene, the models, the economy's core, saving, building, helicopters and contracts,
 the people, time away, the autopilot, several monitors, music and raids, the paint shop, the supply ship, the properties and the README.** The game can be played, or left to play itself
 (`autopilot: full`): platforms go up, helicopters fly contracts, recruits join the six departments, the radio feed
 tells what goes on, a summary greets whoever comes back, music brings raids, colour schemes and camouflage are unlocked and worn, a supply ship calls at the dock. The endgame comes next.
@@ -48,7 +48,11 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 10. **The dock's supply ship, properties, README, preview, soak test** — done: the ship in `SIM` (`shipAt`) and
     `js/ship.js`, the properties `interface` and `resetprogress`, `README.md`, `preview.jpg`, `tests/soak.spec.js`.
 11. **Endgame**: the Iron Frame and its bay, the second field, the special contract chain, the monument, the base
-    rating (see "Endgame").
+    rating (see "Endgame"). **Done so far**: the rating and ranks, the lighthouse (the monument), the chain of special
+    contracts (`js/glory.js`), and the **Iron Frame's concept** (`js/frame.js`: the model and its moves, in the
+    showroom only — `showroom.html?f=walk`). **Waiting for the user's word on the concept**; then: the bay module,
+    the contract that brings the machine home, the machine in the scene (wading between platforms, vaulting or
+    ducking at gangways, fighting in raids), the second field.
 
 **Undecided, to come back to (the user, 2026-12-02: "I'll think about it")**: unique named people in the roster as
 nods. Not characters of existing games, films or series (not even renamed). What was offered: (1) characters out of
@@ -162,6 +166,7 @@ scaffolding, welding.
 | Comms | contract tiers, the offline cap |
 | Medbay | the wounded back sooner |
 | Defence (turrets, SAM, radar) | the chance to repel a raid without losses |
+| Lighthouse | one only: the base's rating, nothing else — the money sink |
 | Dock | the supply ship: it calls every 15 min with the dock's materials and takes oil away at a premium |
 
 Costs grow ~×1.6 per platform; pace: the second platform in ~10 min, a "full" base in some 2–3 months of ordinary PC
@@ -278,6 +283,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/xo.js` | **the autopilot, part of `SIM`** (pure): `PILOTS` (off / assist / full), `DOCTRINES` (a weight per module), `XO_BEAT`, `XO_JOBS`; `SIM.pilotInit`, `setPilot`, `setDoctrine`, `xoSites`, `xoPlan` (what the XO would do next), `xoStep`, `MIGRATE[3]` |
 | `js/threat.js` | **raids as the game counts them, part of `SIM`** (pure): `RAID_MODES`, `RAID_DAY`, `RAID_SHARE`, `RAID_MAX`, `REPAIR_K`, `HELI_PRICE`; `SIM.raidInit`, `setRaids` / `setRaidMax`, `raidAlert`, `threat` / `defence` / `repelChance`, `raidBudget`, **`raidWave`** (a wave decided), `raidLoss`, `repairCost` / `canRepair` / `repair`, `fixStep` (damage control), `MIGRATE[4]` |
 | `js/looks.js` | **looks, part of `SIM`** (pure): `LOOK_SLOTS` (base, heli, camo, camoH), `LOOKS` (every scheme and camouflage: how it opens, its colours), `LOOK_NEED`; `SIM.lookInit`, `lookStat`, `lookState`, `lookPrice`, `setLook`, `buyLook`, `grantLook`, `MIGRATE[5]` |
+| `js/glory.js` | **the long game, part of `SIM`** (pure): `RATING`, `RANKS`, `SAGA` (the special contracts), `SAGA_WAIT`, `SAGA_RETRY`; `SIM.ratingParts` / `rating` / `rank`, `sagaInit`, `sagaMissing`, `sagaOffer`, `sagaOut`, `sagaDone`, `MIGRATE[6]` |
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `peek` (the newest slot, read without touching anything), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
 | `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, **`cmd(fn, …args)`** (every action of the player: a SIM action by name, `CMDS`), `prop` (a WE property applied when it changes), the instances' lock (`claim`, `beat`, `follow`, `post`, `leave`; `leader`, `id`), `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
 | `js/helis.js` | the models: `HELI_PAINT`, the parts (`hLoft` a body lofted through stations with glazing set in, `hLoftAt`, `hSkin`, `hSlab`, `hFin`, `hTube`, `hWheel`, `hRotor`, `hTailRotor`), `heliLight` / `heliMedium` / `heliHeavy` / `heliAttack`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`; the heavy one has `rotor2` → `blades2` / `disc2` and no tail rotor), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked; `cap`: an attack helicopter over the base during a raid), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
@@ -289,6 +295,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market, flight operations, the crew: departments and the roster in pages), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
 | `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`; the view: `VIEW`, `viewPlace`, `viewPan`, `viewZoom`, `viewHome`, `viewKeep`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
+| `js/frame.js` | **the Iron Frame, a concept** (loaded by the showroom only): `buildFrame` (a tree of joints), `FRAME.pose(F, kind, t)` — idle, walk, duck, vault, strike; `FRAME_SEA`, `FRAME_DIM`, `FRAME_MOVES` |
 | `js/showroom.js`, `showroom.html` | one model on a plain background: buttons for module, level, helicopter (`?h=heavy`), view, night, `spin`; `SHOW.info` |
 | `project.json` | Wallpaper Engine: title, properties (`applyUserProperties` in main.js reads each) |
 | `tests/`, `tools/test.ps1` | Playwright in Docker (SwiftShader, WebGL 2 backend); `tools/preview.spec.js` renders the review sheets |
@@ -401,6 +408,37 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   departments (a click filters the roster) and the roster in pages sized to the window (a click on a person opens a
   line: grade, department, status, the day they came aboard). View-only.
 - The radio feed is outside the interface's fade: `#hud.away` hides every child but `#radio`.
+
+### The long game (stage 11, under way)
+- **The rating** (`SIM.rating`, never stored): 8 / 20 / 45 a platform by its level, 6 a department level, 6 a
+  helicopter, a quarter of a point a contract flown (2000 counted), 3 a raid held off (100 counted), 80 a special
+  contract, the lighthouse's `glory`. `SIM.rank`: Outpost → Station (120) → Field base (300) → Sea fort (600) →
+  Stronghold (1000) → Citadel (1600) → Motherbase (2500). Shown on the command platform's card. It opens looks
+  (`need: { rating }`) and special contracts; nothing else reads it.
+- **The lighthouse** (`beacon`, `max: 1` — "only one may stand"): the money sink. Three levels (40 k / 260 k /
+  1.4 M; 2 h / 12 h / 3 days), each `glory` 120 / 300 / 700 and nothing else. A banded tower in one quadrant with a
+  turning lamp (a `radar` node with `userData.spin`), the keeper's house, a square with flags at level 2, a taller
+  tower and a gilded monument at 3. No doctrine names it: **the XO never builds or raises it** (`xoPlan` skips
+  what has no weight).
+- **Special contracts** (`SAGA`, `S.saga { step, at }`, `SIM_V` 7, `MIGRATE[6]`): a chain, one on offer at a time,
+  outside the board's slots and never expiring, once the base has the rating and the department level it asks for
+  (through `SIM.need`) and `SAGA_WAIT` 30 min have passed since the last. It names the helicopter types that may
+  fly it (`fits`), is paid as written whatever flies it, and gives a look marked `special` in `LOOKS` — to be had
+  no other way (`sagaDone` → `grantLook`). A failed one is offered again `SAGA_RETRY` 15 min after it would have
+  been back. Four so far: Cold Trail (Ghost), Night Ferry (Ember), Broken Tow (Ironwork), Deep Salvage (Salvor);
+  the legs that bring the Iron Frame home come after its concept is accepted. The dispatcher flies them like any
+  other contract. In the FLIGHTS card they are gold with a star, and a line says what the next one waits for.
+- **The Iron Frame — a concept only** (`js/frame.js`, the showroom: `?f=idle|walk|duck|vault|strike`, `&ft=` freezes
+  the time). Our own machine made of the base's kit: caisson legs, a hull for a chest, a wheelhouse for a head, a
+  lattice mast and two stacks, launchers on the shoulders, crane-jaw hands. Model space has its origin on the
+  seabed: it stands 58 m, wades with the sea at its knees (`FRAME_SEA` 14 m), ~44 m over the water. A tree of
+  dynamic joints; `FRAME.pose(F, kind, t)` is pure (the same t, the same pose) and returns the root's `{ x, y,
+  jets }`. **walk**: a 7 s stride, ~5.6 m/s, the lower foot always on the bottom (the pelvis height is solved from
+  the legs). **duck**: wades up, goes down to its chest with the hull leaning forward and its arms out ahead,
+  shuffles under the gangway (everything under 22.6 m over the sea), comes up. **vault**: crouches, 3.6 s in the
+  air on two jets with its legs tucked (its feet 26.5 m and more over the sea above the gangway), lands deep, walks
+  on. **strike**: a swat with the right arm. Tested in `tests/frame.spec.js`; sheets `-g "frame "`.
+  Not in the game yet: no bay, no path between platforms, no splashes or jet flame sprites, no fighting.
 
 ### The supply ship, the last properties, the long run (stage 10)
 - **The dock's materials come by ship.** Nothing about it is stored: `SIM.shipAt(S, cell)` reads the ship's place

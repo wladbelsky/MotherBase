@@ -135,6 +135,19 @@ test('ui raid', async ({ wp }) => {
   let best = -1e9; for (let k = 0; k < 90; k++) { await wp.sim(0.25); const n = await wp.run(() => FX.tracers.live + RAID.missiles.length * 4 + RAID.alive().length * 3 + (HELIS.list.some(V => V.ph === 'cap') ? 30 : 0)); if (k > 20 && n > best) { best = n; await wp.snap('test-results/ui-raid.jpg'); } }
 });
 
+// the Iron Frame (concept) in the showroom: the model, and each move at a few moments
+for (const [name, q] of [['model-front', 'f=idle&ft=0&az=40'], ['model-back', 'f=idle&ft=0&az=215'], ['model-side', 'f=idle&ft=0&view=side'], ['model-night', 'f=idle&ft=2&az=40&night=1'],
+  ['walk-1', 'f=walk&ft=0.6&view=side'], ['walk-2', 'f=walk&ft=2.4&view=side'], ['walk-3', 'f=walk&ft=4.6&az=60'], ['strike-1', 'f=strike&ft=1.5&az=60'], ['strike-2', 'f=strike&ft=2.2&az=60'],
+  ['duck-1', 'f=duck&ft=5&az=70'], ['duck-2', 'f=duck&ft=9&az=70'], ['duck-3', 'f=duck&ft=11.6&az=70'], ['duck-4', 'f=duck&ft=11.6&view=side'], ['duck-5', 'f=duck&ft=17&az=70'],
+  ['vault-1', 'f=vault&ft=6&az=70'], ['vault-2', 'f=vault&ft=7.2&az=70'], ['vault-3', 'f=vault&ft=8&az=70'], ['vault-4', 'f=vault&ft=8&view=side'], ['vault-5', 'f=vault&ft=9.4&az=70'], ['vault-6', 'f=vault&ft=10.2&az=70']])
+  test('frame ' + name, async ({ page }) => {
+    await page.goto(`/showroom.html?gl=webgl2&${q}`);
+    await page.waitForFunction(() => typeof SHOW !== 'undefined' && SHOW.ready, null, { timeout: 60000 });
+    await page.evaluate(() => { document.getElementById('ui').style.display = 'none'; showFrame(); });
+    fs.mkdirSync('test-results', { recursive: true });
+    fs.writeFileSync(`test-results/frame-${name}.jpg`, Buffer.from(await page.evaluate(() => { showFrame(); return renderer.domElement.toDataURL('image/jpeg', 0.9).split(',')[1]; }), 'base64'));
+  });
+
 // the paint shop: a base in a scheme with a camouflage, the helicopters in theirs, the PAINT card
 for (const [name, base, camo, heli, camoH, q] of [['coral', 'coral', 'none', 'rescue', 'none', '?hour=13&az=140'], ['navy-splinter', 'navy', 'splinter', 'sea', 'splinter', '?hour=10&az=130'], ['dazzle', 'arctic', 'dazzle', 'black', 'dazzle', '?hour=16&az=150'], ['desert-tiger', 'desert', 'tiger', 'sand', 'tiger', '?hour=9&az=120'], ['weathered', 'stock', 'weathered', 'olive', 'blotch', '?hour=14&az=135'], ['sea-midnight', 'midnight', 'sea', 'stock', 'none', '?hour=12&az=145'],
   ['heli-coast', 'stock', 'none', 'coast', 'none', '?hour=13&az=140'], ['heli-navy-digital', 'slate', 'none', 'navy', 'digital', '?hour=11&az=130'], ['heli-ivory-zebra', 'stock', 'none', 'ivory', 'zebra', '?hour=15&az=150'], ['heli-medic-weathered', 'arctic', 'none', 'medic', 'weathered', '?hour=10&az=135'],

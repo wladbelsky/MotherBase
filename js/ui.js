@@ -10,9 +10,9 @@ const GIVES = {
   oil: v => `+${v} oil / min`, refine: v => `refines ${v} oil / min`, cap: v => `stores ${fmt(v.oil)} oil · ${fmt(v.fuel)} fuel · ${fmt(v.mat)} materials`,
   limit: v => `up to ${v} platforms`, bays: v => `bases ${v} ${v === 1 ? 'helicopter' : 'helicopters'}`, staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
   discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
-  guard: v => `defence ${v}`, mat_in: v => `+${v} materials / min by ship`, hold: v => `the ship takes ${fmt(v)} oil`
+  guard: v => `defence ${v}`, glory: v => `+${v} base rating`, mat_in: v => `+${v} materials / min by ship`, hold: v => `the ship takes ${fmt(v)} oil`
 };
-const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one', busy: 'Work in progress', max: 'Top level', down: 'Out of action', alert: 'Standing by for the raid', empty: '', unknown: '' };
+const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one may stand', busy: 'Work in progress', max: 'Top level', down: 'Out of action', alert: 'Standing by for the raid', empty: '', unknown: '' };
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
 function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
@@ -86,6 +86,7 @@ const UI = {
     const st = ['oil', 'fuel', 'mat'].filter(k => Math.abs(g[k]) >= 1).map(k => `${g[k] > 0 ? '+' : '−'}${fmt(Math.abs(g[k]))} ${k === 'mat' ? 'materials' : k}`); if (st.length) L.push(st.join(' · '));
     const jobs = n('built') + n('upgraded'); if (jobs) L.push(`${jobs} ${jobs === 1 ? 'job' : 'jobs'} finished` + (n('built') ? ` — ${n('built')} new ${n('built') === 1 ? 'platform' : 'platforms'}` : ''));
     const back = n('unloaded'), lost = a.events.filter(e => e.type === 'unloaded' && !e.ok).length; if (back) L.push(`${back} ${back === 1 ? 'helicopter' : 'helicopters'} came home` + (lost ? ` (${lost} damaged)` : ''));
+    const sg = n('saga'); if (sg) L.push(`<b>${sg}</b> special ${sg === 1 ? 'contract' : 'contracts'} done`);
     const ships = n('shipout'); if (ships) L.push(`${ships} supply ${ships === 1 ? 'ship' : 'ships'} called` + (sum('shipout', e => e.money) ? ` — $${fmt(sum('shipout', e => e.money))} for oil` : ''));
     const crew = sum('hired', e => e.ids.length); if (crew) L.push(`${crew} ${crew === 1 ? 'recruit' : 'recruits'} came aboard`);
     L.push(a.capped ? `Only the first ${fmtTime(a.credited)} counted — Comms raises it.` : 'Nothing new took off while you were away.');
@@ -217,6 +218,7 @@ const UI = {
           (r.why === 'need' ? `<div class="note">${needText(r.miss)}</div>` : '');
       } else h += '<div class="note">Top level</div>';
       h += fleetHtml(S, cell, c.sure);
+      if (cell.key === 'command') { const R = SIM.rank(S); h += `<div class="sub">BASE RATING <b class="gold">${fmt(R.pts)}</b> — ${R.name.toUpperCase()}</div>` + (R.next ? `<div class="note">${R.next.name} at ${fmt(R.next.at)}</div>` : ''); }
       if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>` + raidHtml(S);
     } else if (c.type === 'market') {
       const room = Math.max(0, Math.floor(SIM.cap(S).mat - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat));
@@ -231,12 +233,16 @@ const UI = {
       h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
       for (const k of S.board) {
         const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)), x = hs[0], s = x && SIM.sortie(S, x, k), ok = x && S.res.fuel >= s.fuel, can = S.helis.some(x => SIM.fits(x, k));
-        const rw = r => Object.keys(r).map(q => q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
-        h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}><b>${CONTRACTS[k.kind].name}</b>` +
-          `<span class="what">${x ? `${HELI[x.type].name} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` : can ? 'no helicopter ready' : 'needs a ' + HELI.attack.name}</span>` +
+        const rw = r => Object.keys(r).map(q => q === 'saga' ? LOOKS[SAGA[r[q]].look[0]][SAGA[r[q]].look[1]].name + ' paint' : q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
+        h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}><b${k.kind === 'special' ? ' class="gold"' : ''}>${k.kind === 'special' ? '★ ' + SAGA[k.leg].name : CONTRACTS[k.kind].name}</b>` +
+          `<span class="what">${x ? `${HELI[x.type].name} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli.map(t => HELI[t].name).join(' or ') : HELI.attack.name)}</span>` +
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
       }
       h += '</div>';
+      if (S.saga.step < SAGA.length && !S.board.some(k => k.kind === 'special') && !S.helis.some(x => x.c && x.c.kind === 'special')) {   // the next special contract: what it waits for
+        const L = SAGA[S.saga.step], m = SIM.sagaMissing(S);
+        h += `<div class="note">★ ${L.name} — ${m.length ? 'asks for ' + m.map(q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : `${DEPTS[q.d].name} at level ${q.need}`).join(', ') : S.t < S.saga.at ? 'word is expected in ' + fmtTime(S.saga.at - S.t) : 'on its way'}</div>`;
+      }
     } else if (c.type === 'crew') {
       const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay' };
       h = head('PERSONNEL', `${P.n} / ${SIM.staffCap(S)}` + (P.reserve ? ` · ${P.reserve} waiting ashore` : '')) + '<div class="list">';
@@ -264,7 +270,7 @@ const UI = {
           const L = LOOKS[slot][id], st = SIM.lookState(S, slot, id), on = S.look[slot] === id, buy = !st.open && st.why === 'price', can = buy && S.res.money >= st.price;
           h += `<button class="sw${on ? ' on' : ''}${st.open ? '' : buy ? (can ? ' buy' : ' poor locked') : ' locked'}" data-act="look" data-slot="${slot}" data-id="${id}"${st.open || can ? '' : ' disabled'}>` +
             `<span class="chips">${L.sw.map(x => `<i style="background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span><b>${L.name}</b>` +
-            `<span class="what">${on ? 'in use' : st.open ? '' : buy ? '$' + fmt(st.price) : `${LOOK_NEED[st.what](st.need)} (${st.have})`}</span></button>`;
+            `<span class="what">${on ? 'in use' : st.open ? '' : buy ? '$' + fmt(st.price) : st.why === 'special' ? 'a special contract' : `${LOOK_NEED[st.what](st.need)} (${st.have})`}</span></button>`;
         }
         h += '</div>';
       }

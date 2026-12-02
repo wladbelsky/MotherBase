@@ -127,10 +127,11 @@ body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
 #card .row.heli .mini { font: inherit; font-size: .92em; padding: .1em .6em; color: rgb(var(--ui)); background: none; border: 1px solid rgba(var(--ui), .5); border-radius: 3px; cursor: pointer; }
 #card .row.heli .mini:hover, #card .row.heli .mini.on { background: rgb(var(--ui)); color: #0a1220; }
 /* the PAINT card: swatches two to a row */
-#card.wide { width: calc(510px * var(--hs)); } #card.wide .sws { grid-template-columns: 1fr 1fr 1fr; }
+#card.wide { width: calc(690px * var(--hs)); } #card.wide .sws { grid-template-columns: 1fr 1fr 1fr 1fr; }
 #card .sws { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: rgba(var(--ui), .12); }
 #card .sw { display: grid; grid-template-columns: auto 1fr; gap: 0 .6em; align-items: center; text-align: left; padding: .4em .7em; background: rgba(6,12,16,.92); border: 0; }
 #card .sw .chips { grid-row: 1 / span 2; display: flex; width: 2.6em; height: 1.7em; border: 1px solid rgba(255,255,255,.25); } #card .sw .chips i { flex: 1; }
+#card .gold { color: #ffd76a !important; }
 #card .sw b { color: #fff; font-weight: normal; } #card .sw .what { opacity: .65; font-size: .85em; }
 #card .sw:not([disabled]):hover { background: rgba(var(--ui), .2); }
 #card .sw.on { background: rgba(var(--ui), .28); } #card .sw.on b { color: rgb(var(--ui)); }

@@ -265,6 +265,42 @@ const MODULES = {
       stackYard(d, 9.6, Y, -10, 2, 1 + lvl, 1 + lvl); stackYard(d, -9, Y, 7, 2, lvl, 2);
       if (lvl >= 2) boat(node(g, 'boats'), pw / 2 + 6.5, H + 4, 16, Math.PI / 2);
     });
+  } },
+
+  /* the lighthouse: a banded tower in one quadrant (the walkways stay clear), its lamp turning; the keeper's house,
+     then a square with flags, then a taller tower and a gilded monument. It gives nothing but rating. */
+  beacon: { name: 'Lighthouse', build(g, d, lvl) {
+    const x = 10.5, z = 10.5, th = 22 + lvl * 9, r0 = 4.4, r1 = 2.4, n = 4 + lvl;
+    stg(() => {
+      cyl(d, r0 + 0.9, r0 + 1.3, 1.6, 20, PAL.steel, x, Y + 0.8, z);                                                // the plinth
+      for (let k = 0; k < n; k++) { const a = r0 + (r1 - r0) * k / n, b = r0 + (r1 - r0) * (k + 1) / n; cyl(d, b, a, th / n, 20, k % 2 ? PAL.orange : PAL.white, x, Y + 1.6 + th / n * (k + 0.5), z); }
+      for (let k = 1; k < n; k += 2) box(d, 0.16, 1.5, 0.9, PAL.glass, x + r0 + (r1 - r0) * (k + 0.5) / n, Y + 1.6 + th / n * (k + 0.5), z);   // windows up the stair
+      box(d, 1.3, 2.4, 0.3, PAL.dark, x - 2.2, Y + 2.8, z - r0 + 0.25);                                                  // the door, towards the walkway
+    });
+    stg(() => {
+      const ty = Y + 1.6 + th;
+      cyl(d, r1 + 1.5, r1 + 1.1, 0.5, 20, PAL.dark, x, ty + 0.25, z); railing(d, rect(x, z, (r1 + 1.3) * 2, (r1 + 1.3) * 2), ty + 0.5);   // the gallery
+      cyl(d, r1 - 0.3, r1 - 0.3, 3.2, 12, WIN_LIT, x, ty + 2.1, z); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; box(d, 0.16, 3.2, 0.16, PAL.dark, x + Math.cos(a) * (r1 - 0.22), ty + 2.1, z + Math.sin(a) * (r1 - 0.22)); }
+      cyl(d, 0.15, r1 + 0.2, 2.2, 12, lvl >= 3 ? PAL.yellow : PAL.dark, x, ty + 4.8, z); strut(d, [x, ty + 5.8, z], [x, ty + 8, z], 0.07, PAL.steel); redLight(x, ty + 8.2, z);
+      const lamp = node(g, 'radar', x, ty + 2.1, z, true); lamp.userData.spin = 0.55;                                   // the lamp: two lenses going round
+      for (const s of [-1, 1]) { box(lamp, 0.5, 1.6, 1.4, PAL.dark, s * 0.5, 0, 0); cyl(lamp, 0.7, 0.7, 0.3, 12, PAL.white, s * 0.95, 0, 0).rotation.z = Math.PI / 2; }
+      navLights(lamp, [[r1 + 0.2, 0, 0, 0xfff4d0], [-r1 - 0.2, 0, 0, 0xfff4d0]], null, 5.5);
+      flood(x, ty + 1.2, z + r1 + 1.2);
+    }, true);
+    stg(() => { block(d, -10.5, Y, 10, 9, 3.4 * Math.min(lvl, 2), 8, Math.min(lvl, 2), PAL.white); roofPlant(d, -12, Y + 3.4 * Math.min(lvl, 2), 10);   // the keeper's house
+      box(d, 3.2, 1.6, 2.2, PAL.green, -5.2, Y + 0.8, 14.5); cyl(d, 0.9, 0.9, 2.4, 10, PAL.white, -16, Y + 1.2, 4.5); });
+    if (lvl >= 2) stg(() => {                                                                                            // the square: a low terrace, flags
+      box(d, 13, 0.3, 13, PAL.sand, -11, Y + 0.15, -11); railing(d, [[-17.5, -17.5], [-4.5, -17.5]], Y + 0.3); railing(d, [[-17.5, -17.5], [-17.5, -4.5]], Y + 0.3);
+      for (let k = 0; k < 3; k++) { const fx = -15.5 + k * 4.5; strut(d, [fx, Y + 0.3, -15.5], [fx, Y + 11, -15.5], 0.09, PAL.white); box(d, 2.6, 1.5, 0.06, [PAL.orange, PAL.white, PAL.blue][k], fx + 1.4, Y + 10.1, -15.5); }
+      for (const [bx, bz] of [[-14, -8], [-8, -8], [-8, -13.5]]) box(d, 2.4, 0.5, 0.8, PAL.dark, bx, Y + 0.55, bz);    // benches
+      lampPost(d, -5.5, Y + 0.3, -5.5, 4.2);
+    });
+    if (lvl >= 3) stg(() => {                                                                                            // the monument: an anchor's shank on steps, gilded
+      for (let k = 0; k < 3; k++) box(d, 9 - k * 2, 0.5, 9 - k * 2, PAL.sand, 11, Y + 0.25 + k * 0.5, -11);
+      taper(d, 1.6, 9, 1.6, PAL.yellow, 11, Y + 6, -11, 0.45, 0.45); cyl(d, 0.9, 0.9, 0.35, 16, PAL.yellow, 11, Y + 10.9, -11).rotation.x = Math.PI / 2;
+      box(d, 5, 0.5, 0.6, PAL.yellow, 11, Y + 2.6, -11); for (const s of [-1, 1]) taper(d, 0.6, 1.8, 0.6, PAL.yellow, 11 + s * 2.4, Y + 3.6, -11, 0.3, 0.3);
+      for (const [lx, lz] of [[6, -6], [16, -16]]) lampPost(d, lx, Y, lz, 3.6);
+    });
   } }
 };
 const MODULE_KEYS = Object.keys(MODULES);

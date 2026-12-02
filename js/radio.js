@@ -13,7 +13,7 @@ const RADIO = {
   list(S, ids, f) { const a = ids.map(id => this.nm(S, id)).filter(Boolean).map(f); return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; },
   /* an event as a line (null: not worth one) */
   text(S, e) {
-    const H = e.heli && HELI[e.heli].name, K = e.kind && CONTRACTS[e.kind].name.toLowerCase(), lead = e.crew && e.crew.length ? this.nm(S, e.crew[0]) : null;
+    const H = e.heli && HELI[e.heli].name, K = e.kind && (e.kind === 'special' ? 'special contract' : CONTRACTS[e.kind].name.toLowerCase()), lead = e.crew && e.crew.length ? this.nm(S, e.crew[0]) : null;
     const more = this.rest(S, e); if (more) return more;
     switch (e.type) {
       case 'launch': return lead ? `${lead.call} is off in the ${H} — ${K}.` : `The ${H} is off — ${K}.`;
@@ -26,6 +26,7 @@ const RADIO = {
       case 'wounded': return e.raid ? null : `${this.list(S, e.ids, n => n.name)} taken to the medbay.`;
       case 'recovered': { const n = this.nm(S, e.id); return n ? `${n.name} is back on duty.` : null; }
       case 'promoted': { const n = this.nm(S, e.id); return n ? `${n.name} made ${GRADES[e.g - 1]}.` : null; }
+      case 'saga': { const L = SAGA[e.leg]; return `Special contract done — ${L.name}. The ${LOOKS[L.look[0]][L.look[1]].name} paint is ours.`; }
       case 'shipin': return 'Supply ship alongside the dock.';
       case 'shipout': return e.oil ? `Supply ship away with ${fmt(e.oil)} oil — $${fmt(e.money)}.` : 'Supply ship has cast off.';
       case 'dept': return `${DEPTS[e.d].name} is now level ${e.lvl}.`;

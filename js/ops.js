@@ -21,7 +21,8 @@ const CONTRACTS = {
   cash:    { name: 'Charter',       w: 3 },
   recruit: { name: 'Crew pickup',   w: 2 },
   recon:   { name: 'Survey flight', w: 1 },
-  combat:  { name: 'Escort',        w: 1, attack: true }
+  combat:  { name: 'Escort',        w: 1, attack: true },
+  special: { name: 'Special contract', w: 0 }           // never drawn: the chain in js/glory.js puts one on the board
 };
 /* a helicopter is bought for a free bay of a helipad or a hangar (the command platform's own comes with the game):
    what it costs, the level its platform must have, how long it is made ready */
@@ -85,7 +86,7 @@ Object.assign(SIM, {
   /* ---- the board ---- */
   /* a contract as offered: raw numbers for a medium helicopter at standard difficulty */
   offer(S) {
-    const kinds = Object.keys(CONTRACTS).filter(k => !CONTRACTS[k].attack || S.helis.some(h => HELI[h.type].combat));
+    const kinds = Object.keys(CONTRACTS).filter(k => CONTRACTS[k].w > 0).filter(k => !CONTRACTS[k].attack || S.helis.some(h => HELI[h.type].combat));
     let r = this.random(S) * kinds.reduce((s, k) => s + CONTRACTS[k].w, 0), kind = kinds[0];
     for (const k of kinds) { if ((r -= CONTRACTS[k].w) <= 0) { kind = k; break; } }
     const tier = this.tier(S), q = this.random(S), min = Math.round((2 + q * q * 23) * (1 + tier * 0.3)), k = 1 + tier * 0.45, c = { id: S.ops.nextId++, kind, min, fuel: Math.round(min * 1.6), chance: 0.97 - q * 0.08, reward: {}, exp: S.t + BOARD_LIFE[0] + this.random(S) * (BOARD_LIFE[1] - BOARD_LIFE[0]) };
@@ -98,15 +99,16 @@ Object.assign(SIM, {
   },
   fillBoard(S) {
     for (let k = S.board.length - 1; k >= 0; k--) if (S.board[k].exp <= S.t) S.board.splice(k, 1);
-    const n = this.slots(S); while (S.board.length < n) S.board.push(this.offer(S));
+    const n = this.slots(S); let have = S.board.filter(c => c.kind !== 'special').length; while (have++ < n) S.board.push(this.offer(S));   // a special contract takes no slot
+    this.sagaOffer(S);
   },
   /* may this helicopter fly this contract? */
-  fits(h, c) { const T = HELI[h.type]; return CONTRACTS[c.kind].attack ? !!T.combat : T.combat ? c.kind === 'cash' : (c.kind !== 'recruit' || T.people > 0); },
+  fits(h, c) { const T = HELI[h.type]; if (c.kind === 'special') return SAGA[c.leg].heli.includes(h.type); return CONTRACTS[c.kind].attack ? !!T.combat : T.combat ? c.kind === 'cash' : (c.kind !== 'recruit' || T.people > 0); },
   /* what a contract comes to for a helicopter: { time (s), fuel, reward, chance } — the difficulty scales the time
      and the fuel, the helicopter's type the rest */
   sortie(S, h, c) {
     const T = HELI[h.type], p = this.prog(S), reward = {};
-    for (const k in c.reward) reward[k] = k === 'intel' ? c.reward[k] : Math.max(1, Math.round(c.reward[k] * (k === 'people' ? T.people : T.load) * (c.kind === 'combat' ? this.deptMul(S, 'sec') : 1)));
+    for (const k in c.reward) reward[k] = k === 'intel' || c.kind === 'special' ? c.reward[k] : Math.max(1, Math.round(c.reward[k] * (k === 'people' ? T.people : T.load) * (c.kind === 'combat' ? this.deptMul(S, 'sec') : 1)));
     return { time: Math.ceil(c.min * 60 / T.speed * p.time / this.deptMul(S, 'avi') * (S.raid && S.raid.alert ? RAID_RUSH : 1)), fuel: Math.ceil(c.fuel * T.fuel * p.cost), reward, chance: Math.min(0.99, c.chance + this.best(S, 'guard', 0) * 0.01 + (this.deptMul(S, 'int') - 1)) };
   },
   canDispatch(S, hid, cid) {
@@ -124,6 +126,7 @@ Object.assign(SIM, {
     const h = r.heli, s = r.sortie;
     S.res.fuel -= s.fuel; S.board.splice(S.board.indexOf(r.contract), 1);
     h.crew = S.staff ? this.crewFor(S, h) : []; h.st = 'out'; h.t = s.time; h.c = { kind: r.contract.kind, time: s.time, reward: s.reward, ok: this.random(S) < s.chance };
+    if (h.c.kind === 'special') this.sagaOut(S, s.time);
     if (S.raid && S.raid.alert) { h.c.rush = true; this.raidFlak(S, h, ev); }   // out through the raid: quicker, and it may be hit (js/threat.js)
     this.fillBoard(S);
     if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, crew: h.crew });
@@ -162,6 +165,7 @@ Object.assign(SIM, {
     if (r.mat) S.res.mat = Math.max(S.res.mat, Math.min(this.cap(S).mat, S.res.mat + r.mat));   // what the store has no room for is left on the quay
     if (r.intel) S.ops.intel += r.intel;
     if (r.people) this.hire(S, r.people, ev);
+    if (r.saga != null) this.sagaDone(S, r.saga, ev);
   },
   /* how much a contract is worth to the base right now, per minute of flight, under the priority */
   score(S, h, c) {

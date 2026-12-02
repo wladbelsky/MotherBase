@@ -177,7 +177,7 @@ function layoutBase(spec, lvl) {
   else if (kind === 'build' && MODULES[key]) { const n = stageCount(key), w = Math.ceil(n / 2); for (let k = 0; k < n; k++) addPlatform(key, 1, (k % w) - (w >> 1), Math.floor(k / w) * 2, { upto: k }); }   // every building stage, in two rows
   else if (kind === 'works' && MODULES[key]) addPlatform(key, lvl, 0, 0, { works: true });
   else if (kind === 'demo') {
-    const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1], hangar: [-2, 0] };
+    const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1], hangar: [-2, 0], beacon: [-2, -1] };
     for (const k of MODULE_KEYS) addPlatform(k, lvl, cells[k][0], cells[k][1], {});
   } else addPlatform('command', 1, 0, 0, {});
   linkBase();
@@ -347,7 +347,7 @@ function slew(s, dt, rate, lo, hi, w0, w1) {
 function updatePlatform(dt) {
   let nFl = 0;
   for (const P of PLATFORMS) {
-    for (const r of P.radars) r.rotation.y += dt * 1.6;
+    for (const r of P.radars) r.rotation.y += dt * (r.userData.spin || 1.6);
     for (const c of P.cranes) slew(c, dt, 0.09, 0.3, 1.4, 6, 22);
     for (const d of P.dishes) slew(d, dt, 0.05, 0.2, 1.0, 20, 60);
     for (const t of P.turrets) { slew(t, dt, 0.35, 0.4, 2.2, 5, 18); t.gun.rotation.z = 0.2 + 0.15 * Math.sin(T * 0.21 + t.yaw); }

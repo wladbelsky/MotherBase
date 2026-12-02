@@ -2,8 +2,8 @@
 /* ===== Looks: colour schemes and camouflage, what is unlocked and what is chosen (part of SIM: pure) =====
    State: S.look { base, heli (colour schemes), camo, camoH (camouflage: the platforms', the helicopters'), got
    ['slot.id', …] (bought, or given by a special contract) }. Four slots, each a list in LOOKS; an entry is free, or
-   opens at a milestone (`need`: platforms standing, contracts flown, raids held, days the game has run — scaled by
-   the difficulty like every threshold), or is bought (`price`, money only, not counted into the base's worth).
+   opens at a milestone (`need`: platforms standing, contracts flown, raids held, days the game has run, the base's
+   rating — scaled by the difficulty like every threshold), is the reward of a special contract (`special`), or is bought (`price`, money only, not counted into the base's worth).
    Looks only: nothing here changes a number of the game. The view is js/paint.js.
    A scheme: `pal` — values for the paint roles of the kit's PAL (leg, white, sand, olive, orange, green…); a
    helicopter scheme: C / C2 / T for every type ('stock' keeps each type's own). A camouflage: a `style` (blotch,
@@ -18,6 +18,8 @@ const LOOKS = {
     navy:     { name: 'Navy', need: { flown: 50 }, pal: { leg: 0x25374d, white: 0x8e9aa8, sand: 0x6f7c8b, orange: 0xdcae1e, olive: 0x3d4a5c }, sw: [0x25374d, 0x8e9aa8, 0xdcae1e] },
     desert:   { name: 'Desert', price: 20000, pal: { leg: 0xb9a171, white: 0xd9cba6, sand: 0xc4a878, orange: 0x8a5a2c, olive: 0x8c7d52 }, sw: [0xb9a171, 0xd9cba6, 0x8a5a2c] },
     signal:   { name: 'Signal', need: { repelled: 20 }, pal: { leg: 0xe2691c, white: 0xf2f2ee, sand: 0xd6d9d2, orange: 0x1b1d20 }, sw: [0xe2691c, 0xf2f2ee, 0x1b1d20] },
+    flagship: { name: 'Flagship', need: { rating: 800 }, pal: { leg: 0x1f3a5c, white: 0xf2f2ee, sand: 0xd6d9d2, orange: 0xc9a23a, olive: 0x2b4a6e }, sw: [0x1f3a5c, 0xf2f2ee, 0xc9a23a] },
+    ember:    { name: 'Ember', special: true, pal: { leg: 0x2a2624, white: 0x4a4440, sand: 0x5a524c, orange: 0xff5a1f, olive: 0x3a3430, green: 0xff5a1f }, sw: [0x2a2624, 0x4a4440, 0xff5a1f] },
     midnight: { name: 'Midnight', need: { days: 7 }, pal: { leg: 0x23272c, white: 0x3b4046, sand: 0x4b5158, orange: 0xdcae1e }, sw: [0x23272c, 0x3b4046, 0xdcae1e] }
   },
   heli: {
@@ -34,6 +36,8 @@ const LOOKS = {
     signal: { name: 'Signal orange', need: { flown: 80 }, C: 0xe2691c, C2: 0xc4551a, T: 0xf2f2ee, sw: [0xe2691c, 0xc4551a, 0xf2f2ee] },
     medic:  { name: 'Medevac', need: { days: 5 }, C: 0xb32a24, C2: 0x8f211c, T: 0xf2f2ee, sw: [0xb32a24, 0x8f211c, 0xf2f2ee] },
     sky:    { name: 'Sky blue', price: 8000, C: 0x7fa6c4, C2: 0x6890ae, T: 0xf2f2ee, sw: [0x7fa6c4, 0x6890ae, 0xf2f2ee] },
+    parade: { name: 'Parade', need: { rating: 500 }, C: 0x1f3a5c, C2: 0xf2f2ee, T: 0xc9a23a, sw: [0x1f3a5c, 0xf2f2ee, 0xc9a23a] },
+    salvor: { name: 'Salvor', special: true, C: 0x2a8f7a, C2: 0xe8dccb, T: 0xff5a1f, sw: [0x2a8f7a, 0xe8dccb, 0xff5a1f] },
     ivory:  { name: 'Ivory', price: 40000, C: 0xe8dccb, C2: 0x6b2a2a, T: 0xc9a23a, sw: [0xe8dccb, 0x6b2a2a, 0xc9a23a] }
   },
   camo: {
@@ -42,6 +46,7 @@ const LOOKS = {
     weathered: { name: 'Weathered', need: { days: 3 }, style: 'weather', cols: [0x80503a, 0x3b4046, 0x80503a], scale: 0.2, sw: [0xb9ae8c, 0x80503a, 0x3b4046] },
     splinter:  { name: 'Splinter', need: { flown: 100 }, style: 'splinter', cols: [0x7b8288, 0x4a5158, 0xb0b6ba], scale: 0.1, sw: [0x7b8288, 0x4a5158, 0xb0b6ba] },
     dazzle:    { name: 'Dazzle', need: { repelled: 10 }, style: 'dazzle', cols: [0x1b1d20, 0xe6e8e4, 0x6f8292], scale: 0.09, sw: [0x1b1d20, 0xe6e8e4, 0x6f8292] },
+    ironwork:  { name: 'Ironwork', special: true, style: 'digital', cols: [0x5a5550, 0x2f2c2a, 0x8a5a3a], scale: 0.42, sw: [0x5a5550, 0x2f2c2a, 0x8a5a3a] },
     tiger:     { name: 'Tiger', price: 30000, style: 'stripes', cols: [0xb9a171, 0x4c3f2a, 0x8a7a52], scale: 0.14, sw: [0xb9a171, 0x4c3f2a, 0x8a7a52] }
   },
   camoH: {
@@ -54,20 +59,22 @@ const LOOKS = {
     sea:      { name: 'Sea blotch', need: { repelled: 8 }, style: 'blotch', cols: [0x4f6272, 0x35465a, 0x7f93a3], scale: 0.55, sw: [0x4f6272, 0x35465a, 0x7f93a3] },
     desert:   { name: 'Desert', need: { platforms: 14 }, style: 'blotch', cols: [0xc4a878, 0x8a6a42, 0xd9cba6], scale: 0.5, sw: [0xc4a878, 0x8a6a42, 0xd9cba6] },
     digital:  { name: 'Digital', need: { days: 4 }, style: 'digital', cols: [0x6f7a66, 0x3d463a, 0xa3a88c], scale: 2.2, sw: [0x6f7a66, 0x3d463a, 0xa3a88c] },
+    ghost:    { name: 'Ghost', special: true, style: 'blotch', cols: [0xdfe4e6, 0xb9c3c9, 0xf4f6f6], scale: 0.7, sw: [0xdfe4e6, 0xb9c3c9, 0xf4f6f6] },
     zebra:    { name: 'Zebra', price: 18000, style: 'stripes', cols: [0xe6e8e4, 0x1b1d20, 0xe6e8e4], scale: 0.8, sw: [0xe6e8e4, 0x1b1d20, 0xe6e8e4] }
   }
 };
-const LOOK_NEED = { platforms: n => `${n} platforms standing`, flown: n => `${n} contracts flown`, repelled: n => `${n} raids held off`, days: n => `${n} ${n === 1 ? 'day' : 'days'} of running` };
+const LOOK_NEED = { platforms: n => `${n} platforms standing`, flown: n => `${n} contracts flown`, repelled: n => `${n} raids held off`, days: n => `${n} ${n === 1 ? 'day' : 'days'} of running`, rating: n => `base rating ${n}` };
 
 Object.assign(SIM, {
   lookInit(S) { S.look = { base: 'stock', heli: 'stock', camo: 'none', camoH: 'none', got: [] }; },
   /* what the milestones are counted from */
-  lookStat(S) { return { platforms: S.cells.filter(c => c.lvl > 0).length, flown: S.ops.flown, repelled: S.raid ? S.raid.repelled : 0, days: (S.stats.played + S.stats.offline) / 86400 }; },
+  lookStat(S) { return { platforms: S.cells.filter(c => c.lvl > 0).length, flown: S.ops.flown, repelled: S.raid ? S.raid.repelled : 0, days: (S.stats.played + S.stats.offline) / 86400, rating: this.rating(S) }; },
   lookPrice(S, slot, id) { const L = LOOKS[slot] && LOOKS[slot][id]; return L && L.price ? this.round(L.price * this.prog(S).cost) : 0; },
   /* an entry's state: { open } or { open: false, why: 'need' (what, need, have) | 'price' (price) } */
   lookState(S, slot, id) {
     const L = LOOKS[slot] && LOOKS[slot][id]; if (!L) return { open: false, why: 'unknown' };
     if (L.free || S.look.got.includes(slot + '.' + id)) return { open: true };
+    if (L.special) return { open: false, why: 'special' };                       // a special contract's reward (js/glory.js)
     if (L.price) return { open: false, why: 'price', price: this.lookPrice(S, slot, id) };
     const st = this.lookStat(S);
     for (const k in L.need) { const v = this.need(S, L.need[k]); if (st[k] < v) return { open: false, why: 'need', what: k, need: v, have: Math.floor(st[k]) }; }

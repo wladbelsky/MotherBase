@@ -262,7 +262,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → save → game → helis → ship → paint → audio → raid → radio → ui → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → glory → save → game → helis → ship → paint → audio → raid → radio → ui → spike → main`.
 
 | File | Contents |
 |---|---|
@@ -456,7 +456,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   faded and streaked with rust, the only one that keeps the scheme's colours). `CAMO.set` rebuilds the node:
   those few materials compile again, once.
 - **A new scheme or camouflage is an entry in `LOOKS`** (a new style: a branch in `CAMO.node`'s `pattern`).
-- The PAINT card (the PAINT button): BASE / HELICOPTERS, swatches three to a row on a wider card (`#card.wide`), a locked one says what it asks
+- The PAINT card (the PAINT button): BASE / HELICOPTERS, swatches four to a row on a wider card (`#card.wide`), a locked one says what it asks
   for and how far along it is, one with a price is bought with a click.
 - **The bottom buttons step back** (the user, 2026-12-02): `#btns` and `#view` go 70 % clear (`.dim`) when the
   pointer has not been over them for `BTN_DIM` 20 s and no card or mode is open; the pointer over them brings them
@@ -618,7 +618,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=23`.
+  (WE's CEF caches aggressively). Current: `v=24`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

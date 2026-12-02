@@ -77,7 +77,7 @@ test('a broken save is set aside and the snapshot comes back; the save code roun
   // ?base= shows models only
   await wp.run(() => { GAME.S.res.money = 777; GAME.save(Date.now(), true); });
   await wp.boot({ query: '?base=demo&lvl=1' });
-  expect(await wp.run(() => ({ on: GAME.on, n: PLATFORMS.length, hud: document.getElementById('hud').hidden }))).toEqual({ on: false, n: 12, hud: true });
+  expect(await wp.run(() => ({ on: GAME.on, n: PLATFORMS.length, hud: document.getElementById('hud').hidden }))).toEqual({ on: false, n: 13, hud: true });
   await wp.sim(30);
   await wp.boot();
   expect(await wp.run(() => GAME.S.res.money)).toBeGreaterThanOrEqual(777);

@@ -45,7 +45,7 @@ test('a whole flight: parked, spool, lift, off the screen, back in time, down on
   expect(landedEarly, 'it touches down as the sortie ends, not before').toBe(false);
   const end = await wp.run(() => { const V = HELIS.list[0], p = PLATFORMS[0].pads[0]; return { d: Math.hypot(V.g.position.x - p.x, V.g.position.z - p.z), y: Math.abs(V.g.position.y - p.y), flown: GAME.S.ops.flown, ev: GAME.events.map(e => e.type).filter(t => t !== 'launch') }; });
   expect(end.d).toBeLessThan(0.01); expect(end.y).toBeLessThan(0.01); expect(end.flown).toBe(1);
-  expect(end.ev.slice(0, 2)).toEqual(['landed', 'unloaded']);
+  expect(end.ev.filter(t => t === 'landed' || t === 'unloaded').slice(0, 2), 'whatever the contract brought in between').toEqual(['landed', 'unloaded']);
 });
 
 test('a reload in mid-flight: gone from the screen, then home on time', async ({ wp }) => {

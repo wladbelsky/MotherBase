@@ -53,6 +53,10 @@ test('camouflage is a pattern over the paint only; helicopters take a scheme and
   await wp.run(() => { GAME.S.look.got.push('heli.black', 'camoH.dazzle'); GAME.cmd('setLook', 'heli', 'black'); GAME.cmd('setLook', 'camoH', 'dazzle'); __t.sim(0.3); __t.render(); });
   h1 = await wp.run(heli); expect(h1.cols).toContain(0x26292d); expect(h1.cols).not.toContain(0xd8dcd6); expect(h1.share).toBeGreaterThan(0.3);
   expect(await wp.run(() => [CAMO.base, CAMO.heli.style, HELIS.list.length, GAME.S.helis.length])).toEqual([null, 'dazzle', 2, 2]);
+  // a helicopter's slung container goes with its model: repainting a fleet that has carried loads leaves nothing behind
+  const lugged = () => wp.run(() => { for (const V of HELIS.list) { V.kind = 'supply'; V.ok = true; HELIS.cargoOn(V); } __t.render(); return [renderer.info.memory.geometries, HELIS.list.filter(V => V.cargo).length]; });
+  const g0 = await lugged(); expect(g0[1]).toBe(2);
+  for (const id of ['rescue', 'black', 'rescue', 'black']) { await wp.run(id => { GAME.cmd('setLook', 'heli', id); __t.sim(0.3); }, id); const g1 = await lugged(); expect(g1, 'after ' + id).toEqual(g0); }
   expect(await wp.run(() => { const e = RAID.pool.find(e => e.kind === 'heli'); let two = 0; e.g.traverse(o => { const a = o.geometry && o.geometry.attributes.aPaint; if (a) for (let i = 0; i < a.count; i++) if (a.getX(i)) two++; }); return two; }), 'the raiders wear none of it').toBe(0);
 });
 

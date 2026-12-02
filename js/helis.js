@@ -251,7 +251,7 @@ const HELIS = {
   /* a view object per helicopter in the state */
   sync() {
     const S = GAME.S;
-    for (let k = this.list.length - 1; k >= 0; k--) { const V = this.list[k]; if (!S.helis.some(h => h.id === V.id && h.type === V.type)) { this.free(V); V.g.removeFromParent(); disposeTree(V.g); V.extra.forEach(m => { m.removeFromParent(); }); this.list.splice(k, 1); } }
+    for (let k = this.list.length - 1; k >= 0; k--) { const V = this.list[k]; if (!S.helis.some(h => h.id === V.id && h.type === V.type)) { this.free(V); V.g.removeFromParent(); disposeTree(V.g); V.extra.forEach(m => { m.removeFromParent(); if (m.isGroup) disposeTree(m); }); this.list.splice(k, 1); } }
     for (const h of S.helis) if (!this.list.some(V => V.id === h.id)) {
       const g = buildHeli(h.type, PAINT.heliPaint(h.type)); g.visible = false; scene.add(g);
       const V = { id: h.id, type: h.type, g, ph: 'away', t: 0, rot: 0, pad: null, from: new V3(), to: new V3(), rotors: ['', '2'].map(x => ({ r: g.getObjectByName('rotor' + x), blades: g.getObjectByName('blades' + x), disc: g.getObjectByName('disc' + x) })).filter(o => o.r), disc: g.getObjectByName('disc'), tr: g.getObjectByName('trotor'),
@@ -261,7 +261,7 @@ const HELIS = {
     }
   },
   /* every model made again (a new colour scheme): the views are dropped, sync makes them anew where the state says */
-  repaint() { for (const V of this.list) { V.g.traverse(o => { const k = NAV_MATS.indexOf(o.material); if (k >= 0) NAV_MATS.splice(k, 1); }); V.g.removeFromParent(); disposeTree(V.g); V.extra.forEach(m => { m.removeFromParent(); }); } this.list.length = 0; this.busy.clear(); this.want.clear(); },
+  repaint() { for (const V of this.list) { V.g.traverse(o => { const k = NAV_MATS.indexOf(o.material); if (k >= 0) NAV_MATS.splice(k, 1); }); V.g.removeFromParent(); disposeTree(V.g); V.extra.forEach(m => { m.removeFromParent(); if (m.isGroup) disposeTree(m); }); } this.list.length = 0; this.busy.clear(); this.want.clear(); },
   /* the pad a helicopter calls home: { key, x, y, z, r } or null (its platform is not built, or has no pad) */
   padOf(h) {
     const P = PLATFORMS.find(p => p.i === h.i && p.j === h.j && p.stage == null); if (!P || !P.pads.length) return null;

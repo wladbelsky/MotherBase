@@ -37,7 +37,7 @@ test('forty minutes of everything at once leave no more geometry, textures, obje
   const b = await count(), done = await wp.run(() => ({ waves: GAME.S.raid.waves, flown: GAME.S.ops.flown, t: GAME.S.t, weather: WEATHER.tgtName }));
   console.log('soak', JSON.stringify({ a, b, seen, done }));
   expect(done.waves, 'raids came').toBeGreaterThan(seen.waves); expect(done.flown, 'flights went').toBeGreaterThan(seen.flown + 10);
-  const slack = a.helis * 3;   // a helicopter's slung container is made the first time it carries one (and again after a repaint): bounded by the fleet
+  const slack = a.helis * 5;   // a helicopter's slung container and the figures that get off it are made the first time it needs them (and again after a repaint): bounded by the fleet, and the count at ten minutes may be taken just after a repaint. The repaint itself is checked in paint.spec.js
   expect(b.geo, 'geometries').toBeLessThanOrEqual(a.geo + slack); expect(b.tex, 'textures').toBeLessThanOrEqual(a.tex); expect(b.objs, 'scene objects').toBeLessThanOrEqual(a.objs + slack);
   expect(b.nav, 'light materials').toBe(a.nav); expect(b.mats, 'vertex-colour materials').toBe(a.mats); expect(b.dom, 'DOM nodes').toBeLessThanOrEqual(a.dom + 60);
   expect([b.helis, b.ships]).toEqual([a.helis, a.ships]); expect(b.ev, 'the event list is capped').toBeLessThanOrEqual(50);

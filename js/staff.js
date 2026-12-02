@@ -1,0 +1,135 @@
+'use strict';
+/* ===== Personnel: the people of the base and its six departments (part of SIM: pure, deterministic) =====
+   State: S.staff [{ id, s (the seed its name is made from), d (department, an index into DEPTS), g (grade 1–5),
+   at (the day it arrived: days since 1970), w (seconds left in the medbay, while wounded) }], S.hr { next, rng, lv },
+   S.people { n (= S.staff.length), reserve (recruited, waiting on the mainland for room) }, a helicopter's h.crew
+   [ids] while it is out.
+   Nobody is managed by hand: a newcomer goes where its aptitude and the base's needs put it (assign). A department's
+   level = √ of its people's grades summed (the wounded do not count), 10 at most; level 1 is the baseline and each
+   level over it adds the department's bonus (deptMul). A module's third level asks for its department at level 3
+   (SIM.missing, under the difficulty). Its own random stream (S.hr.rng), so people shift nothing else in a game.
+   **The name pools are append-only**: a name is made from the seed and the pools' lengths, never stored. */
+const DEPTS = [
+  { key: 'ext', name: 'Extraction',  gives: 'oil output',       k: 0.05 },
+  { key: 'avi', name: 'Aviation',    gives: 'flight speed',     k: 0.04 },
+  { key: 'eng', name: 'Engineering', gives: 'building speed',   k: 0.04 },
+  { key: 'int', name: 'Intel',       gives: 'contract success', k: 0.01, add: true },
+  { key: 'med', name: 'Medical',     gives: 'recovery speed',   k: 0.2 },
+  { key: 'sec', name: 'Security',    gives: 'escort pay',       k: 0.06 }
+];
+const DEPT_I = {}; DEPTS.forEach((d, i) => { DEPT_I[d.key] = i; });
+/* the department a module belongs to: its people run it, its level opens the module's third level */
+const DEPT_OF = { command: 'eng', rig: 'ext', refinery: 'ext', storage: 'ext', helipad: 'avi', quarters: 'eng', workshop: 'eng', comms: 'int', medbay: 'med', defence: 'sec', dock: 'eng' };
+const GRADES = ['Deckhand', 'Operator', 'Specialist', 'Chief', 'Master'];
+const DEPT_MAX = 10, DEPT_GATE = 3, WOUND = 900, PROMOTE = 0.08, PROMOTE_JOB = 0.35, CREW = { light: 1, medium: 2, heavy: 3, attack: 2 };
+const NAMES = [
+  { f: ['Jack', 'Emma', 'Owen', 'Grace', 'Liam', 'Nora', 'Miles', 'Ruth', 'Cole', 'Tessa', 'Dean', 'Hazel', 'Wade', 'Ivy', 'Reid', 'June'],
+    l: ['Harlow', 'Pryce', 'Whitlock', 'Mercer', 'Dunmore', 'Ashby', 'Calder', 'Thorne', 'Radley', 'Fenwick', 'Hale', 'Brandt', 'Corwin', 'Sayer', 'Locke', 'Marsh'] },
+  { f: ['Mateo', 'Lucia', 'Diego', 'Ines', 'Rafael', 'Carmen', 'Hugo', 'Paloma', 'Andres', 'Elena', 'Tomas', 'Rosa', 'Javier', 'Marta', 'Emilio', 'Sol'],
+    l: ['Ortega', 'Salazar', 'Navarro', 'Cordero', 'Vidal', 'Montoya', 'Arroyo', 'Belmonte', 'Quiroga', 'Serrano', 'Lozano', 'Pineda', 'Rivas', 'Zamora', 'Cuesta', 'Marin'] },
+  { f: ['Anton', 'Vera', 'Mirek', 'Dasha', 'Pavel', 'Lena', 'Yuri', 'Zoya', 'Bogdan', 'Mila', 'Radek', 'Olga', 'Stefan', 'Irina', 'Luka', 'Nadia'],
+    l: ['Volkov', 'Marek', 'Dragan', 'Sokol', 'Petrov', 'Novak', 'Baran', 'Kovac', 'Zorin', 'Hrabal', 'Orlov', 'Vasko', 'Lisko', 'Demko', 'Tamas', 'Ruzek'] },
+  { f: ['Erik', 'Astrid', 'Lars', 'Freya', 'Nils', 'Ingrid', 'Sven', 'Saga', 'Mikkel', 'Liv', 'Jonas', 'Maja', 'Tor', 'Elin', 'Aksel', 'Runa'],
+    l: ['Lindqvist', 'Holm', 'Dahl', 'Berg', 'Strand', 'Nygard', 'Falk', 'Sund', 'Hagen', 'Vik', 'Lund', 'Ekberg', 'Storm', 'Aas', 'Brekke', 'Moen'] },
+  { f: ['Kenji', 'Aiko', 'Ren', 'Yuna', 'Daichi', 'Mio', 'Haru', 'Sora', 'Takumi', 'Emi', 'Shin', 'Nao', 'Riku', 'Kaede', 'Jiro', 'Hana'],
+    l: ['Arai', 'Mori', 'Tanabe', 'Okada', 'Ishii', 'Nomura', 'Kondo', 'Sakai', 'Ueda', 'Hirano', 'Maeda', 'Kubo', 'Sugi', 'Oshiro', 'Hayami', 'Tsuda'] },
+  { f: ['Tariq', 'Layla', 'Omar', 'Samira', 'Karim', 'Noor', 'Idris', 'Yasmin', 'Farid', 'Dalia', 'Nabil', 'Rania', 'Zaid', 'Salma', 'Amin', 'Hana'],
+    l: ['Haddad', 'Mansour', 'Khalil', 'Nasser', 'Sabry', 'Farouk', 'Aziz', 'Darwish', 'Rahal', 'Tahan', 'Kanaan', 'Shami', 'Bakir', 'Jaber', 'Saadi', 'Zein'] },
+  { f: ['Kofi', 'Amara', 'Sefu', 'Zuri', 'Tunde', 'Nia', 'Jabari', 'Imani', 'Obi', 'Ayo', 'Kwame', 'Thandi', 'Emeka', 'Sade', 'Baraka', 'Lulu'],
+    l: ['Okoro', 'Mensah', 'Diallo', 'Banda', 'Achebe', 'Nkosi', 'Kamara', 'Adeyemi', 'Mwangi', 'Dlamini', 'Sesay', 'Owusu', 'Toure', 'Zulu', 'Abara', 'Keita'] },
+  { f: ['Arjun', 'Priya', 'Rohan', 'Anika', 'Vikram', 'Meera', 'Kiran', 'Divya', 'Nikhil', 'Tara', 'Sanjay', 'Leela', 'Dev', 'Asha', 'Ravi', 'Uma'],
+    l: ['Rao', 'Mehta', 'Kapoor', 'Nair', 'Bose', 'Sethi', 'Varma', 'Joshi', 'Menon', 'Gill', 'Chandra', 'Desai', 'Malik', 'Reddy', 'Bhatt', 'Sen'] }
+];
+const CALLS = ['Kestrel', 'Anvil', 'Rook', 'Sable', 'Tern', 'Gannet', 'Mako', 'Drift', 'Ember', 'Flint', 'Harbor', 'Jackal', 'Lynx', 'Marlin', 'Nomad', 'Onyx', 'Petrel', 'Quill', 'Raven', 'Shoal',
+  'Tundra', 'Umber', 'Vesper', 'Wren', 'Yarrow', 'Zephyr', 'Basalt', 'Cinder', 'Dune', 'Fathom', 'Gale', 'Heron', 'Ibis', 'Juniper', 'Kelp', 'Lark', 'Moss', 'Nettle', 'Osprey', 'Pike',
+  'Reef', 'Squall', 'Thistle', 'Vole', 'Wake', 'Bramble', 'Cobalt', 'Dagger', 'Echo', 'Fox', 'Garnet', 'Hawk', 'Iron', 'Jade', 'Kite', 'Lumen', 'Mica', 'North', 'Otter', 'Pilot',
+  'Rust', 'Skua', 'Talon', 'Wolf', 'Atlas', 'Brine', 'Comet', 'Delta', 'Glacier', 'Lantern', 'Mast', 'Oar'];
+
+Object.assign(SIM, {
+  /* the people a state starts with: S.people.n of them, the first four one each to Extraction, Aviation, Engineering, Intel */
+  staffInit(S) {
+    const n = S.people.n; S.staff = []; S.people.n = 0;
+    S.hr = { next: 1, rng: ((S.created ^ 0x5bd1e995) >>> 0) || 1, lv: [] };
+    for (let k = 0; k < n; k++) this.enlist(S, k < 4 ? k : undefined, k < 4 ? 1 + (k === 1) : undefined);   // the first pilot is an Operator
+    for (const h of S.helis) h.crew = [];
+    S.hr.lv = DEPTS.map((d, i) => this.deptLevel(S, i));
+  },
+  prand(S) { let s = S.hr.rng = (S.hr.rng + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; },
+  /* one more person aboard, whatever the room (hire asks about the room): its department and grade given or drawn */
+  enlist(S, d, g) {
+    const s = Math.floor(this.prand(S) * 4294967296) >>> 0, r = this.prand(S), t = this.tier(S);
+    const p = { id: S.hr.next++, s, d: d != null ? d : this.assign(S, s % DEPTS.length), g: g || 1 + (r > 0.55) + (r > 0.86 - t * 0.04) + (r > 0.97 - t * 0.02), at: Math.floor(S.lastSeen / 86400000) };
+    S.staff.push(p); S.people.n = S.staff.length; return p;
+  },
+  /* where a newcomer goes: the department shortest of people for what it runs (a module's levels weigh), its own
+     aptitude counting for most of a head */
+  assign(S, apt) {
+    const n = DEPTS.map(() => 0), w = DEPTS.map(() => 1);
+    for (const p of S.staff) n[p.d]++;
+    for (const c of S.cells) if (c.lvl > 0) w[DEPT_I[DEPT_OF[c.key]]] += c.lvl;
+    let best = 0, bs = Infinity;
+    for (let i = 0; i < DEPTS.length; i++) { const v = (n[i] - (i === apt ? 0.75 : 0)) / w[i]; if (v < bs - 1e-9) { bs = v; best = i; } }
+    return best;
+  },
+  /* n recruits arrive: as many as there is room for come aboard, the rest wait in the reserve */
+  hire(S, n, ev) {
+    const take = Math.max(0, Math.min(n, this.staffCap(S) - S.staff.length)), ids = [];
+    for (let k = 0; k < take; k++) ids.push(this.enlist(S).id);
+    S.people.reserve += n - take;
+    if (ids.length) { if (ev) ev.push({ type: 'hired', ids }); this.deptCheck(S, ev); }
+    return ids;
+  },
+  /* out of the reserve as room appears (on the beat) */
+  intake(S, ev) {
+    const n = Math.min(S.people.reserve, this.staffCap(S) - S.staff.length); if (n <= 0) return;
+    S.people.reserve -= n; const ids = []; for (let k = 0; k < n; k++) ids.push(this.enlist(S).id);
+    if (ev) ev.push({ type: 'hired', ids }); this.deptCheck(S, ev);
+  },
+  /* ---- departments ---- */
+  deptPts(S, d) { let v = 0; for (const p of S.staff) if (p.d === d && !p.w) v += p.g; return v; },
+  deptLevel(S, d) { if (typeof d === 'string') d = DEPT_I[d]; return S.staff ? Math.min(DEPT_MAX, Math.floor(Math.sqrt(this.deptPts(S, d)) + 1e-9)) : 1; },
+  /* a department's bonus: ×(1 + k per level over the first); for an additive one (Intel) the 1 is taken off by the user */
+  deptMul(S, key) { return 1 + DEPTS[DEPT_I[key]].k * Math.max(0, this.deptLevel(S, key) - 1); },
+  /* a department that rose a level is news (an event); one that fell is only noted */
+  deptCheck(S, ev) {
+    DEPTS.forEach((d, i) => { const l = this.deptLevel(S, i); if (l > (S.hr.lv[i] || 0) && ev) ev.push({ type: 'dept', d: i, lvl: l }); S.hr.lv[i] = l; });
+  },
+  /* ---- a person ---- */
+  person(p) {
+    const P = NAMES[p.s % NAMES.length], a = Math.floor(p.s / 8), b = Math.floor(p.s / 128), c = Math.floor(p.s / 2048);
+    return { first: P.f[a % P.f.length], last: P.l[b % P.l.length], name: P.f[a % P.f.length] + ' ' + P.l[b % P.l.length], call: CALLS[c % CALLS.length] };
+  },
+  who(S, id) { return S.staff.find(p => p.id === id) || null; },
+  flying(S, id) { return S.helis.some(h => h.st === 'out' && h.crew && h.crew.includes(id)); },
+  status(S, p) { return p.w ? 'medbay' : this.flying(S, p.id) ? 'contract' : 'duty'; },
+  promote(S, p, ev) { if (!p || p.g >= GRADES.length) return; p.g++; if (ev) ev.push({ type: 'promoted', id: p.id, g: p.g }); this.deptCheck(S, ev); },
+  /* ---- what flying does to them ---- */
+  /* the crew of a sortie: Aviation's best who are on duty and not in the air (a short crew is made up by hired hands) */
+  crewFor(S, h) {
+    const busy = new Set(); for (const x of S.helis) if (x.crew) for (const id of x.crew) busy.add(id);
+    return S.staff.filter(p => p.d === DEPT_I.avi && !p.w && !busy.has(p.id)).sort((a, b) => b.g - a.g || a.id - b.id).slice(0, CREW[h.type]).map(p => p.id);
+  },
+  /* the sortie is over: a failed one puts its crew in the medbay, a good one may make somebody a grade up */
+  crewBack(S, h, ok, ev) {
+    const crew = (h.crew || []).map(id => this.who(S, id)).filter(Boolean); h.crew = [];
+    if (!ok) {
+      const t = Math.ceil(WOUND * this.prog(S).time / (this.best(S, 'heal', 1) * this.deptMul(S, 'med')));
+      for (const p of crew) p.w = t;
+      if (crew.length) { if (ev) ev.push({ type: 'wounded', ids: crew.map(p => p.id) }); this.deptCheck(S, ev); }
+    } else for (const p of crew) if (this.prand(S) < PROMOTE) this.promote(S, p, ev);
+  },
+  /* a module built or raised may teach one of its department a grade */
+  staffJob(S, key, ev) {
+    if (this.prand(S) >= PROMOTE_JOB) return;
+    const d = DEPT_I[DEPT_OF[key]], c = S.staff.filter(p => p.d === d && !p.w && p.g < GRADES.length); if (!c.length) return;
+    this.promote(S, c[Math.floor(this.prand(S) * c.length)], ev);
+  },
+  /* on the beat: the wounded mend, the reserve comes aboard */
+  staffBeat(S, ev) {
+    let back = false;
+    for (const p of S.staff) if (p.w && (p.w -= OPS_BEAT) <= 0) { delete p.w; back = true; ev.push({ type: 'recovered', id: p.id }); }
+    if (back) this.deptCheck(S, ev);
+    this.intake(S, ev);
+  }
+});
+SIM.MIGRATE[2] = s => { s.v = 3; SIM.staffInit(s); return s; };   // a save from before the people had names

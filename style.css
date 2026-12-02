@@ -28,9 +28,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 
 /* ===== HUD (js/ui.js): the top bar, BUILD, the cards. --hs scales it; it fades away while the mouse is still ===== */
 #hud { --ui: 224,180,90; --hs: 1; position: fixed; inset: 0; pointer-events: none; z-index: 10; font: calc(12px * var(--hs))/1.35 Consolas, 'Lucida Console', 'Courier New', monospace;
-  letter-spacing: .03em; color: rgb(var(--ui)); user-select: none; transition: opacity .8s; }
-#hud.away { opacity: 0; }
-#hud > * { pointer-events: auto; }
+  letter-spacing: .03em; color: rgb(var(--ui)); user-select: none; }
+#hud > * { pointer-events: auto; transition: opacity .8s; }
+#hud.away > :not(#radio) { opacity: 0; }
 #bar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 1px; background: rgba(var(--ui), .28); border: 1px solid rgba(var(--ui), .45); border-radius: 4px; overflow: hidden;
   box-shadow: 0 4px 18px rgba(0,0,0,.4); }
 #bar .res { display: flex; align-items: baseline; gap: .6em; padding: .45em 1em; background: rgba(8,14,20,.84); white-space: nowrap; }
@@ -38,7 +38,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #bar .lbl { opacity: .65; font-size: .85em; }
 #bar b { color: #fff; font-size: 1.15em; }
 #bar i { font-style: normal; opacity: .7; font-size: .9em; }
-#buildBtn { position: absolute; left: 18px; bottom: 58px; font: inherit; font-weight: bold; letter-spacing: .2em; color: inherit; padding: .7em 1.4em; cursor: pointer;
+#btns { position: absolute; left: 18px; bottom: 58px; display: flex; gap: 12px; }
+#buildBtn { position: relative; font: inherit; font-weight: bold; letter-spacing: .2em; color: inherit; padding: .7em 1.4em; cursor: pointer;
   background: rgba(8,14,20,.84); border: 1px solid rgba(var(--ui), .55); border-radius: 4px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
 #buildBtn:hover, #buildBtn.on { background: rgb(var(--ui)); color: #0a1220; }
 #buildBtn.can::after { content: ''; position: absolute; right: -4px; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: #7dffa0; box-shadow: 0 0 8px #7dffa0; }
@@ -72,12 +73,30 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #card .act.poor { opacity: .55; cursor: default; }
 #card .btns { display: grid; grid-template-columns: 1fr 1fr; } #card .btns .act { width: auto; margin: .3em .8em; flex-direction: column; align-items: center; gap: 0; }
 /* the FLIGHTS button and the flight operations card */
-#opsBtn { position: absolute; left: 138px; bottom: 58px; font: inherit; font-weight: bold; letter-spacing: .2em; color: inherit; padding: .7em 1.4em; cursor: pointer;
+#opsBtn, #crewBtn { font: inherit; font-weight: bold; letter-spacing: .2em; color: inherit; padding: .7em 1.4em; cursor: pointer;
   background: rgba(8,14,20,.84); border: 1px solid rgba(var(--ui), .55); border-radius: 4px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
-#opsBtn:hover, #opsBtn.on { background: rgb(var(--ui)); color: #0a1220; }
-#bar .res[data-res="fleet"] { cursor: pointer; }
+#opsBtn:hover, #opsBtn.on, #crewBtn:hover, #crewBtn.on { background: rgb(var(--ui)); color: #0a1220; }
+#bar .res[data-res="fleet"], #bar .res[data-res="crew"] { cursor: pointer; }
 #card .row.heli { cursor: default; }
 #card .sub { display: flex; align-items: center; gap: .5em; padding: .5em .8em .35em; color: rgb(var(--ui)); font-size: .85em; letter-spacing: .12em; border-top: 1px solid rgba(var(--ui), .3); background: rgba(var(--ui), .06); }
 #card .sub .mini { margin-left: auto; padding: .15em .7em; font-size: 1em; letter-spacing: .08em; color: rgb(var(--ui)); background: none; border: 1px solid rgba(var(--ui), .5); border-radius: 3px; }
 #card .sub .mini + .mini { margin-left: 0; }
 #card .sub .mini.on, #card .sub .mini:hover { background: rgb(var(--ui)); color: #0a1220; }
+
+/* the CREW card: the departments, the roster a page at a time */
+#card .row.sel { background: rgba(var(--ui), .22); }
+#card .row.man { grid-template-columns: 1fr auto; padding: .22em .8em; }
+#card .row.man b i { font-style: normal; opacity: .6; }
+#card .row.man .cost { grid-row: 1; letter-spacing: .04em; white-space: nowrap; }
+#card .row.man .gr { color: rgb(var(--ui)); letter-spacing: -.1em; margin-right: .5em; }
+#card .dot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-left: .5em; background: #7dffa0; }
+#card .dot.contract { background: #ffc24a; } #card .dot.medbay { background: #ff6a55; }
+#card .row.man .more { grid-column: 1 / span 2; opacity: .7; font-size: .88em; }
+#card .legend { padding: .4em .8em .5em; font-size: .85em; opacity: .7; } #card .legend .dot { margin: 0 .35em 0 .8em; } #card .legend .dot:first-child { margin-left: 0; }
+#card .sub .pg { opacity: .8; letter-spacing: .03em; }
+/* the radio feed (js/radio.js): it stays when the rest fades */
+#radio { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .25em; pointer-events: none; white-space: nowrap; }
+#radio div { padding: .3em .9em; color: #dfe5ea; background: rgba(8,14,20,.6); border-left: 2px solid rgba(var(--ui), .5); opacity: .5; transition: opacity .8s; text-shadow: 0 1px 2px #000; }
+#radio div.new { opacity: 1; border-left-color: rgb(var(--ui)); background: rgba(8,14,20,.8); }
+#radio div.out { opacity: 0; }
+#radio i { font-style: normal; color: rgb(var(--ui)); margin-right: .8em; opacity: .8; }

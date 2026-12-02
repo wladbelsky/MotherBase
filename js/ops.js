@@ -1,7 +1,7 @@
 'use strict';
 /* ===== Flight operations: helicopters, the contract board, the dispatcher (part of SIM: pure, deterministic) =====
    State: S.helis [{ id, type, i, j (its home platform's cell), slot, st, t, c }], S.board (the contracts on offer),
-   S.ops { auto, prio, intel, flown, failed, nextId }, S.people { n, reserve }.
+   S.ops { auto, prio, intel, flown, failed, nextId }; the people: js/staff.js.
    A helicopter: 'ready' → dispatch → 'out' (t = the sortie's time) → 'unload' (UNLOAD s on its pad: **the reward is
    credited when unloading ends**, not when it lands) → 'service' (refuel) → 'ready'. A failed sortie brings nothing
    and ends in 'repair'. The view (js/helis.js) only shows what these states say.
@@ -75,8 +75,8 @@ Object.assign(SIM, {
      and the fuel, the helicopter's type the rest */
   sortie(S, h, c) {
     const T = HELI[h.type], p = this.prog(S), reward = {};
-    for (const k in c.reward) reward[k] = k === 'intel' ? c.reward[k] : Math.max(1, Math.round(c.reward[k] * (k === 'people' ? T.people : T.load)));
-    return { time: Math.ceil(c.min * 60 / T.speed * p.time), fuel: Math.ceil(c.fuel * T.fuel * p.cost), reward, chance: Math.min(0.99, c.chance + this.best(S, 'guard', 0) * 0.01) };
+    for (const k in c.reward) reward[k] = k === 'intel' ? c.reward[k] : Math.max(1, Math.round(c.reward[k] * (k === 'people' ? T.people : T.load) * (c.kind === 'combat' ? this.deptMul(S, 'sec') : 1)));
+    return { time: Math.ceil(c.min * 60 / T.speed * p.time / this.deptMul(S, 'avi')), fuel: Math.ceil(c.fuel * T.fuel * p.cost), reward, chance: Math.min(0.99, c.chance + this.best(S, 'guard', 0) * 0.01 + (this.deptMul(S, 'int') - 1)) };
   },
   canDispatch(S, hid, cid) {
     const h = S.helis.find(h => h.id === hid), c = S.board.find(c => c.id === cid);
@@ -91,9 +91,9 @@ Object.assign(SIM, {
     const r = this.canDispatch(S, hid, cid); if (!r.ok) return r;
     const h = r.heli, s = r.sortie;
     S.res.fuel -= s.fuel; S.board.splice(S.board.indexOf(r.contract), 1);
-    h.st = 'out'; h.t = s.time; h.c = { kind: r.contract.kind, time: s.time, reward: s.reward, ok: this.random(S) < s.chance };
+    h.crew = S.staff ? this.crewFor(S, h) : []; h.st = 'out'; h.t = s.time; h.c = { kind: r.contract.kind, time: s.time, reward: s.reward, ok: this.random(S) < s.chance };
     this.fillBoard(S);
-    if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind });
+    if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, crew: h.crew });
     return r;
   },
   setAuto(S, on) { S.ops.auto = !!on; return { ok: true }; },
@@ -111,23 +111,23 @@ Object.assign(SIM, {
     for (const x of S.helis) {
       if (x.st === 'ready') continue;
       x.t -= h; if (x.t > 1e-6) continue;
-      if (x.st === 'out') { x.st = 'unload'; x.t = UNLOAD; ev.push({ type: 'landed', id: x.id, heli: x.type, kind: x.c.kind, ok: x.c.ok }); }
+      if (x.st === 'out') { x.st = 'unload'; x.t = UNLOAD; ev.push({ type: 'landed', id: x.id, heli: x.type, kind: x.c.kind, ok: x.c.ok, crew: x.crew || [] }); }
       else if (x.st === 'unload') {
-        if (x.c.ok) this.credit(S, x.c.reward); else S.ops.failed++;
+        if (x.c.ok) this.credit(S, x.c.reward, ev); else S.ops.failed++;
         S.ops.flown++; ev.push({ type: 'unloaded', id: x.id, heli: x.type, kind: x.c.kind, ok: x.c.ok, reward: x.c.ok ? x.c.reward : {} });
-        x.st = x.c.ok ? 'service' : 'repair'; x.t = x.c.ok ? SERVICE : Math.ceil(REPAIR * this.prog(S).time / this.best(S, 'heal', 1)); x.c = null;
+        x.st = x.c.ok ? 'service' : 'repair'; x.t = x.c.ok ? SERVICE : Math.ceil(REPAIR * this.prog(S).time / this.best(S, 'heal', 1)); if (S.staff) this.crewBack(S, x, x.c.ok, ev); x.c = null;
       } else { x.st = 'ready'; x.t = 0; this.fleetSync(S); }
     }
     if (Math.abs(S.t / OPS_BEAT - Math.round(S.t / OPS_BEAT)) > 1e-6) return;      // the rest on the beat only
     this.fillBoard(S);
-    if (this.staffCap(S) > S.people.n && S.people.reserve > 0) { const n = Math.min(S.people.reserve, this.staffCap(S) - S.people.n); S.people.n += n; S.people.reserve -= n; }
+    this.staffBeat(S, ev);                               // the wounded mend, the reserve comes aboard (js/staff.js)
     if (S.ops.auto && !offline) this.autoDispatch(S, ev);
   },
-  credit(S, r) {
+  credit(S, r, ev) {
     if (r.money) { S.res.money += r.money; S.stats.earned += r.money; }
     if (r.mat) S.res.mat = Math.max(S.res.mat, Math.min(this.cap(S).mat, S.res.mat + r.mat));   // what the store has no room for is left on the quay
     if (r.intel) S.ops.intel += r.intel;
-    if (r.people) { const room = Math.max(0, this.staffCap(S) - S.people.n), n = Math.min(room, r.people); S.people.n += n; S.people.reserve += r.people - n; }
+    if (r.people) this.hire(S, r.people, ev);
   },
   /* how much a contract is worth to the base right now, per minute of flight, under the priority */
   score(S, h, c) {

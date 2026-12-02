@@ -77,3 +77,40 @@ test('the interface fades away while the mouse is still and comes back when it m
   await wp.boot({ query: '?hud=0' });
   expect(await wp.run(() => ({ hidden: document.getElementById('hud').hidden, on: UI.on, game: GAME.on }))).toEqual({ hidden: true, on: false, game: true });
 });
+
+test('CREW: the departments, the roster a page at a time, a department picked, a person opened; the radio reads events out', async ({ wp }) => {
+  await wp.boot();
+  await wp.page.click('#crewBtn');
+  let c = await wp.run(() => ({ txt: document.getElementById('card').innerText.replace(/\s+/g, ' '), depts: document.querySelectorAll('#card .row[data-act="dept"]').length, men: document.querySelectorAll('#card .row.man').length, on: document.getElementById('crewBtn').classList.contains('on') }));
+  expect(c.txt).toContain('PERSONNEL 4 / 6'); expect(c.txt).toContain('Aviation'); expect(c.txt).toContain('ROSTER — ALL'); expect(c.txt).toContain('1 / 1');
+  expect([c.depts, c.men, c.on]).toEqual([6, 4, true]);
+  const names = await wp.run(() => GAME.S.staff.map(p => SIM.person(p).name));
+  for (const n of names) expect(c.txt).toContain(n);
+  // a department filters the roster; a click on a person opens a line about them
+  await wp.page.click('#card .row[data-d="1"]');
+  c = await wp.run(() => ({ men: document.querySelectorAll('#card .row.man').length, txt: document.getElementById('card').innerText.replace(/\s+/g, ' ') }));
+  expect(c.men).toBe(1); expect(c.txt).toContain('ROSTER — AVIATION'); expect(c.txt).toContain(names[1]);
+  await wp.page.click('#card .row.man');
+  expect(await wp.run(() => document.querySelector('#card .more').textContent)).toMatch(/^Operator · Aviation · on (duty|a contract) · aboard since 21 Jun 2026$/);
+  await wp.page.click('#card .row[data-d="1"]');
+  // forty people: pages, and the card stays above its button
+  await wp.run(() => { for (let k = 0; k < 40; k++) SIM.enlist(GAME.S); UI.refresh(); });
+  c = await wp.run(() => { const r = document.getElementById('card').getBoundingClientRect(), b = document.getElementById('crewBtn').getBoundingClientRect(); return { pg: document.querySelector('#card .pg').textContent, men: document.querySelectorAll('#card .row.man').length, top: r.top, gap: b.top - r.bottom }; });
+  expect(c.men).toBeGreaterThanOrEqual(5); expect(c.pg).toBe('1 / ' + Math.ceil(44 / c.men)); expect(c.top).toBeGreaterThanOrEqual(40); expect(c.gap).toBeGreaterThan(0);
+  await wp.page.click('#card [data-act="page"][data-p="1"]');
+  expect(await wp.run(() => document.querySelector('#card .pg').textContent)).toMatch(/^2 \//);
+  await wp.page.click('#bar [data-res="crew"]');
+  await wp.page.click('#crewBtn');
+  expect(await wp.run(() => document.getElementById('card').hidden)).toBe(true);
+  // the radio: the first flight is read out with its pilot's callsign, and stays while the rest fades
+  await wp.sim(8);
+  const call = await wp.run(() => SIM.person(SIM.who(GAME.S, GAME.events.find(e => e.type === 'launch').crew[0])).call);
+  const radio = await wp.run(() => document.getElementById('radio').innerText);
+  expect(radio).toContain(call + ' is off in the Blackhawk');
+  await wp.sim(20);
+  expect(await wp.run(() => [document.getElementById('hud').classList.contains('away'), getComputedStyle(document.getElementById('radio')).opacity, document.querySelectorAll('#radio div').length])).toEqual([true, '1', 0]);
+  await wp.run(() => { GAME.note([{ type: 'dept', d: 2, lvl: 4 }, { type: 'hired', ids: [1] }, { type: 'built', key: 'rig' }]); });
+  await wp.sim(6);
+  const lines = await wp.run(() => [...document.querySelectorAll('#radio div')].map(d => d.textContent.replace(/^\d\d:\d\d/, '')));
+  expect(lines[0]).toBe('Engineering is now level 4.'); expect(lines[1]).toMatch(/^Welcome aboard: .+ “.+” — Extraction\.$/); expect(lines[2]).toBe('Drilling rig is standing.');
+});

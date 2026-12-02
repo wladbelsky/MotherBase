@@ -6,7 +6,7 @@
    changed, and on the way out. Off while a test layout is shown (?base=): then nothing is loaded or saved. */
 const SAVE_EVERY = 15;
 const GAME = {
-  S: null, on: false, saveT: SAVE_EVERY, away: null, recovered: false, events: [],
+  S: null, on: false, saveT: SAVE_EVERY, away: null, recovered: false, events: [], evN: 0,
   /* load the save or start a new game, credit the time away, build the base */
   init(now) {
     let store = null; try { store = window.localStorage; store.getItem('mb.a'); } catch (e) { store = null; }   // no storage (blocked): the game runs, nothing is kept
@@ -21,10 +21,12 @@ const GAME = {
   step(dt, now) {
     if (!this.on) return;
     const ev = SIM.tick(this.S, dt); SIM.seen(this.S, now);
-    if (ev.length) { this.events.push(...ev); if (this.events.length > 50) this.events.splice(0, this.events.length - 50); this.sync(); this.save(now); }
+    if (ev.length) { this.note(ev); if (this.events.length > 50) this.events.splice(0, this.events.length - 50); this.sync(); this.save(now); }
     else if (this.staged()) this.sync();
     if ((this.saveT -= dt) <= 0) this.save(now);
   },
+  /* events for the view and the radio feed: the last 50 kept, evN counts them all */
+  note(ev) { this.events.push(...ev); this.evN += ev.length; },
   save(now, force) { this.saveT = SAVE_EVERY; return this.on && SAVE.write(this.S, now, force); },
   /* the scene follows the state: a platform per cell. A platform being built is its module's model stopped at the
      stage its time has reached (stageOf); one being upgraded is the standing model with works on it. */
@@ -48,7 +50,7 @@ const GAME = {
   build(i, j, key) { return this.act(SIM.build(this.S, i, j, key)); },
   upgrade(i, j) { return this.act(SIM.upgrade(this.S, i, j)); },
   buy(n) { return this.act(SIM.buy(this.S, n)); },
-  dispatch(hid, cid) { const ev = [], r = SIM.dispatch(this.S, hid, cid, ev); this.events.push(...ev); return this.act(r); },
+  dispatch(hid, cid) { const ev = [], r = SIM.dispatch(this.S, hid, cid, ev); this.note(ev); return this.act(r); },
   setProgression(name) { return this.act(SIM.setProgression(this.S, name)); },
   /* a snapshot or an imported code becomes the game */
   adopt(state, now) { this.S = state; SIM.seen(state, now); this.sync(); this.save(now, true); },

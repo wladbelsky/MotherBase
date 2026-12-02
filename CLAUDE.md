@@ -13,9 +13,9 @@ on are game objects drawn for the look; no real place, people or operation.
 Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
-Status: **stages 1–5 done — the scene, the models, the economy's core, saving, building, helicopters and contracts.**
-The game can be played: build and upgrade platforms, helicopters fly contracts by themselves or by hand. People with
-names, time away, autopilot and music come later.
+Status: **stages 1–6 done — the scene, the models, the economy's core, saving, building, helicopters and contracts,
+the people.** The game can be played: build and upgrade platforms, helicopters fly contracts by themselves or by
+hand, recruits join the six departments, the radio feed tells what goes on. Time away, autopilot and music come later.
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage show the screenshots and STOP. Move to the next stage only when the user says so.**
@@ -35,7 +35,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
    a works barge alongside (`stg`, `scaffold`, `barge`) — done.
 5. **Helicopters, contracts, unloading, the dispatcher** — done: `js/ops.js` (in `SIM`), `js/helis.js` (models and
    flights), the FLIGHTS card.
-6. **Personnel**: departments, the name generator, the roster, the radio feed.
+6. **Personnel**: departments, the name generator, the roster, the radio feed — done: `js/staff.js` (in `SIM`),
+   `js/radio.js`, the CREW card.
 7. **Offline catch-up, autopilot, the multi-monitor lock.**
 8. **Music**: alert, raids, losses within the daily budget, rewards.
 9. **Cosmetics**: unlockable camouflage for everything (platforms, helicopters) and colour schemes chosen from a list
@@ -171,6 +172,7 @@ scheme). A prestige / "new field" loop is not in the first version; the save sch
 ### Personnel
 - Departments: **Extraction, Aviation, Engineering, Intel, Medical, Security**. A person: name, callsign, department,
   grade (1–5 chevrons, names of our own), date of arrival, status (on duty / on a contract / in the medbay).
+  (Built in stage 6: "How the people work".)
 - Assignment is automatic (best skill, where a department is short). A department's level = the sum of grades with
   diminishing returns; a level gives a multiplier and opens modules / contracts.
 - The roster is view-only: pages of 10–12, a click filters by department; nobody can be moved. Names from a seeded
@@ -247,7 +249,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → ops → save → game → helis → ui → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → save → game → helis → radio → ui → spike → main`.
 
 | File | Contents |
 |---|---|
@@ -259,10 +261,12 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/modules.js` | `MODULES[key] = { name, build(g, deck, lvl, o) }` (command, rig, refinery, storage, helipad, quarters, workshop, comms, medbay, defence, dock), `buildPlatform(key, lvl, o)` → `{ group, key, lvl, legs, flares, pads, cranes, radars, dishes, turrets, navMats }`, `disposePlatform` |
 | `js/sim.js` | **the economy, pure** (no THREE / DOM / Date / Math.random): `SIM_V`, `PROGRESSION`, `PRICE`, `REFINE`, `DEFS` (every module's numbers per level), `BASE` (a platform's base), `SIM`: `create`, reading (`at`, `level`, `count`, `sum`, `best`, `cap`, `rates`, `limit`, `offlineCap`), **`cost` / `time` / `need` / `missing`** (the only place the difficulty is applied), actions (`canBuild` / `build`, `canUpgrade` / `upgrade`, `buy`, `setProgression`, `setSell`), `tick`, `produce`, `resume`, `seen`, `valid`, `random` |
 | `js/ops.js` | **flight operations, part of `SIM`** (pure): `HELI` (the four types' factors), `CONTRACTS` (kinds), `UNLOAD` / `SERVICE` / `REPAIR` / `OPS_BEAT`, `PRIOS`; `SIM.opsInit`, `fleetSync`, `offer` / `fillBoard`, `fits`, **`sortie`** (what a contract comes to for a helicopter: the difficulty scales time and fuel, never the pay), `canDispatch` / `dispatch`, `setAuto` / `setPrio`, `opsNext` / `opsStep`, `credit`, `score` / `autoDispatch`, `staffCap`, `MIGRATE` |
+| `js/staff.js` | **the people, part of `SIM`** (pure): `DEPTS` (the six departments and what each one's level pays), `DEPT_OF` (a module's department), `GRADES`, `NAMES` / `CALLS` (the name pools: append-only), `CREW` (seats by helicopter), `WOUND`; `SIM.staffInit`, `enlist` / `assign` / `hire` / `intake`, `deptPts` / `deptLevel` / `deptMul` / `deptCheck`, `person` (a name from the seed), `status`, `promote`, `crewFor` / `crewBack`, `staffJob`, `staffBeat`, `MIGRATE[2]` |
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
-| `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
+| `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
 | `js/helis.js` | the models: `HELI_PAINT`, the parts (`hLoft` a body lofted through stations with glazing set in, `hLoftAt`, `hSkin`, `hSlab`, `hFin`, `hTube`, `hWheel`, `hRotor`, `hTailRotor`), `heliLight` / `heliMedium` / `heliHeavy` / `heliAttack`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`; the heavy one has `rotor2` → `blades2` / `disc2` and no tail rotor), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
-| `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
+| `js/radio.js` | `RADIO`: the feed at the bottom — `text(S, e)` turns an event into a line with names, a queue shown a line every 1.4 s, three at most, 9 s each; stays when the interface fades |
+| `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market, flight operations, the crew: departments and the roster in pages), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
 | `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
 | `js/showroom.js`, `showroom.html` | one model on a plain background: buttons for module, level, helicopter (`?h=heavy`), view, night, `spin`; `SHOW.info` |
@@ -319,8 +323,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   `S.t` and `tick` stops at it and at every helicopter's timer, so the same game results whatever the step (tested).
 - Fuel: the command platform's own small still (`refine` 4 / 6 / 10 oil a min) feeds the first helicopter; a new game
   starts with 20 fuel, so the first flight leaves within seconds.
-- People are a count for now (`S.people.n`, capped by `staffCap`: the sum of `staff`; the rest wait in
-  `reserve`): stage 6 gives them names and departments.
+- People: `S.people.n` aboard (capped by `staffCap`: the sum of `staff`), the rest wait in `reserve`; who they are:
+  "How the people work" below.
 - **The view never feeds back** (`js/helis.js`): the phases follow the state's `st` / `t`; an inbound flight starts
   `FLY.lead` s before its sortie ends so it touches down on time; after a reload a helicopter out on a sortie is
   simply away. One helicopter a pad (`HELIS.busy`); an idle one gives its pad up (it is 'in the hangar': hidden).
@@ -335,6 +339,36 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   (stage 9's schemes take it over). Look a changed model over in the showroom (`?h=`), sheets: `-g model`.
 - The FLIGHTS card: the fleet with states, the board (a click sends the first ready helicopter that fits), AUTO
   on / off, the priority. It is docked over its button.
+
+### How the people work (stage 6)
+- **State** (`SIM_V` 3; `SIM.MIGRATE[2]` makes `S.people.n` people for an older save): `S.staff [{ id, s, d, g, at,
+  w }]` — `s` the seed the name comes from, `d` the department (an index into `DEPTS`), `g` the grade 1–5 (`GRADES`:
+  Deckhand, Operator, Specialist, Chief, Master), `at` the day of arrival, `w` seconds left in the medbay;
+  `S.hr { next, rng, lv }`; a helicopter's `crew` [ids] while it is out. `S.people.n` always equals `S.staff.length`.
+- **Names are never stored**: `SIM.person(p)` makes the name and the callsign from the seed and the pools
+  (`NAMES`: eight pools of first and last names, `CALLS`). **The pools are append-only** — a changed entry renames
+  people in every save.
+- **Nobody is managed by hand** (the user's choice). A newcomer goes to the department shortest of people for what it
+  runs — each standing module level weighs for its department (`DEPT_OF`) — with its own aptitude counting for a head
+  and a half (`assign`). A new game's four: one each in Extraction, Aviation (an Operator: the first pilot),
+  Engineering, Intel.
+- **A department's level** = ⌊√(its people's grades summed)⌋, the wounded not counted, 10 at most. Level 1 is the
+  baseline (a new game is unchanged); each level over it pays `k`: Extraction +5 % oil, Aviation +4 % flight speed,
+  Engineering +4 % building speed (`SIM.speed`: with the workshop), Intel +1 % contract success, Medical +20 %
+  recovery, Security +6 % escort pay (raids later). **A module's third level asks for its department at level 3**
+  (`DEPT_GATE`, through `SIM.need`: the difficulty scales it) — `missing` reports `{ what: 'dept', d, need }`.
+- Recruits come from crew pickup contracts (`hire`: aboard while there is room, the rest to the reserve; `intake`
+  takes them aboard on the beat as quarters go up). Grades at hiring 1–4, better with the Comms tier. Promotion: one
+  of a module's department when it is built or raised (`staffJob`), a sortie's crew 8 % a good flight (`PROMOTE`).
+- A sortie takes its crew from Aviation's best who are free (`CREW` seats; nobody fit: hired hands fly it, the flight
+  is never held). A failed sortie puts its crew in the medbay for `WOUND` 900 s × the difficulty ÷ the medbay's
+  `heal` ÷ Medical; they mend on the beat (`staffBeat`).
+- People draw from their own random stream (`S.hr.rng`), so they shift nothing else in a game.
+- Events: `hired { ids }`, `wounded { ids }`, `recovered { id }`, `promoted { id, g }`, `dept { d, lvl }` (a level
+  gained). `RADIO` reads every event out as a line; the CREW card (the CREW button or the bar's CREW cell) lists the
+  departments (a click filters the roster) and the roster in pages sized to the window (a click on a person opens a
+  line: grade, department, status, the day they came aboard). View-only.
+- The radio feed is outside the interface's fade: `#hud.away` hides every child but `#radio`.
 
 ### How a platform goes up (stage 4)
 - **Building stages**: the builders wrap each thing that goes up as one step in `stg(() => { … })` — the jacket,
@@ -394,7 +428,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=11`.
+  (WE's CEF caches aggressively). Current: `v=12`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

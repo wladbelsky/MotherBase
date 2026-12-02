@@ -14,7 +14,7 @@ const GIVES = {
 };
 const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one', busy: 'Work in progress', max: 'Top level', empty: '', unknown: '' };
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
-function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
+function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
 
 const UI = {
@@ -22,12 +22,13 @@ const UI = {
   init() {
     if (!GAME.on || QS.get('hud') === '0') return;
     const $ = id => document.getElementById(id);
-    this.el = { hud: $('hud'), bar: $('bar'), build: $('buildBtn'), ops: $('opsBtn'), card: $('card'), hint: $('hint') };
+    this.el = { hud: $('hud'), bar: $('bar'), build: $('buildBtn'), ops: $('opsBtn'), crew: $('crewBtn'), card: $('card'), hint: $('hint') };
+    this.el.crew.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'crew') this.close(); else { this.setMode(null); this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); } };
     this.el.ops.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'ops') this.close(); else { this.setMode(null); this.open({ type: 'ops' }, 150, innerHeight - 120); } };
     this.el.hud.hidden = false; this.on = true;
     this.el.build.onclick = e => { e.stopPropagation(); this.setMode(this.mode === 'build' ? null : 'build'); };
     this.el.card.onclick = e => e.stopPropagation();
-    this.el.bar.onclick = e => { e.stopPropagation(); const k = e.target.closest('[data-res]'); if (k && k.dataset.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); else if (k && k.dataset.res === 'fleet') this.open({ type: 'ops' }, e.clientX - 380, e.clientY + 30); };
+    this.el.bar.onclick = e => { e.stopPropagation(); const k = e.target.closest('[data-res]'); if (k && k.dataset.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); else if (k && k.dataset.res === 'fleet') this.open({ type: 'ops' }, e.clientX - 380, e.clientY + 30); else if (k && k.dataset.res === 'crew') this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); };
     document.getElementById('c').addEventListener('click', e => this.click(e.clientX, e.clientY));
     addEventListener('mousemove', () => { this.idle = 0; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
@@ -43,13 +44,13 @@ const UI = {
   refresh() {
     const S = GAME.S, r = S.res, cap = SIM.cap(S), rt = SIM.rates(S), jobs = S.cells.filter(c => c.job).length;
     const cell = (k, label, val, sub) => `<div class="res" data-res="${k}"><span class="lbl">${label}</span><b>${val}</b><i>${sub}</i></div>`;
-    this.el.bar.innerHTML = cell('money', 'FUNDS', '$' + fmt(r.money), '') + cell('oil', 'OIL', fmt(r.oil), `/ ${fmt(cap.oil)} · +${rt.oil}/min`) +
+    this.el.bar.innerHTML = cell('money', 'FUNDS', '$' + fmt(r.money), '') + cell('oil', 'OIL', fmt(r.oil), `/ ${fmt(cap.oil)} · +${+rt.oil.toFixed(1)}/min`) +
       cell('fuel', 'FUEL', fmt(r.fuel), `/ ${fmt(cap.fuel)}` + (rt.refine ? ` · +${rt.refine / REFINE}/min` : '')) +
       cell('mat', 'MATERIALS', fmt(r.mat), `/ ${fmt(cap.mat)}` + (rt.mat ? ` · +${rt.mat}/min` : ' · buy')) +
       cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} in work` : '')) +
       cell('crew', 'CREW', `${S.people.n}`, `/ ${SIM.staffCap(S)}` + (S.people.reserve ? ` · ${S.people.reserve} waiting` : '')) +
       cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready`);
-    this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops');
+    this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops'); this.el.crew.classList.toggle('on', !!this.card && this.card.type === 'crew');
     this.el.build.classList.toggle('on', this.mode === 'build');
     // something affordable to build: a mark on the button
     this.el.build.classList.toggle('can', this.mode !== 'build' && this.sites().length > 0 && MODULE_KEYS.some(k => { const c = SIM.cost(S, k, 1, true); return !DEFS[k].unique && !SIM.missing(S, k, 1).length && SIM.afford(S, c); }));
@@ -108,11 +109,11 @@ const UI = {
     else if (this.mode === 'build') this.open({ type: 'site', i: c.i, j: c.j }, x, y);
   },
   /* ---- cards ---- */
-  open(card, x, y) { this.card = card; this.el.card.hidden = false; this.draw(); this.place(x, y); },
+  open(card, x, y) { this.card = card; this.el.card.hidden = false; this.refresh(); this.place(x, y); },
   close() { this.card = null; this.el.card.hidden = true; },
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
-    if (this.card.type === 'ops') { e.style.left = '18px'; e.style.top = Math.max(44, innerHeight - h - 112) + 'px'; return; }   // docked over its button, never on top of it
+    if (this.card.type === 'ops' || this.card.type === 'crew') { e.style.left = '18px'; e.style.top = Math.max(44, innerHeight - h - 112) + 'px'; return; }   // docked over its button, never on top of it
     e.style.left = clamp(x + 18, 8, innerWidth - w - 8) + 'px'; e.style.top = clamp(y - h / 2, 44, innerHeight - h - CFG.hudBottom - 8) + 'px';
   },
   draw() {
@@ -135,7 +136,7 @@ const UI = {
       if (cell.lvl) h += '<div class="lines">' + gives(cell.key, cell.lvl).map(s => `<div>${s}</div>`).join('') + '</div>';
       if (cell.job) {
         const p = 1 - cell.job.left / cell.job.total;
-        h += `<div class="job"><span>${cell.lvl ? 'Upgrading to level ' + cell.job.to : `Building — stage ${stageOf(cell.key, cell.job) + 1} of ${stageCount(cell.key)}`}</span><span>${fmtTime(cell.job.left / SIM.best(S, 'speed', 1))}</span></div><div class="prog"><i style="width:${(p * 100).toFixed(1)}%"></i></div>`;
+        h += `<div class="job"><span>${cell.lvl ? 'Upgrading to level ' + cell.job.to : `Building — stage ${stageOf(cell.key, cell.job) + 1} of ${stageCount(cell.key)}`}</span><span>${fmtTime(cell.job.left / SIM.speed(S))}</span></div><div class="prog"><i style="width:${(p * 100).toFixed(1)}%"></i></div>`;
       } else if (cell.lvl < 3) {
         const r = SIM.canUpgrade(S, c.i, c.j), cost = SIM.cost(S, cell.key, cell.lvl + 1, false), next = gives(cell.key, cell.lvl + 1);
         h += `<div class="next"><span class="lbl">LEVEL ${cell.lvl + 1}</span>${next.map(s => `<div>${s}</div>`).join('')}</div>` +
@@ -161,8 +162,25 @@ const UI = {
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
       }
       h += '</div>';
+    } else if (c.type === 'crew') {
+      const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay' };
+      h = head('PERSONNEL', `${P.n} / ${SIM.staffCap(S)}` + (P.reserve ? ` · ${P.reserve} waiting ashore` : '')) + '<div class="list">';
+      DEPTS.forEach((d, i) => {
+        const n = S.staff.filter(p => p.d === i).length, l = SIM.deptLevel(S, i), pts = SIM.deptPts(S, i), b = d.k * Math.max(0, l - 1) * 100;
+        h += `<button class="row${c.dept === i ? ' sel' : ''}" data-act="dept" data-d="${i}"><b>${d.name}</b><span class="what">${n} ${n === 1 ? 'person' : 'people'} · ${d.gives} +${Math.round(b)} %</span>` +
+          `<span class="cost">level ${l}${l < DEPT_MAX ? `<br>${pts} / ${(l + 1) * (l + 1)}` : ''}</span></button>`;
+      });
+      const all = S.staff.filter(p => c.dept == null || p.d === c.dept).sort((a, b) => a.d - b.d || b.g - a.g || a.id - b.id), per = clamp(Math.floor((innerHeight - 500) / 24), 5, 14), pages = Math.max(1, Math.ceil(all.length / per));
+      c.page = clamp(c.page, 0, pages - 1);
+      h += `</div><div class="sub">ROSTER — ${c.dept == null ? 'ALL' : DEPTS[c.dept].name.toUpperCase()}<button class="mini" data-act="page" data-p="-1">◀</button><span class="pg">${c.page + 1} / ${pages}</span><button class="mini" data-act="page" data-p="1">▶</button></div><div class="list">`;
+      for (const p of all.slice(c.page * per, (c.page + 1) * per)) {
+        const n = SIM.person(p), st = SIM.status(S, p);
+        h += `<button class="row man" data-act="man" data-id="${p.id}"><b>${n.name} <i>“${n.call}”</i></b><span class="cost"><span class="gr">${'›'.repeat(p.g)}</span>${DEPTS[p.d].key.toUpperCase()}<span class="dot ${st}"></span></span>` +
+          (c.sel === p.id ? `<span class="more">${GRADES[p.g - 1]} · ${DEPTS[p.d].name} · ${ST[st]} · aboard since ${new Date(p.at * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span>` : '') + '</button>';
+      }
+      h += `</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay</div>`;
     }
-    if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h; if (c.type === 'ops' && e.offsetHeight !== was) this.place(0, 0); for (const b of e.querySelectorAll('[data-act]')) b.onclick = ev => { ev.stopPropagation(); this.act(b.dataset); }; }
+    if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h; if ((c.type === 'ops' || c.type === 'crew') && e.offsetHeight !== was) this.place(0, 0); for (const b of e.querySelectorAll('[data-act]')) b.onclick = ev => { ev.stopPropagation(); this.act(b.dataset); }; }
   },
   act(d) {
     const c = this.card;
@@ -172,6 +190,9 @@ const UI = {
     else if (d.act === 'buy') { GAME.buy(+d.n); this.draw(); }
     else if (d.act === 'fly') { GAME.dispatch(+d.hid, +d.cid); this.draw(); }
     else if (d.act === 'auto') { GAME.act(SIM.setAuto(GAME.S, !GAME.S.ops.auto)); this.draw(); }
+    else if (d.act === 'dept') { c.dept = c.dept === +d.d ? null : +d.d; c.page = 0; this.draw(); }
+    else if (d.act === 'page') { c.page += +d.p; this.draw(); }
+    else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }
     else if (d.act === 'prio') { GAME.act(SIM.setPrio(GAME.S, PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length])); this.draw(); }
     this.refresh();
   }

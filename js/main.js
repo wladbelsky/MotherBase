@@ -88,7 +88,7 @@ function init() {
   WEATHER.init(scene); WEATHER.setKind(CFG.weather); WEATHER.intensity = CFG.weatherInt / 100;
   if (WEATHER.kind !== 'auto') Object.assign(WEATHER.cur, WEATHER.tgt);   // a chosen weather is there from the first frame
   // a test layout (?base=) shows models only; otherwise the game: its save decides what stands
-  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else { GAME.init(Date.now()); UI.init(); }
+  if (QS.has('base')) layoutBase(QS.get('base'), clamp(parseInt(QS.get('lvl') || '1', 10) || 1, 1, 3)); else { GAME.init(Date.now()); UI.init(); RADIO.init(); }
 
   ready = true;
   window.addEventListener('resize', resize);
@@ -381,7 +381,7 @@ function step(dt) {
   WAVE.amp = Math.min(CFG.waves / 100 * WEATHER.waveMul, WAVE_MAX);
   waveAdvance(dt);
   waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
-  if (!warming) { GAME.step(dt, Date.now()); HELIS.update(dt); UI.update(dt); }
+  if (!warming) { GAME.step(dt, Date.now()); HELIS.update(dt); UI.update(dt); RADIO.update(dt); }
   moveCamera(dt);
   updatePlatform(dt);
   FX.flame.update(dt);

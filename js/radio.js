@@ -1,0 +1,43 @@
+'use strict';
+/* ===== RADIO: the feed at the bottom of the screen — what the base is doing, in a line each, with names =====
+   Made from the events SIM returns (GAME.events; GAME.evN counts them all), a few seconds a line, three lines at
+   most, the older ones dimmer. It stays when the rest of the interface fades away. English only. Looks only: it
+   reads the state and writes nothing. Events from the time away are not read out (stage 7 sums them up). */
+const RADIO = {
+  on: false, el: null, cur: 0, q: [], lines: [], gap: 0, html: '', HOLD: 9, GAP: 1.4, MAX: 3,
+  init() {
+    if (!GAME.on || QS.get('hud') === '0') return;
+    this.el = document.getElementById('radio'); this.cur = GAME.evN; this.on = true;
+  },
+  nm(S, id) { const p = SIM.who(S, id); return p ? SIM.person(p) : null; },
+  list(S, ids, f) { const a = ids.map(id => this.nm(S, id)).filter(Boolean).map(f); return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; },
+  /* an event as a line (null: not worth one) */
+  text(S, e) {
+    const H = e.heli && HELI[e.heli].name, K = e.kind && CONTRACTS[e.kind].name.toLowerCase(), lead = e.crew && e.crew.length ? this.nm(S, e.crew[0]) : null;
+    switch (e.type) {
+      case 'launch': return lead ? `${lead.call} is off in the ${H} — ${K}.` : `The ${H} is off — ${K}.`;
+      case 'landed': return e.ok ? (lead ? `${lead.call} is back on deck.` : `The ${H} is back on deck.`) : `The ${H} is back damaged — the ${K} failed.`;
+      case 'unloaded': { const r = e.reward || {}; return !e.ok ? null : r.mat ? `Unloaded: ${r.mat} materials.` : r.intel ? `Survey in: new intel${r.money ? `, $${fmt(r.money)} paid` : ''}.` : r.money && !r.people ? `Contract paid: $${fmt(r.money)}.` : null; }
+      case 'built': return `${DEFS[e.key].name} is standing.`;
+      case 'upgraded': return `${DEFS[e.key].name} raised to level ${e.lvl}.`;
+      case 'hired': { if (e.ids.length === 1) { const p = SIM.who(S, e.ids[0]), n = p && SIM.person(p); return n ? `Welcome aboard: ${n.name} “${n.call}” — ${DEPTS[p.d].name}.` : null; }
+        return `${e.ids.length} new hands aboard: ${this.list(S, e.ids.slice(0, 4), n => n.last)}${e.ids.length > 4 ? ' and others' : ''}.`; }
+      case 'wounded': return `${this.list(S, e.ids, n => n.name)} taken to the medbay.`;
+      case 'recovered': { const n = this.nm(S, e.id); return n ? `${n.name} is back on duty.` : null; }
+      case 'promoted': { const n = this.nm(S, e.id); return n ? `${n.name} made ${GRADES[e.g - 1]}.` : null; }
+      case 'dept': return `${DEPTS[e.d].name} is now level ${e.lvl}.`;
+    }
+    return null;
+  },
+  say(s) { if (s) this.q.push(s); },
+  update(dt) {
+    if (!this.on) return;
+    while (this.cur < GAME.evN) { const k = GAME.events.length - (GAME.evN - this.cur); this.cur++; if (k >= 0) this.say(this.text(GAME.S, GAME.events[k])); }
+    if (this.q.length > 6) this.q.splice(0, this.q.length - 6);            // a burst: the newest are kept
+    for (const l of this.lines) l.t += dt;
+    while (this.lines.length && this.lines[0].t > this.HOLD) this.lines.shift();
+    if ((this.gap -= dt) <= 0 && this.q.length) { const d = new Date(); this.lines.push({ s: this.q.shift(), t: 0, at: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }); if (this.lines.length > this.MAX) this.lines.shift(); this.gap = this.GAP; }
+    const h = this.lines.map((l, i) => `<div class="${i === this.lines.length - 1 ? 'new' : ''}${l.t > this.HOLD - 1 ? ' out' : ''}"><i>${l.at}</i>${l.s}</div>`).join('');
+    if (h !== this.html) { this.html = h; this.el.innerHTML = h; this.el.style.bottom = (CFG.hudBottom + 14) + 'px'; }
+  }
+};

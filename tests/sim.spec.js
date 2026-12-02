@@ -4,8 +4,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const { test, expect } = require('@playwright/test');
 
 function load() {
-  const src = ['sim', 'ops', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE })', { btoa, atob, escape, unescape });
+  const src = ['sim', 'ops', 'staff', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -18,6 +18,7 @@ class Store {   // localStorage's shape
 const T0 = Date.UTC(2026, 11, 2, 12), DAY = 86400000;
 const rich = S => { S.res.money = 1e9; S.res.mat = 1e9; };
 const finish = (SIM, S) => SIM.tick(S, 1e6);   // long enough for any job
+const jobs = ev => ev.filter(e => e.type === 'built' || e.type === 'upgraded');   // without what the people do meanwhile
 /* a new game with the dispatcher off: the tests of the economy and the save count without helicopters flying */
 const quiet = (SIM, seed) => { const S = SIM.create(T0, seed); S.ops.auto = false; return S; };
 
@@ -91,8 +92,10 @@ test('an upgrade keeps the module working, costs more each level, stops at three
   expect(SIM.upgrade(S, 1, 0).why).toBe('busy');
   expect(SIM.rates(S).oil, 'still drawing at level 1').toBe(40);
   expect(SIM.tick(S, r.time - 5)).toEqual([]);
-  expect(SIM.tick(S, 10)).toEqual([{ type: 'upgraded', i: 1, j: 0, key: 'rig', lvl: 2 }]);
+  expect(jobs(SIM.tick(S, 10))).toEqual([{ type: 'upgraded', i: 1, j: 0, key: 'rig', lvl: 2 }]);
   expect(SIM.rates(S).oil).toBe(90);
+  expect(SIM.upgrade(S, 1, 0).why, 'the third level asks for Extraction at level 3').toBe('need');
+  S.staff.forEach(p => { p.d = 0; p.g = 3; });
   SIM.upgrade(S, 1, 0); finish(SIM, S);
   expect(SIM.upgrade(S, 1, 0).why).toBe('max');
   // the workshop: jobs run faster, things cost less
@@ -124,7 +127,7 @@ test('progression difficulty scales costs, times and thresholds — never income
   // a job keeps the terms it started with
   rich(std); const r = SIM.build(std, 1, 0, 'rig'); SIM.setProgression(std, 'marathon');
   expect(SIM.at(std, 1, 0).job.left).toBe(r.time);
-  expect(SIM.tick(std, r.time + 1).length).toBe(1);
+  expect(jobs(SIM.tick(std, r.time + 1)).length).toBe(1);
   expect(SIM.cost(std, 'rig', 2).money).toBe(Math.ceil(1500 * PROGRESSION.marathon.cost / 10) * 10);
 });
 
@@ -141,7 +144,7 @@ test('time away is credited up to the cap; a clock set back credits nothing and 
   // a job ends while away, and what it adds counts from then on
   const S2 = quiet(SIM, 1); rich(S2); const r = SIM.build(S2, 1, 0, 'rig');
   const d = SIM.resume(S2, T0 + (r.time + 600) * 1000);
-  expect(d.events.map(e => e.type)).toEqual(['built']);
+  expect(jobs(d.events).map(e => e.type)).toEqual(['built']);
   expect(SIM.rates(S2).oil).toBe(40);
 });
 
@@ -282,7 +285,7 @@ test('no fuel, no flight; a manual dispatch; a failed sortie brings nothing and 
   expect(SIM.dispatch(S, 12345, 1).why).toBe('unknown');
   h.c.ok = false; const before = JSON.stringify([S.res.mat, S.people, S.ops.intel]), earned = S.stats.earned;
   const ev = SIM.tick(S, h.c.time + 25);
-  expect(ev.map(e => [e.type, e.ok])).toEqual([['landed', false], ['unloaded', false]]);
+  expect(ev.map(e => [e.type, e.ok])).toEqual([['landed', false], ['unloaded', false], ['wounded', undefined]]);
   expect(JSON.stringify([S.res.mat, S.people, S.ops.intel])).toBe(before);
   expect(S.stats.earned - earned).toBeCloseTo((S.stats.sold.oil * 3 + S.stats.sold.fuel * 9) - 0, -6);   // only what was sold
   expect(h.st).toBe('repair'); expect(S.ops.failed).toBe(1);
@@ -305,7 +308,10 @@ test('the fleet follows what stands; recruits fill the quarters, the rest wait i
   SIM.build(S, 1, 0, 'helipad'); expect(S.helis.length, 'a site bases nothing').toBe(1);
   finish(SIM, S); expect(S.helis.map(h => h.type)).toEqual(['light', 'medium']);
   rich(S); SIM.upgrade(S, 1, 0); finish(SIM, S); expect(S.helis.map(h => h.type).sort()).toEqual(['light', 'light', 'medium']);
-  rich(S); SIM.upgrade(S, 1, 0); finish(SIM, S); expect(S.helis.filter(h => h.i === 1).map(h => h.type)).toEqual(['heavy', 'medium', 'attack']);
+  rich(S); expect(SIM.upgrade(S, 1, 0).miss, 'a third level asks for its department').toEqual([{ what: 'dept', d: 1, need: 3 }]);
+  S.staff.filter(p => p.d !== 1).forEach(p => { p.d = 1; p.g = 3; });                                   // everybody into Aviation: 2 + 3 × 3 = 11 points, level 3
+  expect(SIM.deptLevel(S, 'avi')).toBe(3);
+  SIM.upgrade(S, 1, 0); finish(SIM, S); expect(S.helis.filter(h => h.i === 1).map(h => h.type)).toEqual(['heavy', 'medium', 'attack']);
   expect(new Set(S.helis.map(h => h.id)).size).toBe(4);
   // an escort contract can come up once an attack helicopter is based
   let kinds = new Set(); for (let k = 0; k < 200; k++) kinds.add(SIM.offer(S).kind);
@@ -348,4 +354,97 @@ test('a save from before the helicopters is migrated: a fleet, a board, the crew
   expect(r.state.board.length).toBe(4); expect(r.state.res.money).toBe(900); expect(r.state.prog).toBe('long');
   expect(SAVE.snapshots().filter(s => s.kind === 'm').length, 'the old save is kept as a snapshot').toBe(1);
   expect(SIM.tick(r.state, 100).some(e => e.type === 'built')).toBe(true);
+});
+
+test('the people: four to start with, names from the seed, a newcomer goes where the base is short', () => {
+  const { SIM, DEPTS, GRADES } = load(), S = quiet(SIM, 9), T = quiet(SIM, 9), U = SIM.create(T0 + 5, 9);
+  expect(S.staff.map(p => [p.id, p.d, p.g])).toEqual([[1, 0, 1], [2, 1, 2], [3, 2, 1], [4, 3, 1]]);
+  expect(S.people).toEqual({ n: 4, reserve: 0 });
+  const names = S.staff.map(p => SIM.person(p));
+  for (const n of names) { expect(n.name).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/); expect(n.call).toMatch(/^[A-Z][a-z]+$/); }
+  expect(T.staff.map(p => SIM.person(p).name), 'the same game, the same people').toEqual(names.map(n => n.name));
+  expect(U.staff.map(p => SIM.person(p).name), 'another game, other people').not.toEqual(names.map(n => n.name));
+  expect(S.staff[0].at).toBe(Math.floor(T0 / 86400000));
+  expect(DEPTS.map((d, i) => SIM.deptLevel(S, i))).toEqual([1, 1, 1, 1, 0, 0]);
+  expect(SIM.rates(S).oil, 'level 1 is the baseline').toBe(10); expect(SIM.speed(S)).toBe(1);
+  // hiring: the room, the reserve, the event
+  const rng = S.rng, ev = [];
+  expect(SIM.hire(S, 5, ev).length).toBe(2); expect(S.people).toEqual({ n: 6, reserve: 3 });
+  expect(ev[0]).toEqual({ type: 'hired', ids: [5, 6] });
+  expect(S.rng, 'people draw from their own stream').toBe(rng);
+  expect(S.staff.slice(4).map(p => p.d).every(d => d === 4 || d === 5 || d === S.staff.find(q => q.d === d).d)).toBe(true);
+  expect(new Set(S.staff.map(p => p.d)).size, 'the empty departments are filled first, but for an aptitude').toBeGreaterThanOrEqual(5);
+  // a base of rigs draws people to Extraction
+  const R = quiet(SIM, 9); rich(R); SIM.build(R, 1, 0, 'quarters'); SIM.build(R, -1, 0, 'rig'); SIM.build(R, 0, 1, 'rig'); SIM.build(R, 0, -1, 'rig'); finish(SIM, R);
+  SIM.hire(R, 12); const n = DEPTS.map((d, i) => R.staff.filter(p => p.d === i).length);
+  expect(n[0]).toBeGreaterThan(n[1]); expect(n[0]).toBeGreaterThan(n[5]); expect(Math.min(...n)).toBeGreaterThanOrEqual(1);
+  expect(R.staff.every(p => p.g >= 1 && p.g <= 4), 'nobody is hired a Master').toBe(true);
+  expect(GRADES.length).toBe(5);
+});
+
+test('departments: the level is the root of the grades, each level over the first pays, a third module level needs level 3', () => {
+  const { SIM, DEPT_I } = load(), S = quiet(SIM, 12); rich(S);
+  const put = (d, g, n) => { for (let k = 0; k < n; k++) SIM.enlist(S, DEPT_I[d], g); };
+  put('ext', 4, 2); expect(SIM.deptPts(S, 0)).toBe(9); expect(SIM.deptLevel(S, 'ext')).toBe(3);
+  expect(SIM.rates(S).oil).toBeCloseTo(10 * 1.1, 9);
+  put('eng', 5, 3); expect(SIM.deptLevel(S, 'eng')).toBe(4); expect(SIM.speed(S)).toBeCloseTo(1.12, 9);
+  const h = S.helis[0], c = { id: 1, kind: 'supply', min: 10, fuel: 16, chance: 0.9, reward: { mat: 30 } }, esc = { id: 2, kind: 'combat', min: 10, fuel: 16, chance: 0.8, reward: { money: 1000 } };
+  const t0 = SIM.sortie(S, { type: 'medium' }, c);
+  put('avi', 5, 3); put('int', 5, 3); put('sec', 5, 5);
+  const t1 = SIM.sortie(S, { type: 'medium' }, c);
+  expect(SIM.deptLevel(S, 'avi')).toBe(4); expect(t1.time).toBe(Math.ceil(600 / 1.12)); expect(t1.chance).toBeCloseTo(0.93, 9); expect(t1.reward).toEqual(t0.reward); expect(t1.fuel).toBe(t0.fuel);
+  expect(SIM.sortie(S, { type: 'attack' }, esc).reward.money).toBe(Math.round(1000 * 0.5 * (1 + 0.06 * 4)));
+  for (let k = 0; k < 40; k++) SIM.enlist(S, 5, 5); expect(SIM.deptLevel(S, 'sec'), 'ten at most').toBe(10);
+  // the gate, under the difficulty
+  SIM.build(S, 1, 0, 'medbay'); expect(SIM.canBuild(S, 1, 0, 'medbay').why).toBe('need');
+  SIM.build(S, 1, 0, 'quarters'); finish(SIM, S); rich(S); SIM.build(S, 0, 1, 'medbay'); finish(SIM, S); rich(S); SIM.upgrade(S, 0, 1); finish(SIM, S); rich(S);
+  expect(SIM.canUpgrade(S, 0, 1).miss).toEqual([{ what: 'dept', d: 4, need: 3 }]);
+  SIM.setProgression(S, 'marathon'); expect(SIM.canUpgrade(S, 0, 1).miss[0].need).toBe(5); SIM.setProgression(S, 'relaxed'); expect(SIM.canUpgrade(S, 0, 1).miss[0].need).toBe(3);
+  put('med', 5, 2); expect(SIM.canUpgrade(S, 0, 1).ok).toBe(true);
+  expect(SIM.valid(JSON.parse(JSON.stringify(S)))).toBe(true);
+});
+
+test('a sortie takes a crew from Aviation; a failed one puts them in the medbay until they mend; jobs and flights teach', () => {
+  const { SIM, WOUND, CREW } = load(), S = quiet(SIM, 5), h = S.helis[0], pick = () => S.board.find(c => SIM.fits(h, c));
+  S.res.fuel = 1e6; const ev = [];
+  SIM.dispatch(S, h.id, pick().id, ev);
+  expect(h.crew).toEqual([2]); expect(ev[0].crew).toEqual([2]); expect(SIM.status(S, S.staff[1])).toBe('contract'); expect(SIM.status(S, S.staff[0])).toBe('duty');
+  expect(CREW.light).toBe(1);
+  h.c.ok = false; let e2 = SIM.tick(S, h.c.time + 25);
+  expect(e2.map(e => e.type)).toEqual(['landed', 'unloaded', 'wounded']); expect(e2[2].ids).toEqual([2]);
+  expect(S.staff[1].w).toBe(WOUND - 5); expect(SIM.status(S, S.staff[1])).toBe('medbay'); expect(h.crew).toEqual([]);
+  expect(SIM.deptLevel(S, 'avi'), 'the wounded do not count').toBe(0);
+  SIM.tick(S, 300); S.res.fuel = 1e6; SIM.dispatch(S, h.id, pick().id);
+  expect(h.crew, 'nobody fit to fly: hired hands take it').toEqual([]); h.c.ok = true;
+  e2 = SIM.tick(S, WOUND - 300);
+  expect(e2.filter(e => e.type === 'recovered').map(e => e.id)).toEqual([2]); expect(S.staff[1].w).toBeUndefined(); expect(SIM.deptLevel(S, 'avi')).toBe(1);
+  // a medbay and Medical mend faster; the difficulty stretches it
+  const M = quiet(SIM, 5); rich(M); SIM.build(M, 1, 0, 'quarters'); finish(SIM, M); rich(M); SIM.build(M, 0, 1, 'medbay'); finish(SIM, M);
+  M.helis[0].crew = [2]; SIM.crewBack(M, M.helis[0], false, []); expect(M.staff[1].w).toBe(WOUND / 1.5);
+  SIM.setProgression(M, 'marathon'); M.helis[0].crew = [1]; SIM.crewBack(M, M.helis[0], false, []); expect(M.staff[0].w).toBe(WOUND * 4 / 1.5);
+  // what is built teaches one of its department; many good flights make a pilot a grade up
+  const B = quiet(SIM, 6), eb = []; for (let k = 0; k < 60; k++) SIM.staffJob(B, 'rig', eb);
+  expect(eb.filter(e => e.type === 'promoted').length, 'now and then, up to Master').toBe(4); expect(eb[0]).toEqual({ type: 'promoted', id: 1, g: 2 }); expect(B.staff.map(p => p.g)).toEqual([5, 2, 1, 1]);
+  const F = quiet(SIM, 6); let up = 0; for (let k = 0; k < 200; k++) { F.helis[0].crew = [2]; const e = []; SIM.crewBack(F, F.helis[0], true, e); up += e.filter(x => x.type === 'promoted').length; }
+  expect(up, 'up to Master and no further').toBe(3); expect(F.staff[1].g).toBe(5);
+});
+
+test('with people the game is still the same whatever the step; a save from before them is migrated', () => {
+  const { SIM, SAVE, SIM_V } = load();
+  const run = step => { const G = SIM.create(T0, 33); G.ops.prio = 'people'; for (let t = 0; t < 7200; t += step) SIM.tick(G, step); return G; };
+  const a = run(1), b = run(60), c = run(7200);
+  expect(a.staff.length + a.people.reserve).toBeGreaterThan(4);
+  expect(JSON.stringify(b.staff)).toBe(JSON.stringify(a.staff)); expect(JSON.stringify(c.staff)).toBe(JSON.stringify(a.staff));
+  expect(b.hr).toEqual(a.hr); expect(c.people).toEqual(a.people); expect(c.rng).toBe(a.rng);
+  // a version 2 save: a count of people and nothing else
+  const st = new Store(); SAVE.use(st);
+  const old = JSON.parse(JSON.stringify(SIM.create(T0, 4))); old.v = 2; delete old.staff; delete old.hr; old.helis.forEach(h => delete h.crew); old.people = { n: 7, reserve: 2 };
+  expect(SIM.valid(old)).toBe(true);
+  SAVE.write(old, T0); SAVE.use(st);
+  const r = SAVE.load(T0 + 1000, SIM.valid);
+  expect(r.migrated).toBe(true); expect(r.state.v).toBe(SIM_V); expect(SIM_V).toBe(3); expect(SIM.valid(r.state)).toBe(true);
+  expect(r.state.staff.length).toBe(7); expect(r.state.people).toEqual({ n: 7, reserve: 2 }); expect(r.state.helis[0].crew).toEqual([]);
+  expect(new Set(r.state.staff.map(p => p.id)).size).toBe(7);
+  const bad = JSON.parse(JSON.stringify(r.state)); bad.staff[0].d = 9; expect(SIM.valid(bad)).toBe(false);
+  expect(SIM.tick(r.state, 600).length).toBeGreaterThan(0);
 });

@@ -7,7 +7,7 @@
    **Every cost, duration and requirement goes through SIM.cost / SIM.time / SIM.need**, which apply the progression
    difficulty (PROGRESSION) — never a bare number where it is used. */
 
-const SIM_V = 2;                      // the state's schema version (SAVE migrates older ones, js/save.js)
+const SIM_V = 3;                      // the state's schema version (SAVE migrates older ones, js/save.js)
 
 /* Progression difficulty: multipliers on what is asked for — costs, durations, thresholds. Never on income. */
 const PROGRESSION = {
@@ -58,7 +58,7 @@ const SIM = {
       cells: [{ i: 0, j: 0, key: 'command', lvl: 1, job: null }],   // job: { to (level), left, total } while it is built / upgraded
       stats: { earned: 0, spent: 0, sold: { oil: 0, fuel: 0 }, built: 1, played: 0, offline: 0 },
       ext: {} };                                           // room for what later stages add (cosmetics, prestige)
-    this.opsInit(S); return S;                             // helicopters, contracts, people (js/ops.js)
+    this.opsInit(S); this.staffInit(S); return S;          // helicopters, contracts (js/ops.js), the people (js/staff.js)
   },
   /* deterministic random numbers kept in the state (mulberry32) */
   random(S) { let s = S.rng = (S.rng + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; },
@@ -73,10 +73,11 @@ const SIM = {
   best(S, field, none) { let v = none; for (const c of S.cells) { const d = DEFS[c.key][field]; if (d && c.lvl > 0 && (v === none || d[c.lvl - 1] > v)) v = d[c.lvl - 1]; } return v; },
   cap(S) { const cap = { oil: 0, fuel: 0, mat: 0 }; for (const c of S.cells) { const d = DEFS[c.key].cap; if (d && c.lvl > 0) for (const k in cap) cap[k] += d[c.lvl - 1][k]; } return cap; },
   /* per minute: what is drawn, refined, delivered */
-  rates(S) { return { oil: this.sum(S, 'oil'), refine: this.sum(S, 'refine'), mat: this.sum(S, 'mat_in') }; },
+  rates(S) { return { oil: this.sum(S, 'oil') * this.deptMul(S, 'ext'), refine: this.sum(S, 'refine'), mat: this.sum(S, 'mat_in') }; },
   limit(S) { return this.best(S, 'limit', 1); },
   offlineCap(S) { return this.best(S, 'offline', OFFLINE_H) * 3600; },
   worth(S) { return S.stats.spent; },
+  speed(S) { return this.best(S, 'speed', 1) * this.deptMul(S, 'eng'); },   // how fast jobs go: the workshop, Engineering
 
   /* ---- the progression difficulty: the only place costs, durations and thresholds are scaled ---- */
   prog(S) { return PROGRESSION[S.prog] || PROGRESSION.standard; },
@@ -102,6 +103,7 @@ const SIM = {
       if (k === 'platforms') { const v = this.need(S, need[k]); if (S.cells.filter(c => c.lvl > 0).length < v) out.push({ what: 'platforms', need: v }); }
       else if (this.level(S, k) < need[k]) out.push({ what: k, need: need[k] });
     }
+    if (lvl === 3 && S.staff) { const d = DEPT_I[DEPT_OF[key]], v = this.need(S, DEPT_GATE); if (this.deptLevel(S, d) < v) out.push({ what: 'dept', d, need: v }); }   // a third level: its department
     return out;
   },
   afford(S, c) { return S.res.money >= c.money && S.res.mat >= c.mat; },
@@ -159,14 +161,14 @@ const SIM = {
     ev = ev || [];
     while (dt > 1e-9) {
       let h = Math.min(dt, SIM_STEP);
-      const speed = this.best(S, 'speed', 1);
+      const speed = this.speed(S);
       for (const c of S.cells) if (c.job && c.job.left / speed < h) h = Math.max(c.job.left / speed, 1e-6);   // stop at the next job's end: rates change there
       h = Math.min(h, this.opsNext(S));                    // and at the next helicopter's timer / the dispatcher's beat
       this.produce(S, h);
       for (const c of S.cells) {
         if (!c.job) continue;
         c.job.left -= h * speed;
-        if (c.job.left <= 1e-6) { const was = c.lvl; c.lvl = c.job.to; c.job = null; if (!was) S.stats.built++; this.fleetSync(S); ev.push({ type: was ? 'upgraded' : 'built', i: c.i, j: c.j, key: c.key, lvl: c.lvl }); }
+        if (c.job.left <= 1e-6) { const was = c.lvl; c.lvl = c.job.to; c.job = null; if (!was) S.stats.built++; this.fleetSync(S); ev.push({ type: was ? 'upgraded' : 'built', i: c.i, j: c.j, key: c.key, lvl: c.lvl }); if (S.staff) this.staffJob(S, c.key, ev); }
       }
       S.t += h; S.stats.played += h; dt -= h;
       this.opsStep(S, h, ev, !!offline);
@@ -204,6 +206,7 @@ const SIM = {
     return !!S && typeof S === 'object' && Number.isInteger(S.v) && S.res && ['money', 'oil', 'fuel', 'mat'].every(k => Number.isFinite(S.res[k]) && S.res[k] >= 0)
       && Array.isArray(S.cells) && S.cells.length > 0 && S.cells.every(c => DEFS[c.key] && Number.isInteger(c.i) && Number.isInteger(c.j) && c.lvl >= 0 && c.lvl <= 3)
       && S.cells.some(c => c.key === 'command') && Number.isFinite(S.lastSeen) && !!PROGRESSION[S.prog] && !!S.stats && !!S.sell
-      && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people));
+      && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people))
+      && (S.v < 3 || (Array.isArray(S.staff) && !!S.hr && S.staff.every(p => DEPTS[p.d] && p.g >= 1 && p.g <= 5)));
   }
 };

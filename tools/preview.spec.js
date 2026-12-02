@@ -48,7 +48,7 @@ test('ui card', async ({ wp }) => {
 // helicopters: the four types side by side on pads, one lifting off, one coming in with a slung load, the flights card
 test('ui helis', async ({ wp }) => {
   await wp.boot({ query: '?hour=14&az=140' });
-  await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.sell.fuel = 1e9; S.res.fuel = 1e5; S.ops.auto = false; GAME.build(1, 0, 'helipad'); __t.sim(400); for (let k = 0; k < 2; k++) { S.res.mat = 1e6; GAME.upgrade(1, 0); __t.sim(8000); }
+  await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.sell.fuel = 1e9; S.res.fuel = 1e5; S.ops.auto = false; for (let k = 0; k < 3; k++) SIM.enlist(S, 1, 4); GAME.build(1, 0, 'helipad'); __t.sim(400); for (let k = 0; k < 2; k++) { S.res.mat = 1e6; GAME.upgrade(1, 0); __t.sim(8000); }
     GAME.build(0, 1, 'helipad'); __t.sim(400); S.res.money = 18400; S.res.mat = 310; S.res.fuel = 240; __t.sim(3); });
   fs.mkdirSync('test-results', { recursive: true });
   await wp.run(() => { const S = GAME.S, sup = { id: 9001, kind: 'supply', min: 1.2, fuel: 4, chance: 1, reward: { mat: 40 }, exp: 1e12 }; S.board.unshift(sup); const h = S.helis.find(h => h.type === 'medium' && h.i === 0); GAME.dispatch(h.id, 9001); h.c.ok = true;
@@ -70,4 +70,18 @@ for (const h of ['light', 'medium', 'heavy', 'attack']) test('model ' + h, async
     await page.screenshot({ path: `test-results/model-${h}-${name}.jpg`, type: 'jpeg', quality: 90 });
   }
   if (errors.length) throw new Error(errors.join('\n'));
+});
+
+// the people: a base with its quarters full, the CREW card with a department picked and a person opened, the radio feed
+test('ui crew', async ({ wp }) => {
+  await wp.boot({ query: '?hour=15&az=130' });
+  await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.res.fuel = 400; GAME.build(1, 0, 'quarters'); GAME.build(0, 1, 'helipad'); GAME.build(-1, 0, 'rig'); __t.sim(700);
+    S.res.mat = 1e6; GAME.upgrade(1, 0); __t.sim(2500); SIM.hire(S, 31, GAME.events); S.staff[1].w = 600; S.res.money = 26300; S.res.mat = 420; __t.sim(12); });
+  fs.mkdirSync('test-results', { recursive: true });
+  await wp.page.click('#crewBtn');
+  await wp.page.click('#card .row[data-d="1"]'); await wp.page.click('#card .row.man:nth-child(2)');
+  await wp.run(() => { RADIO.lines = []; RADIO.q = ['Kestrel is off in the Blackhawk — supply run.', 'Welcome aboard: Astrid Holm “Tern” — Engineering.', 'Aviation is now level 3.']; RADIO.gap = 0; for (let k = 0; k < 3; k++) { RADIO.update(0.05); RADIO.gap = 0; } });
+  await wp.snap('test-results/ui-crew.jpg');
+  await wp.page.click('#card .row[data-d="1"]'); await wp.page.click('#card [data-act="page"][data-p="1"]');
+  await wp.snap('test-results/ui-crew-roster.jpg');
 });

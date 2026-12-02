@@ -24,20 +24,20 @@ const MODULES = {
     stg(() => {
       helideck(node(g, 'helideck'), -19, hy, -19, 10.5, [[qx - 6, roof, qz - 5], [qx + 2, roof, qz - 5], [qx - 6, roof, qz + 3], [-H, Y - 1, -H + 6], [-H + 6, Y - 1, -H]]);
       stairs(d, qx + 1.5, roof, qz + 2, hy - 0.4, qz - 3, 1.2);
-    });
+    }, true);
     if (o.well !== false) {
       stg(() => derrick(node(g, 'derrick'), 11, Y, -10, 7 + lvl * 0.5, 22 + lvl * 2));
       stg(() => {
         flareBoom(node(g, 'flare'), H - 1, Y - 1.2, -H + 1, 1, -1, 32, 0.9);
         pipeRun(d, [[11, Y + 4.4, -14.6], [11, Y + 4.4, -17.6], [17.4, Y + 1.6, -17.6], [18.2, Y + 0.6, -18.2]], 0.2, PAL.yellow);   // gas to the flare
-      });
+      }, true);
     } else stg(() => { vessel(d, 10, Y, -12, 1.6, 8, PAL.white, 0); stackYard(d, 11, Y, -6, 2, 1, 2); });
     stg(() => {
       mast(g, node(g, 'mast'), qx + 5.5, roof, qz + 4.5, 9 + lvl * 4);
       if (lvl >= 2) radome(d, qx - 4.5, roof, qz + 4.5, 2.1);
       if (lvl >= 3) { tower(d, qx + 5.5, roof, qz - 4, 4, 5.5); radome(d, qx - 0.5, roof, qz + 5, 1.5); }
     });
-    stg(() => crane(g, 14.5, Y, 14.5, 22 + lvl));
+    stg(() => crane(g, 14.5, Y, 14.5, 22 + lvl), true);
     stg(() => {
       for (let i = 0; i < 2; i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
       container(d, 6.5, Y, 15, 0, 0x2f5f8a); container(d, 6.5, Y + 2.6, 15, 0, 0xa8482e); container(d, 6.6, Y, 11.6, 0.04, 0x4c7a4a);
@@ -57,8 +57,8 @@ const MODULES = {
       pipeRun(d, [[-9.5, Y + 4.4, -4.6], [-9.5, Y + 5.6, 4.5], [5.2, Y + 5.6, 4.5], [5.2, Y + 3.2, 6.2]], 0.24, PAL.pipe); });           // the mud return, over the walkways
     stg(() => { const tx = [-15.5, -10.3, -5.1, 5.1, 10.3]; for (let i = 0; i < 2 + lvl; i++) tankV(d, tx[i], Y, 15, 2.2, 4.2 + (i % 2), i % 2 ? PAL.pipe : PAL.white); });   // mud tanks
     stg(() => { flareBoom(node(g, 'flare'), H - 1, Y - 1.2, H - 1, 1, 1, 30 + lvl * 4, 0.9 + lvl * 0.25);
-      pipeRun(d, [[14, Y + 2.4, 9.5], [14, Y + 2.4, 12.2], [16.5, Y + 2.4, 12.2], [17.2, Y + 0.6, 17.2]], 0.2, PAL.yellow); });          // gas to the flare
-    if (lvl >= 2) stg(() => crane(g, -15.5, Y, 5.5, 20 + lvl * 2));
+      pipeRun(d, [[14, Y + 2.4, 9.5], [14, Y + 2.4, 12.2], [16.5, Y + 2.4, 12.2], [17.2, Y + 0.6, 17.2]], 0.2, PAL.yellow); }, true);    // gas to the flare
+    if (lvl >= 2) stg(() => crane(g, -15.5, Y, 5.5, 20 + lvl * 2), true);
     stg(() => {
       for (let k = 0; k < lvl; k++) for (let i = 0; i < 7; i++) hcyl(d, 0.13, 10, PAL.rust, 13, Y + 0.25 + k * 0.34, -18.2 + i * 0.3 + (k % 2) * 0.15, 0, 6);   // pipe deck
       if (lvl < 3) stackYard(d, 9.5, Y, -6, 2, 1, lvl); else box(d, 6, 3, 5, PAL.white, -8, Y + 1.5, 6.5);
@@ -82,7 +82,7 @@ const MODULES = {
       }
       if (lvl >= 3) { box(d, 5, 4, 5, PAL.green, 16.5, Y + 2, 6); sphereTank(d, 4.9, Y, -5.3, 2.6); }
     });
-    if (lvl >= 3) stg(() => stack(d, -17, Y, 17, 0.5, 30, 0.75));
+    if (lvl >= 3) stg(() => stack(d, -17, Y, 17, 0.5, 30, 0.75), true);
     // the rack and the lines: where each column's line ends — [the point over it, then the way down]
     stg(() => {
       for (const x of [-15, -9, -3, 3, 9, 15]) { box(d, 0.4, 5.1, 0.4, PAL.steel, x, Y + 2.55, 10.4); box(d, 0.4, 5.1, 0.4, PAL.steel, x, Y + 2.55, 14.1); box(d, 0.4, 0.4, 4.1, PAL.steel, x, Y + 5.0, 12.25); }
@@ -110,7 +110,7 @@ const MODULES = {
     if (lvl === 1) {
       stg(() => tankV(d, -10, Y, -10, 6.5, 9));
       stg(() => { tankV(d, 9, Y, -10, 5.2, 8, PAL.pipe); pipeRun(d, [[-3.5, Y + 5.2, -10], [3.8, Y + 5.2, -10]], 0.25, PAL.yellow); });   // tank to tank, overhead
-      stg(() => crane(g, 14.5, Y, 14.5, 20));
+      stg(() => crane(g, 14.5, Y, 14.5, 20), true);
       stg(() => { stackYard(d, -9.5, Y, 12, 2, 2, 2); box(d, 4, 2.8, 3, PAL.green, 16, Y + 1.4, 5); flood(16, Y + 4, 7); });               // the yard, the pump house
     } else {
       const small = lvl === 2, r = small ? 6.3 : 6.6, hh = small ? 11 : 16;
@@ -134,7 +134,7 @@ const MODULES = {
     stg(() => {
       if (lvl === 1) padMarks(d, -10.5, Y + 0.03, -10.5, 8.4, false);
       else { helideck(node(g, 'helideck'), -9, Y + 7.5, -9, 11, [[-16, Y, -16], [-3, Y, -16], [-16, Y, -3], [-3, Y, -3]]); stairs(d, -5, Y, 9.5, Y + 7.1, 1.5, 1.3); }
-    });
+    }, true);
     stg(() => { hangar(d, H - hw / 2 - 1.5, Y, H - hd / 2 - 1.5, hw, hd, 5 + lvl * 0.6); deckLine(d, H - hw / 2 - 1.5, H - hd - 1.5, H - hw / 2 - 1.5, 3, 0.3, 0xd8b020, Y + 0.02); });
     if (lvl >= 2) stg(() => tower(d, -9.5, Y, 9, 5 + lvl * 2, 5));
     stg(() => {
@@ -172,8 +172,8 @@ const MODULES = {
     const w = 12 + lvl * 1.5;
     stg(() => shed(d, -3 - w / 2, Y, -11, w, 11 + lvl, 6.5 + lvl * 0.5, PAL.sand));
     if (lvl >= 3) stg(() => shed(d, 11, Y, -12, 13, 11, 6, PAL.pipe));
-    if (lvl >= 2) stg(() => { gantry(d, -9.5, Y, 10.5, 14, 13, 8 + lvl); deckLine(d, -16.5, 4, -16.5, 17, 0.3, 0xd8b020, Y + 0.02); deckLine(d, -2.6, 4, -2.6, 17, 0.3, 0xd8b020, Y + 0.02); });
-    stg(() => crane(g, 15, Y, 15, 18 + lvl * 5, PAL.yellow));
+    if (lvl >= 2) stg(() => { gantry(d, -9.5, Y, 10.5, 14, 13, 8 + lvl); deckLine(d, -16.5, 4, -16.5, 17, 0.3, 0xd8b020, Y + 0.02); deckLine(d, -2.6, 4, -2.6, 17, 0.3, 0xd8b020, Y + 0.02); }, true);
+    stg(() => crane(g, 15, Y, 15, 18 + lvl * 5, PAL.yellow), true);
     stg(() => {
       for (let i = 0; i < 2 + lvl * 2; i++) box(d, 6 + (i % 3), 0.35, 1.2, i % 2 ? PAL.rust : PAL.steel, -9.5 + (i % 2) * 1.2, Y + 0.2 + Math.floor(i / 2) * 0.4, 6.5 + (i % 2) * 4.5);   // steel stock
       for (let i = 0; i < 5; i++) hcyl(d, 0.3, 9, PAL.rust, -10, Y + 0.35 + (i > 2 ? 0.55 : 0), 14.2 + (i % 3) * 0.65 + (i > 2 ? 0.33 : 0), 0, 8);
@@ -192,7 +192,7 @@ const MODULES = {
       for (const [sx, sz] of LAT_C) strut(d, [10 + sx * 1.2, Y + (10 + lvl * 12) * 0.6, -10 + sz * 1.2], [10 + sx * 7.5, Y, -10 + sz * 7.5], 0.05, PAL.black);   // guys
       pipeRun(d, [[hx + w / 2, Y + 3.2, -10], [3, Y + 5.2, -10], [9.4, Y + 5.2, -10]], 0.14, PAL.dark);                  // the cable way to the mast, overhead
     });
-    stg(() => dishBig(g, lvl === 1 ? -9 : 9, Y, 11, 2 + lvl * 1.1));
+    stg(() => dishBig(g, lvl === 1 ? -9 : 9, Y, 11, 2 + lvl * 1.1), true);
     if (lvl >= 3) stg(() => radome(d, -14.5, Y, 7, 3.6));
     stg(() => {
       for (let i = 0; i < lvl; i++) box(d, 2.6, 2.6, 6, PAL.white, (lvl === 1 ? 6 : -16.5) + i * 3.6, Y + 1.3, 15.5);   // equipment shelters
@@ -233,9 +233,9 @@ const MODULES = {
   /* dock: the boat landing off the +z edge, a crane over it, cargo, boats alongside */
   dock: { name: 'Dock', build(g, d, lvl) {
     const pw = 16 + lvl * 8, dd = 9 + lvl * 2, w = 12 + lvl * 1.5;
-    stg(() => pier(node(g, 'pier'), pw, dd));
+    stg(() => pier(node(g, 'pier'), pw, dd), true);
     stg(() => shed(d, -3 - w / 2, Y, -11, w, 11, 6, PAL.pipe));
-    stg(() => { crane(g, 10, Y, 15.5, 20 + lvl * 4, PAL.yellow); if (lvl >= 3) crane(g, -13, Y, 15.5, 22, PAL.orange); });
+    stg(() => { crane(g, 10, Y, 15.5, 20 + lvl * 4, PAL.yellow); if (lvl >= 3) crane(g, -13, Y, 15.5, 22, PAL.orange); }, true);
     stg(() => {
       stackYard(d, 9.6, Y, -10, 2, 1 + lvl, 1 + lvl); stackYard(d, -9, Y, 7, 2, lvl, 2);
       boat(node(g, 'boats'), -pw / 2 + 12, H - 3 + dd + 5.5, 22, 0);
@@ -258,7 +258,7 @@ const STAGE_N = {};
 function stageCount(key) {
   if (STAGE_N[key]) return STAGE_N[key];
   const g = new THREE.Group();
-  Object.assign(KIT, { root: g, flood: [], red: [], green: [], flares: [], pads: [], seed: 1, n: 0, upto: -1, work: null, boxes: null, deck: false });
+  Object.assign(KIT, { root: g, flood: [], red: [], green: [], flares: [], pads: [], seed: 1, n: 0, upto: -1, work: null, boxes: null, deck: false, bare: new Set() });
   MODULES[key].build(g, platformBase(g), 1, {});
   return STAGE_N[key] = KIT.n;
 }
@@ -267,22 +267,24 @@ function stageOf(key, job) { const n = stageCount(key); return Math.min(n - 1, M
 
 /* A platform with a module of a level on it. Its dynamic nodes are found by name; its lights are its own
    (disposePlatform takes them out of NAV_MATS again). o: { seed (its cell's: the same look every time), upto (a
-   platform under construction: stages 0..upto, the last in scaffolding, the works barge alongside), works (an upgrade
-   under way: the standing model with its two biggest structures in scaffolding and the barge), well } */
+   platform under construction: stages 0..upto, the last in scaffolding; a works barge alongside until the deck is on, then two tower cranes), works (an upgrade
+   under way: the standing model with its two biggest structures in scaffolding and the tower cranes), well } */
 function buildPlatform(key, lvl, o) {
   o = o || {};
   const g = new THREE.Group(), nav0 = NAV_MATS.length, site = o.upto != null;
-  Object.assign(KIT, { root: g, flood: [], red: [], green: [], flares: [], pads: [], seed: (o.seed | 0) || 1, n: 0, upto: site ? o.upto : Infinity, work: null, boxes: o.works ? [] : null, deck: false });
+  Object.assign(KIT, { root: g, flood: [], red: [], green: [], flares: [], pads: [], seed: (o.seed | 0) || 1, n: 0, upto: site ? o.upto : Infinity, work: null, boxes: o.works ? [] : null, deck: false, bare: new Set() });
   const deck = platformBase(g);
   MODULES[key].build(g, deck, lvl, o);
   const stages = KIT.n; kseed(KIT.seed + 99991);
   if (site || o.works) {
     const sc = node(g, 'works');
     // scaffolding goes round one structure, not round a stage that is spread over the deck (a yard, a pipe rack)
-    const one = (b, k) => { b.getSize(_vs); return k <= 2 || (_vs.x < 24 && _vs.z < 24 && _vs.x * _vs.z < 420); };
+    const one = (b, k) => { b.getSize(_vs); return !KIT.bare.has(k) && (k <= 2 || (_vs.x < 24 && _vs.z < 24 && _vs.x * _vs.z < 420)); };
     if (site && KIT.work && o.upto > 0 && one(KIT.work, o.upto)) scaffold(sc, KIT.work);
     if (o.works) for (const b of KIT.boxes.filter(b => b.k > 2 && one(b.box, b.k) && b.box.max.y - Math.max(b.box.min.y, MAIN_Y) > 4).sort((a, b) => vol(b.box) - vol(a.box)).slice(0, 2)) scaffold(sc, b.box);
-    barge(g, -36, 34, 0.5);
+    // the works: a barge with its crane until the main deck is on, then tower cranes standing off two of its edges
+    if (site && o.upto <= 2) barge(g, -36, 34, 0.5);
+    else { const top = Y + (o.works ? 54 : 44); towerCrane(g, H + 1.7, 12, top); towerCrane(g, 12, -H - 1.7, top - 6); }
   }
   navLights(g, KIT.flood, null, 3.0);
   if (KIT.green.length) navLights(g, KIT.green, null, 1.3);

@@ -16,16 +16,17 @@ test('a platform goes up stage by stage, becomes its module, and an upgrade puts
   const seen = [];
   for (let t = 0; t < r.time - 1; t += r.time / 40) {
     await wp.sim(r.time / 40);
-    const s = await wp.run(() => { const P = PLATFORMS.find(p => p.i === 1); return { stage: P.stage, deck: P.deck, bridges: BRIDGES.length, scaf: !!P.group.getObjectByName('ship') }; });
+    const s = await wp.run(() => { const P = PLATFORMS.find(p => p.i === 1); return { stage: P.stage, deck: P.deck, bridges: BRIDGES.length, barge: !!P.group.getObjectByName('ship'), towers: P.group.children.filter(c => c.name === 'crane' && c.position.y > MAIN_Y + 30).length }; });
     if (s.stage == null) break;
     if (seen[seen.length - 1] !== s.stage) seen.push(s.stage);
     expect(s.bridges, 'a gangway once the deck is on').toBe(s.stage >= 2 ? 1 : 0);
-    expect(s.scaf, 'the works barge is alongside').toBe(true);
+    expect(s.barge, 'the works barge is alongside until the deck is on').toBe(s.stage <= 2);
+    expect(s.towers, 'then two tower cranes').toBe(s.stage <= 2 ? 0 : 2);
   }
   expect(seen).toEqual([...Array(n).keys()].slice(seen[0]));
   await wp.sim(r.time / 20 + 2);
   expect(await wp.run(view)).toEqual(['0,0:command1', '1,0:rig1']);
-  expect(await wp.run(() => ({ ev: GAME.events.map(e => e.type), ship: !!PLATFORMS.find(p => p.i === 1).group.getObjectByName('ship') }))).toEqual({ ev: ['built'], ship: false });
+  expect(await wp.run(() => { const g = PLATFORMS.find(p => p.i === 1).group; return { ev: GAME.events.map(e => e.type), ship: !!g.getObjectByName('ship'), towers: g.children.filter(c => c.name === 'crane' && c.position.y > MAIN_Y + 30).length }; })).toEqual({ ev: ['built'], ship: false, towers: 0 });
   const u = await wp.run(() => GAME.upgrade(1, 0));
   expect(await wp.run(view), 'the old model stands, with works on it').toEqual(['0,0:command1', '1,0:rig1+works']);
   await wp.sim(u.time + 2);

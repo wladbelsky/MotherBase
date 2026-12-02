@@ -10,7 +10,7 @@ const DECK_HALF = 20, MAIN_Y = 24, CELLAR_Y = 17, GRID = 76;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], GATE_W = 3.2, AISLE = 4;   // a platform's sides (+x, −x, +z, −z); the gangway's gate; the walkways' width
 /* lifeboat stations along a side, clear of the gangway that may land in its middle */
 const BOAT_Z = [6.8, 15.2, -6.8, -15.2];
-const KIT = { root: null, flood: [], red: [], green: [], flares: [], pads: [], seed: 1, n: 0, upto: Infinity, work: null, boxes: null, deck: false };
+const KIT = { root: null, flood: [], red: [], green: [], flares: [], pads: [], seed: 1, n: 0, upto: Infinity, work: null, boxes: null, deck: false, bare: new Set() };
 /* The kit's own random numbers (mulberry32): a platform is seeded by its cell and every building stage by its
    number, so a platform looks the same every time it is rebuilt — at each stage of its building, after a reload. */
 let K_RNG = 1;
@@ -21,8 +21,8 @@ const krandi = (a, b) => Math.floor(krand(a, b + 1)), kpick = arr => arr[Math.fl
    stg(() => { … }), in the order they are built. KIT.upto = k builds stages 0..k only (a platform under
    construction; KIT.work is then the box of stage k, for its scaffolding); KIT.boxes collects every stage's box. */
 const _stgBox = new THREE.Box3();
-function stg(fn) {
-  const k = KIT.n++; kseed(KIT.seed + k * 7919);
+function stg(fn, bare) {   // bare: a part that hangs out over the sea or is a frame itself (a helideck, a crane, a flare boom): no scaffolding
+  const k = KIT.n++; kseed(KIT.seed + k * 7919); if (bare) KIT.bare.add(k);
   if (k > KIT.upto) return;
   const want = k === KIT.upto || KIT.boxes; if (want) TRACK = [];
   fn();
@@ -440,4 +440,21 @@ function barge(root, x, z, rot) {
   for (const s of [-1, 1]) cyl(g, 0.6, 0.6, 3.0, 8, PAL.black, s * 9, 0.4, 5.9);                       // fenders
   crane(g, -2, 2.0, -1.5, 34, PAL.yellow);
   navLights(g, [[-11, 6.4, -2.6, 0xfff0d0], [13.5, 2.6, 4, 0x40ff60], [13.5, 2.6, -4, 0xff3020]], null, 1.8);
+}
+/* A tower crane standing outboard of a deck edge at (x, z), its jib at height top: the mast is static (braced to
+   both decks), the node 'crane' (dynamic) slews — jib, counter-jib, trolley and hook. Building works on a platform
+   that has its deck. */
+function towerCrane(root, x, z, top) {
+  const y0 = CELLAR_Y - 3, s = node(root, 'tower'), ix = Math.abs(x) > Math.abs(z) ? -Math.sign(x) : 0, iz = ix ? 0 : -Math.sign(z);
+  lattice(s, [x, y0, z], [x, top, z], 2.0, 2.0, PAL.yellow, Math.round((top - y0) / 3.2), 0.1);
+  for (const y of [CELLAR_Y - 1, MAIN_Y - 1, MAIN_Y + 9]) for (const e of [-1, 1]) strut(s, [x, y, z], [x + ix * 3.4 + iz * e * 2.5, Math.min(y, MAIN_Y - 0.6), z + iz * 3.4 + ix * e * 2.5], 0.14, PAL.yellow);
+  const c = node(root, 'crane', x, top, z, true);
+  cyl(c, 1.3, 1.3, 0.7, 10, PAL.dark, 0, 0.35, 0); box(c, 2.0, 2.0, 1.6, PAL.white, 1.0, 1.7, 1.3); box(c, 1.0, 1.0, 1.62, PAL.glass, 1.6, 1.9, 1.3);
+  lattice(c, [0, 0.7, 0], [0, 7.5, 0], 1.6, 0.4, PAL.yellow, 3, 0.09);                                  // the top
+  lattice(c, [1.2, 1.6, 0], [30, 1.6, 0], 1.3, 1.0, PAL.yellow, 12, 0.08); lattice(c, [-1.2, 1.6, 0], [-10, 1.6, 0], 1.3, 1.3, PAL.yellow, 4, 0.08);
+  box(c, 3, 1.6, 1.8, PAL.dark, -8.5, 0.9, 0);                                                           // counterweight
+  strut(c, [0, 7.5, 0], [20, 2.2, 0], 0.05, PAL.black); strut(c, [0, 7.5, 0], [-9, 2.2, 0], 0.05, PAL.black);
+  const tr = 12 + krand(0, 14), drop = 10 + krand(0, 8); box(c, 1.4, 0.5, 1.2, PAL.dark, tr, 0.8, 0); strut(c, [tr, 0.6, 0], [tr, -drop, 0], 0.045, PAL.black); box(c, 0.7, 1.0, 0.5, PAL.yellow, tr, -drop - 0.5, 0);
+  navLights(c, [[30, 2.6, 0, 0xff3020], [0, 8, 0, 0xff3020]], null, 2.2, { day: true });
+  c.rotation.y = krand(0, TAU);
 }

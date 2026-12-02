@@ -301,13 +301,15 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **Building stages**: the builders wrap each thing that goes up as one step in `stg(() => { … })` — the jacket,
   the cellar deck, the main deck (`platformBase`), then each structure of the module, big ones first, the yard last.
   `buildPlatform(key, 1, { upto: k })` is the same build stopped after stage k, stage k wrapped in `scaffold` (round
-  its measured box; not round a stage spread over the deck) and the works `barge` (a `ship` with a `crane`)
-  alongside. **A new structure in a module goes into a `stg` of its own**; what stages share is declared outside them.
+  its measured box; not round a stage spread over the deck, and not round a part marked bare — `stg(fn, true)`: what
+  hangs over the sea or is a frame itself, a helideck, a crane, a flare boom, a pier). The works: a `barge` (a `ship`
+  with a `crane`) alongside until the main deck is on, then two `towerCrane`s standing off its edges (the user,
+  2026-12-02: no barge at the late stages, cranes on the platform, no scaffolding on overhanging parts). **A new structure in a module goes into a `stg` of its own**; what stages share is declared outside them.
 - The stage follows the job's time: `stageOf(key, job)` = its progress × `stageCount(key)`. Nothing about it is
   stored, so a reload or time away lands on the right stage. `GAME.step` re-syncs when `staged()` says a site moved
   on (no event for it). A gangway appears once both ends have a deck (`P.deck`).
 - An upgrade: the standing model keeps working, with scaffolding round its two biggest single structures and the
-  barge (`{ works: true }`), then the new level's model replaces it.
+  tower cranes (`{ works: true }`), then the new level's model replaces it.
 - **The kit never calls `Math.random`**: `krand` / `krandi` / `kpick` (a seeded stream: the platform's cell, re-seeded
   per stage), so a platform looks the same at every stage and after every reload (tested).
 - The interface (`js/ui.js`) keeps no game state: it reads `GAME.S` through `SIM` and acts through `GAME`. A click
@@ -353,7 +355,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=7`.
+  (WE's CEF caches aggressively). Current: `v=8`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

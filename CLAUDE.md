@@ -439,7 +439,10 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   arrowhead of a chest over a narrow waist, a wedge head with a lit visor, swept fins, blade forearms, knee spikes,
   spearhead feet, a few lit cyan lines (`fGlow`). Its colours are its own (`FRAME_PAL`), not the base's paint.
   Model space has its origin on the seabed: it stands ~55 m, wades with the sea at its knees (`FRAME_SEA` 14 m),
-  ~41 m over the water. 1300 triangles, 23 meshes. A tree of
+  ~41 m over the water. **Third pass** (the user: the chest jutted too far; a missile launcher behind the shoulder;
+  more polish and detail; the corners eased): a flat chest cut at its corners (`fPlateX`), plates bevelled inside
+  their outline, a six-tube pod on an arm behind the left shoulder (the node `pod`), skirts, rams, panel lines,
+  louvres, a ridge down the spine. 4200 triangles, 24 meshes. A tree of
   dynamic joints; `FRAME.pose(F, kind, t)` is pure (the same t, the same pose) and returns the root's `{ x, y,
   jets }`. **walk**: a 7 s stride, ~5.6 m/s, the lower foot always on the bottom (the pelvis height is solved from
   the legs). **duck**: wades up, goes down to its chest with the hull leaning forward and its arms out ahead,

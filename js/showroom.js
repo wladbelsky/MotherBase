@@ -27,7 +27,7 @@ function showBuild() {
   showUI();
 }
 function showCamera() {
-  const w = innerWidth, h = innerHeight, vh = SHOW.frame ? (SHOW.gang.visible ? 150 : 78) : SHOW.heli ? 30 : 120, y = SHOW.frame ? 22 : SHOW.heli ? 2.6 : 20, a = SHOW.az * DEG, el = { iso: 35.264, side: 0, front: 0, top: 89.9 }[SHOW.view] * DEG;
+  const w = innerWidth, h = innerHeight, vh = SHOW.frame ? (SHOW.gang.visible ? 150 : 62) : SHOW.heli ? 30 : 120, y = SHOW.frame ? 22 : SHOW.heli ? 2.6 : 20, a = SHOW.az * DEG, el = { iso: 35.264, side: 0, front: 0, top: 89.9 }[SHOW.view] * DEG;
   const az = SHOW.view === 'side' ? 90 * DEG : SHOW.view === 'front' ? 0 : a;
   Object.assign(camera, { left: -vh * w / h / 2, right: vh * w / h / 2, top: vh / 2, bottom: -vh / 2 }); camera.updateProjectionMatrix();
   camera.position.set(Math.cos(el) * Math.cos(az) * 400, y + Math.sin(el) * 400, Math.cos(el) * Math.sin(az) * 400); camera.lookAt(0, y, 0);

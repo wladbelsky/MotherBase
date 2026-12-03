@@ -543,3 +543,12 @@ test('in Wallpaper Engine a card too tall is paged: every row is on some page, t
   // a card that fits has no pager
   await page.setViewportSize({ width: 1280, height: 1100 }); await wp.run(() => { resize(); UI.close(); UI.open({ type: 'platform', i: 0, j: 0 }, 300, 300); }); expect(await wp.run(() => !!document.querySelector('#card .pager'))).toBe(false);
 });
+
+test('in a browser a card never lies on the bottom buttons: the build list and the command platform\'s card on a tall phone end over them; the one that does not fit scrolls', async ({ wp, page }) => {
+  await wp.boot({ we: false }); await page.setViewportSize({ width: 390, height: 844 });
+  for (const card of [{ type: 'site', i: 1, j: 0 }, { type: 'platform', i: 0, j: 0 }]) {
+    const a = await wp.run(card => { resize(); UI.refresh(); UI.open(card, 200, 700); const e = document.getElementById('card'), r = e.getBoundingClientRect(), tops = ['btns', 'view'].map(id => document.getElementById(id).getBoundingClientRect().top);
+      return { type: UI.card && UI.card.type, bottom: Math.round(r.bottom), over: Math.round(Math.min(...tops)), top: Math.round(r.top), bar: Math.round(document.getElementById('bar').getBoundingClientRect().bottom), scrolls: e.scrollHeight > e.clientHeight + 20 }; }, card);
+    expect(a.bottom, JSON.stringify(a)).toBeLessThanOrEqual(a.over); expect(a.top, JSON.stringify(a)).toBeGreaterThanOrEqual(a.bar); if (card.type === 'platform') expect(a.scrolls, JSON.stringify(a)).toBe(true);
+  }
+});

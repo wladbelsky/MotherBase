@@ -305,8 +305,8 @@ const UI = {
   /* the room a docked card has: under the bar (three or four rows of it on a phone), over the buttons (two rows of them there); low: the taskbar's room, Wallpaper Engine only */
   room() { const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, b = this.el.bar, r = this.el.hud.getBoundingClientRect();   // w, h, x, y: the interface's own box — the window less a phone's safe area (cards are placed in it)
     return { top: narrow ? Math.max(100, b.offsetTop + b.offsetHeight + 4) : 44, up: (narrow ? 118 : 64) + low, w: r.width || innerWidth, h: r.height || innerHeight, x: r.left, y: r.top }; },
-  /* how tall a card may be: docked ones between the bar and the buttons, the others down to the window's foot */
-  tall(c) { const R = this.room(), docked = ['settings', 'save', 'ops', 'crew', 'paint'].includes(c.type); return Math.max(160, R.h - R.top - (docked ? R.up : (CFG.we ? CFG.hudBottom : 0) + 8)); },
+  /* how tall a card may be: between the bar and the buttons; in Wallpaper Engine one opened on the scene may go down to the taskbar's strip */
+  tall(c) { const R = this.room(), docked = ['settings', 'save', 'ops', 'crew', 'paint'].includes(c.type); return Math.max(160, R.h - R.top - (docked || !CFG.we ? R.up : CFG.hudBottom + 8)); },   // in a browser every card keeps over the buttons (the user, 2026-12-03: a platform's card lay on them on a phone, and the build list, reaching the foot, had nothing to scroll)
   /* A card taller than its room (the user, 2026-12-03: the build list and the command platform's card ran off a
      phone's screen). In a browser it scrolls (a finger, a wheel: `body.web #card`, its height capped here). Wallpaper
      Engine passes neither, so there it is cut into pages: its rows (the children of its lists, and what stands between
@@ -326,7 +326,7 @@ const UI = {
     const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, { top, up, w: W, h: H, x: ox, y: oy } = this.room(); x -= ox; y -= oy;
     if (this.card.type === 'settings' || this.card.type === 'save') { e.style.left = Math.max(6, W - w - (narrow ? 6 : 18)) + 'px'; e.style.top = Math.max(top, H - h - up) + 'px'; return; }   // over its button, at the right
     if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = (narrow ? 6 : 18) + 'px'; e.style.top = Math.max(top, H - h - up) + 'px'; return; }   // docked over its button, never on top of it
-    e.style.left = clamp(x + 18, 6, Math.max(6, W - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, top, Math.max(top, H - h - low - 8)) + 'px';
+    e.style.left = clamp(x + 18, 6, Math.max(6, W - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, top, Math.max(top, H - h - (CFG.we ? low + 8 : up))) + 'px';
   },
   draw() {
     const S = GAME.S, c = this.card, e = this.el.card; let h = '', shrink = null;   // shrink: how this card can be made a step shorter when it does not fit its room (true: done)

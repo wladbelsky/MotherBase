@@ -10,7 +10,7 @@ const GIVES = {
   oil: v => `+${v} oil / min`, refine: v => `refines ${v} oil / min`, cap: v => `stores ${fmt(v.oil)} oil · ${fmt(v.fuel)} fuel · ${fmt(v.mat)} materials`,
   limit: v => `up to ${v} platforms`, bays: v => `bases ${v} ${v === 1 ? 'helicopter' : 'helicopters'}`, staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
   discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
-  guard: v => `defence ${v}`, guard0: v => `defence ${v}: a gun and a patrol boat`, boats: v => `${v} patrol ${v === 1 ? 'boat' : 'boats'} out`, drones: v => `${v} drones up`, frame: v => `the Iron Frame: defence +${v}`, glory: v => `+${v} base rating`, mat_in: v => `+${v} materials / min by ship`, hold: v => `the ship takes ${fmt(v)} oil`
+  guard: v => `defence ${v}`, guard0: v => `defence ${v}: a gun and a patrol boat`, boats: v => `${v} patrol ${v === 1 ? 'boat' : 'boats'} out`, drones: v => `${v} drones up`, frame: v => `the Iron Frame: defence +${v}`, glory: v => `+${v} base rating`, mat_in: v => `+${v} materials / min by ship`, hold: v => `sells up to ${fmt(v)} oil to the ship at +${Math.round((SHIP_PREMIUM - 1) * 100)} %`
 };
 const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one may stand', busy: 'Work in progress', max: 'Top level', down: 'Out of action', alert: 'Standing by for the raid', empty: '', unknown: '' };
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }

@@ -405,7 +405,12 @@ function updatePlatform(dt) {
     for (const r of P.radars) r.rotation.y += dt * (r.userData.spin || 1.6);
     for (const c of P.cranes) if (!c.busy) slew(c, dt, 0.09, 0.3, 1.4, 6, 22);   // busy: GUARDS is working it (a boat on its hook)
     for (const d of P.dishes) slew(d, dt, 0.05, 0.2, 1.0, 20, 60);
-    for (const t of P.turrets) { slew(t, dt, 0.35, 0.4, 2.2, 5, 18); t.gun.rotation.z = 0.2 + 0.15 * Math.sin(T * 0.21 + t.yaw); }
+    for (const t of P.turrets) {   // following the raider RAID.volley gave it, at TURRET_SLEW — never a jump; with none, the slow idle sweep
+      let el = 0.2 + 0.15 * Math.sin(T * 0.21 + (t.ph != null ? t.ph : (t.ph = t.yaw)));
+      if (t.hold > 0 && t.track && (t.track.st === 'in' || t.track.st === 'orbit')) { t.hold -= dt; const p = t.track.g.position, dx = p.x - (P.group.position.x + t.node.position.x), dz = p.z - (P.group.position.z + t.node.position.z);
+        t.yaw += clamp(angleWrap(Math.atan2(-dz, dx) - t.yaw), -TURRET_SLEW * dt, TURRET_SLEW * dt); t.node.rotation.y = t.yaw; t.tgt = t.yaw; t.wait = 4; el = clamp(Math.atan2(p.y - t.node.position.y - 1.4, Math.hypot(dx, dz)), 0.03, 1.1); }
+      else { t.track = null; slew(t, dt, 0.35, 0.4, 2.2, 5, 18); }
+      t.el = t.el == null ? el : t.el + (el - t.el) * Math.min(1, dt * 3); t.gun.rotation.z = t.el; }
     for (const s of P.ships) {   // moored boats ride the sea: heave, a little pitch and roll from the slope under them
       const n = s.node, q = P.turn(n.position.x, n.position.z), x = P.group.position.x + q[0], z = P.group.position.z + q[1], h = waveH(x, z);
       n.position.y = h * 0.85; n.rotation.set(clamp((waveH(x, z + 4) - h) / 4, -0.3, 0.3) * 0.7, s.yaw, clamp((h - waveH(x + 4, z)) / 4, -0.3, 0.3) * 0.7);

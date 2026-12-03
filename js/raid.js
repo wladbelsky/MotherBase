@@ -11,6 +11,7 @@
    Everything is pooled: the raiders are built once in init, nothing is made per wave. */
 /* RAID_MANY: raiders on the screen for each the game counts; RAID_SELF: a raid by itself (a browser's AUTO RAIDS): s to the first, between two, the length of one */
 const RAID_FIRST = [8, 15], RAID_NEXT = [240, 480], RAID_LEN = 52, RAID_QUIET = 20, RAID_MANY = 2, RAID_SELF = { first: [8, 25], calm: [150, 420], on: [70, 160] }, RAID_PAINT = { C: 0x3a3230, C2: 0x2b2524, T: 0xb5412d };
+const TURRET_SLEW = 2.4, TURRET_HOLD = 2.5;   // rad/s a turret turns after its target; s it keeps following one after it was last given it
 const DOOR_REACH = 230;   // m a door gunner reaches
 const RAIDERS = {
   boat:  { speed: 17, y: 0,  hp: 5, ring: [66, 96],  n: 10 },
@@ -338,7 +339,8 @@ const RAID = {
     for (const { P, t } of this.guns()) {
       _rp.set(P.group.position.x + t.node.position.x, t.node.position.y + 1.4, P.group.position.z + t.node.position.z);
       let e = null, bd = 320 * 320; for (const x of live) { const d = x.g.position.distanceToSquared(_rp); if (d < bd) { bd = d; e = x; } } if (!e) continue;
-      const yaw = Math.atan2(-(e.g.position.z - _rp.z), e.g.position.x - _rp.x); t.node.rotation.y = t.yaw = t.tgt = yaw; t.wait = 4;
+      const yaw = Math.atan2(-(e.g.position.z - _rp.z), e.g.position.x - _rp.x); t.track = e; t.hold = TURRET_HOLD;   // it is laid on by turning (updatePlatform), not by a jump (the user, 2026-12-03)
+      if (Math.abs(angleWrap(yaw - t.yaw)) > 0.35) continue;                                                             // not round yet: it fires once it bears
       _rv.copy(e.g.position).setY(e.g.position.y + 1.5).sub(_rp); const d = _rv.length(); _rv.multiplyScalar(1 / d); _rp.addScaledVector(_rv, 5);
       for (let n = 0; n < 2 + (k > 1.6 ? 1 : 0); n++) { _rq.copy(_rv).multiplyScalar(300); _rq.x += rand(-6, 6); _rq.y += rand(-4, 4); _rq.z += rand(-6, 6); FX.tracers.spawn(_rp, _rq, { life: d / 300, len: 7, w: 0.3, color: 0xffd070 }); }
       FX.flame.spawn(_rp, { s0: 2.2, s1: 0.5, life: 0.09, a0: 0.9, color: 0xffd9a0 });

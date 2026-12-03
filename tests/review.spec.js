@@ -511,3 +511,13 @@ test('door guns: the Blackhawk and the Chinook carry them, and fire on a raider 
     return { type: V.type, ph: V.ph, parked, near, far }; });
   expect(r).toEqual({ type: 'light', ph: 'depart', parked: 0, near: 2, far: 2 });
 });
+
+test('a turret turns after its raider at a steady rate, never in a jump, and fires once it bears', async ({ wp }) => {
+  await wp.boot({ query: '?raids=cosmetic' }); await wp.sim(0.5);
+  const r = await wp.run(() => { const P = PLATFORMS[0], t = P.turrets[0], e = RAID.pool[0], tx = P.group.position.x + t.node.position.x, tz = P.group.position.z + t.node.position.z; RAID.phase = 'wave'; RAID.inFrame = () => [e]; RAID.gunships = () => {}; GUARDS.fire = () => {};
+    Object.assign(e, { st: 'orbit', hp: 99 }); e.g.visible = true; const a = t.yaw + 2.6; e.g.position.set(tx + Math.cos(a) * 120, 120, tz - Math.sin(a) * 120);
+    const s0 = RAID.stats.shots; let maxStep = 0, first = -1, prev = t.yaw, el0 = t.gun.rotation.z;
+    for (let k = 0; k < 40; k++) { RAID.volley(1); __t.sim(0.05); maxStep = Math.max(maxStep, Math.abs(angleWrap(t.yaw - prev))); prev = t.yaw; if (first < 0 && RAID.stats.shots > s0) first = k; }
+    return { maxStep, first, off: Math.abs(angleWrap(a - t.yaw)), el: t.gun.rotation.z > el0, shots: RAID.stats.shots - s0 }; });
+  expect(r.maxStep, 'no more than its rate in a step').toBeLessThan(0.13); expect(r.first, 'not before it has come round').toBeGreaterThan(10); expect(r.off).toBeLessThan(0.05); expect(r.shots).toBeGreaterThan(3); expect(r.el, 'the barrel up to it').toBe(true);
+});

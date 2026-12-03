@@ -443,6 +443,24 @@ function boat(p, x, z, L, rot) {
   container(g, -L * 0.2, 2.0, 0, 0, kpick(BOX_COLS)); container(g, -L * 0.2 - 1.2, 4.6, 0, 0, kpick(BOX_COLS), 3.0);   // the short one on top of the long one: side by side they ran into each other and their roofs flickered (the user, 2026-12-03)
   navLights(g, [[L * 0.18, 10.2, 0, 0xfff0d0], [L * 0.3, 3.2, b * 0.8, 0x40ff60], [L * 0.3, 3.2, -b * 0.8, 0xff3020]], null, 1.8);
 }
+/* The submarine: L long along x, awash (its node `sub` is dynamic — it rides the sea, and dives). A round hull with a
+   blunt bow and a tapered stern, a casing deck, a sail with its planes and masts, a cross of fins, launch hatches
+   forward of the sail. Our own boat: no class, no pennant. */
+function submarine(root, x, z, L) {
+  const s = node(root, 'sub', x, 0, z, true), r = L * 0.062, hy = -r * 0.35, dk = hy + r * 0.94;
+  hcyl(s, r, L * 0.7, PAL.black, 0, hy, 0, 0, 14); ball(s, r, PAL.black, L * 0.35, hy, 0);
+  cyl(s, r * 0.14, r, L * 0.26, 14, PAL.black, -L * 0.48, hy, 0).rotation.z = Math.PI / 2;                   // the stern cone: its point aft
+  box(s, L * 0.62, 0.3, r * 0.95, PAL.dark, L * 0.01, dk, 0);                                                // the casing
+  prism(s, [[-L * 0.03, 0], [L * 0.0, -0.95], [L * 0.1, -0.95], [L * 0.135, 0], [L * 0.1, 0.95], [L * 0.0, 0.95]], dk, 4.4, PAL.black);
+  box(s, 1.5, 0.18, 6.6, PAL.black, L * 0.07, dk + 2.9, 0); box(s, L * 0.1, 0.5, 1.5, WIN_LIT, L * 0.06, dk + 3.9, 0);
+  strut(s, [L * 0.05, dk + 4.4, 0.2], [L * 0.05, dk + 7.2, 0.2], 0.08, PAL.steel); strut(s, [L * 0.08, dk + 4.4, -0.25], [L * 0.08, dk + 6.2, -0.25], 0.11, PAL.steel);
+  box(s, 2.4, 3.6, 0.22, PAL.black, -L * 0.5, hy + 1.6, 0); box(s, 2.4, 2.6, 0.22, PAL.black, -L * 0.5, hy - 1.4, 0); box(s, 2.0, 0.2, 6.0, PAL.black, -L * 0.5, hy, 0);   // rudders, stern planes
+  for (let i = 0; i < 6; i++) for (const zz of [-0.62, 0.62]) box(s, 0.95, 0.1, 0.95, PAL.steel, L * 0.17 + i * 1.3, dk + 0.2, zz);   // launch hatches, two rows
+  box(s, 0.5, 0.06, r * 0.95, PAL.orange, -L * 0.18, dk + 0.18, 0); cyl(s, 0.5, 0.5, 0.12, 10, PAL.white, -L * 0.24, dk + 0.2, 0);
+  for (const xx of [-L * 0.2, L * 0.22]) cyl(s, 0.16, 0.2, 0.5, 6, PAL.steel, xx, dk + 0.4, r * 0.4);        // bollards for her lines
+  navLights(s, [[L * 0.05, dk + 7.3, 0.2, 0xfff0d0]], null, 1.6);
+  s.userData.hatch = [L * 0.2, dk + 0.4];                                                                    // where her missiles come out: x along her, y
+}
 /* A boat landing: a low deck w along x, d out from the platform's +z edge, on piles, with fenders and stairs up */
 function pier(p, w, d) {
   const y = 5.5, z0 = DECK_HALF - 3, zc = z0 + d / 2;

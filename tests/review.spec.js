@@ -619,3 +619,47 @@ test('a long pause with the music gone: the raid is simply over on coming back',
   await wp.run(() => { AUD.demo = 0; GAME.step(0.05, Date.now() + 3600e3 * 2); }); await wp.sim(2.5);
   expect(await wp.run(() => [RAID.phase, GAME.S.raid.alert, RAID.list.length])).toEqual(['calm', false, 0]);
 });
+
+test('one-only platforms leave the build list once they stand; an attack helicopter kept for a raid says so in FLIGHTS', async ({ wp }) => {
+  await wp.boot();
+  const list = () => wp.run(() => { UI.open({ type: 'site', i: 0, j: -3 }); return [...document.querySelectorAll('#card .row b')].map(b => b.textContent); });
+  await wp.run(() => { const S = GAME.S; SIM.at(S, 0, 0).lvl = 3; S.saga.step = 1; S.res.money = 1e9; S.res.mat = 1e9; for (const k of ['hunt', 'lift', 'names']) SIM.chain(S, k, true).step = 9; for (let d = 0; d < 6; d++) for (let k = 0; k < 6; k++) SIM.enlist(S, d, 5);
+    for (let k = 0; k < 18; k++) S.cells.push({ i: 4 + k, j: 9, key: k === 0 ? 'workshop' : 'rig', lvl: 2, job: null }); S.cells.push({ i: 0, j: -2, key: 'rig', lvl: 1, job: null }); GAME.sync(); });
+  const a = await list(); for (const n of ['Memorial', 'Space elevator', 'Submarine pen', 'Iron Frame bay']) expect(a, n).toContain(n);
+  await wp.run(() => { const S = GAME.S; S.cells.push({ i: 30, j: 0, key: 'elevator', lvl: 1, job: null }, { i: 32, j: 0, key: 'framebay', lvl: 1, job: null }); });
+  const b = await list(); expect(b).not.toContain('Space elevator'); expect(b).not.toContain('Iron Frame bay'); expect(b).toContain('Memorial'); expect(b).toContain('Submarine pen');
+  // the Viper under an alert
+  const t = await wp.run(() => { const S = GAME.S; S.helis.push({ id: 99, type: 'attack', st: 'ready', t: 0, i: 0, j: 0 }); S.board.push({ id: 9999, kind: 'combat', min: 10, fuel: 10, chance: 0.9, reward: { money: 500 }, exp: 1e15 }); SIM.raidAlert(S, true); UI.open({ type: 'ops' }, 150, 400);
+    return { txt: document.getElementById('card').textContent, off: document.querySelector('#card [data-cid="9999"]').disabled }; });
+  expect(t.txt).toContain('standing by for the raid'); expect(t.txt).toContain('held for the raid'); expect(t.off).toBe(true);
+});
+
+test('raiders curve onto their ring and off it, never a turn on the spot; one shot down keeps its way on; the submarine goes under and fires; the prize boat patrols', async ({ wp }) => {
+  await wp.boot({ query: '?demo=124&raids=cosmetic&zoom=60' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.stats.spent = 4e6; SIM.at(S, 0, 0).lvl = 3; S.cells.push({ i: 1, j: 0, key: 'subpen', lvl: 2, job: null }, { i: -1, j: 0, key: 'defence', lvl: 3, job: null }); SIM.chain(S, 'flag', true).step = 4; GAME.sync(); SIM.repelChance = () => 1; window.__hurt = RAID.hurt; RAID.hurt = () => {}; });
+  await wp.sim(2); expect(await wp.run(() => [GUARDS.list.some(u => u.prize), PLATFORMS.find(P => P.key === 'subpen').ships.filter(s => s.sub).length])).toEqual([true, 1]);
+  for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
+  const r = await wp.run(() => { let worst = 0, name = ''; const last = new Map();
+    for (let n = 0; n < 900; n++) { __t.sim(0.05); for (const e of RAID.list) { if (e.st !== 'in' && e.st !== 'orbit' && e.st !== 'out') { last.delete(e); continue; } if (e.kind === 'boat') continue;
+      const h = Math.atan2(e.wz || 0, e.wx || 0), p = last.get(e); if (p != null) { const d = Math.abs(angleWrap(h - p)) / 0.05; if (d > worst) { worst = d; name = e.kind + ' ' + e.st; } } last.set(e, h); } }
+    const sub = PLATFORMS.find(P => P.key === 'subpen').ships.find(s => s.sub); return { worst, name, dive: sub.dive, y: sub.node.position.y, shots: RAID.stats.shots, n: RAID.list.length }; });
+  expect(r.n).toBeGreaterThan(0); expect(r.worst, 'rad/s of its course at the worst: ' + r.name).toBeLessThan(1.6);
+  expect(r.dive, 'under for the raid').toBe(1); expect(r.y).toBeLessThan(-6);
+  const f = await wp.run(() => { const m0 = RAID.missiles.length; RAID.missiles.length = 0; RAID.subFire(); return RAID.missiles.length; }); expect(f, 'a missile up out of the water').toBe(1);
+  // shot down: it goes on the way it was going
+  const k = await wp.run(() => { const e = RAID.alive().find(e => e.kind !== 'boat') || RAID.alive()[0]; __t.sim(0.1); const w = Math.hypot(e.wx, e.wz); RAID.hurt = window.__hurt; RAID.kill(e); return { w, v: Math.hypot(e.vx, e.vz), cos: (e.wx * e.vx + e.wz * e.vz) / (Math.hypot(e.wx, e.wz) * Math.hypot(e.vx, e.vz) || 1), kind: e.kind }; });
+  if (k.kind !== 'boat') { expect(k.v).toBeGreaterThan(k.w * 0.6); expect(k.cos).toBeGreaterThan(0.8); }
+  await wp.run(() => { AUD.demo = 0; }); await wp.sim(60); expect(await wp.run(() => { const sub = PLATFORMS.find(P => P.key === 'subpen').ships.find(s => s.sub); return [RAID.phase, sub.dive]; }), 'up again when it is over').toEqual(['calm', 0]);
+});
+
+test('the attack helicopter in a raid flies at a raider and keeps its nose on it while it slides round; it stays up for as long as the raid is fought', async ({ wp }) => {
+  await wp.boot({ query: '?raids=cosmetic' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 3, job: null }); S.stats.spent = 2e6; S.res.money = 1e6; S.res.mat = 1e4; GAME.sync(); GAME.cmd('buyHeli', 1, 0, 'attack'); SIM.repelChance = () => 1; RAID.hurt = () => {}; __t.sim(62); AUD.demo = 124; });
+  for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
+  const r = await wp.run(() => { const V = HELIS.list.find(v => v.type === 'attack'); let slow = 0, on = 0, cap = 0, maxTurn = 0, y0 = null;
+    for (let n = 0; n < 1800; n++) { __t.sim(0.05); if (V.ph !== 'cap') continue; cap++; if (y0 != null) maxTurn = Math.max(maxTurn, Math.abs(angleWrap(V.g.rotation.y - y0)) / 0.05); y0 = V.g.rotation.y;
+      if (V.atk && V.atk.slow) { slow++; const q = V.atk.e.g.position, p = V.g.position; if (Math.abs(angleWrap(Math.atan2(q.z - p.z, q.x - p.x) + V.g.rotation.y)) < 0.35) on++; } }
+    return { slow, on, cap, maxTurn, ph: V.ph, t: RAID.t }; });
+  expect(r.t, 'past the first wave').toBeGreaterThan(52); expect(r.ph, 'still up').toBe('cap'); expect(r.cap).toBeGreaterThan(1200);
+  expect(r.slow, 'it slid round a raider').toBeGreaterThan(200); expect(r.on / r.slow, 'its nose on it most of that time').toBeGreaterThan(0.75); expect(r.maxTurn, 'its nose never jumps').toBeLessThan(1.7);
+});

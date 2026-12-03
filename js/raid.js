@@ -11,6 +11,7 @@
    Everything is pooled: the raiders are built once in init, nothing is made per wave. */
 /* RAID_MANY: raiders on the screen for each the game counts; RAID_SELF: a raid by itself (a browser's AUTO RAIDS): s to the first, between two, the length of one */
 const RAID_FIRST = [8, 15], RAID_NEXT = [240, 480], RAID_LEN = 52, RAID_QUIET = 20, RAID_MANY = 2, RAID_SELF = { first: [8, 25], calm: [150, 420], on: [70, 160] }, RAID_PAINT = { C: 0x3a3230, C2: 0x2b2524, T: 0xb5412d };
+const TURN_IN = 3.2;   // s over which a raider's run in bends into its ring, and its ring opens into the way out
 const TURRET_SLEW = 2.4, TURRET_HOLD = 2.5;   // rad/s a turret turns after its target; s it keeps following one after it was last given it
 const DOOR_REACH = 230;   // m a door gunner reaches
 const RAIDERS = {
@@ -23,6 +24,11 @@ const RAIDERS = {
 const raiderKind = (k, th) => th > 7 && k % 4 === 1 ? 'jet' : th > 5 && k % 4 === 3 ? 'heli' : th > 3 && k % 3 === 2 ? 'drone' : 'boat';
 function raidBoat(P) {
   P = P || RAID_PAINT; const g = new THREE.Group(), b = node(g, 'hull');
+  if (P.flag) {   // the prize taken from the raiders: their flag at the stern — black, two white bars crossed
+    strut(b, [-5.0, 1.4, 0], [-5.0, 6.2, 0], 0.07, PAL.steel); box(b, 2.6, 1.6, 0.06, PAL.black, -6.35, 5.3, 0);
+    for (const s of [-1, 1]) for (const zz of [-0.045, 0.045]) box(b, 1.7, 0.2, 0.02, PAL.white, -6.35, 5.3, zz).rotation.z = s * 0.6;
+    box(b, 0.36, 0.36, 0.11, PAL.white, -6.35, 5.3, 0);
+  }
   prism(b, [[-5.5, -1.6], [3, -1.6], [6.2, 0], [3, 1.6], [-5.5, 1.6]], 0.15, 1.3, P.C); box(b, 8.4, 0.16, 3.3, P.T, -1.2, 1.38, 0);
   box(b, 3.0, 1.5, 2.3, P.C2, -1.4, 2.2, 0); box(b, 0.12, 0.6, 2.0, PAL.glass, 0.12, 2.5, 0); box(b, 1.6, 0.9, 2.6, PAL.dark, -4.5, 1.9, 0);
   cyl(b, 0.5, 0.6, 0.5, 8, PAL.dark, 3.0, 1.7, 0); hcyl(b, 0.07, 2.4, PAL.black, 4.2, 1.95, 0, 0, 6); strut(b, [-1.4, 2.95, 0], [-1.8, 4.6, 0], 0.04, PAL.dark);
@@ -55,6 +61,7 @@ const _rp = new V3(), _rq = new V3(), _rv = new V3();
    (the crane's `user`), the others wait their turn. While it works, `busy` keeps main.js from slewing it. A
    quadcopter goes straight up off its pad. The command platform's boat has no cradle and is always out.
    On patrol they fire with the turrets (RAID.volley). A platform knocked out, still being built or gone has none. */
+const PRIZE_PAINT = { C: 0x1b1c1e, C2: 0x2b2524, T: 0xa3241f, flag: true }, PRIZE_OUT = 11;   // the prize boat of Black Flag; how far outside the other boats' round it keeps
 const GUARD_PAINT = { C: 0x8a9399, C2: 0xd6d9d2, T: 0xe2691c }, GUARD_R = { boat: 29, drone: 35 }, GUARD_OUT = [70, 140], GUARD_REST = [30, 70], BOAT_K = 0.7;   // BOAT_K: a guard boat's size against a raider's
 const DRONE_HOME = k => [11, MAIN_Y + 0.15, k < 3 ? -15.5 + k * 5.4 : 15.5];
 const HOIST = { turn: 4, lift: 3, swing: 6, lower: 5, carry: 5.5 }, DRONE_UP = [4, 4];   // s: the crane turning to its load / lifting it off the cradle / swinging it out / lowering it to the sea; m over the cradle it is carried; a drone's climb / run to its circle
@@ -75,13 +82,14 @@ const GUARDS = {
     const want = new Map();
     for (const P of PLATFORMS) { if (P.stage != null || P.down || !P.lvl) continue; const d = (typeof DEFS !== 'undefined' && DEFS[P.key]) || {};
       for (const kind of ['boat', 'drone']) { const n = d[kind + 's'] ? d[kind + 's'][P.lvl - 1] : 0; for (let k = 0; k < n; k++) want.set(P.i + ',' + P.j + ':' + kind + k, { P, kind, k, n }); } }
+    if (GAME.on && SIM.prizeGuard(GAME.S) > 0) { const P = PLATFORMS.find(P => P.key === 'command' && P.stage == null); if (P) want.set('prize', { P, kind: 'boat', k: 0, n: 1, prize: true }); }   // the boat taken from the raiders: always out, round the command platform
     for (const u of this.list.slice()) if (!want.has(u.id)) this.drop(u);
     for (const [id, w] of want) {
       let u = this.list.find(u => u.id === id);
       const boat = w.kind === 'boat', o = w.P.group.position, q = boat && w.P.key === 'boatyard' ? boatSpot(w.k) : null, h = q ? [q[0], MAIN_Y + 0.95, q[1]] : !boat && w.P.key === 'dronebay' ? DRONE_HOME(w.k) : null;
       if (!u) {
-        const g = boat ? raidBoat(GUARD_PAINT) : guardQuad(GUARD_PAINT); if (boat) g.scale.setScalar(BOAT_K); scene.add(g);
-        u = { id, kind: w.kind, g, a: (w.P.i * 2.1 + w.P.j * 1.3 + w.k * TAU / w.n) % TAU, dir: (w.P.i + w.P.j + w.k) % 2 ? 1 : -1, foamT: 0, t: 0, bob: w.k * 1.7, st: h ? 'home' : 'patrol', rest: rand(4, 25), out: rand(GUARD_OUT[0], GUARD_OUT[1]), line: null, from: new V3(), r: GUARD_R[w.kind] + (boat ? 0 : w.k * 2) };
+        const g = boat ? raidBoat(w.prize ? PRIZE_PAINT : GUARD_PAINT) : guardQuad(GUARD_PAINT); if (boat) g.scale.setScalar(w.prize ? 0.9 : BOAT_K); scene.add(g);
+        u = { id, kind: w.kind, g, a: (w.P.i * 2.1 + w.P.j * 1.3 + w.k * TAU / w.n) % TAU, dir: (w.P.i + w.P.j + w.k) % 2 ? 1 : -1, foamT: 0, t: 0, bob: w.k * 1.7, st: h ? 'home' : 'patrol', prize: !!w.prize, rest: rand(4, 25), out: rand(GUARD_OUT[0], GUARD_OUT[1]), line: null, from: new V3(), r: GUARD_R[w.kind] + (boat ? (w.prize ? PRIZE_OUT : 0) : w.k * 2) };
         if (boat && h) { u.line = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 5).translate(0, 0.5, 0), M(PAL.black)); u.line.position.y = 2.6; u.line.visible = false; g.add(u.line); }   // the crane's fall: from the boat up to the boom's tip, as long as that is
         this.list.push(u);
       }
@@ -117,7 +125,7 @@ const GUARDS = {
     const alert = RAID.phase === 'wave';
     for (const u of this.list) {
       const boat = u.kind === 'boat', C = boat && u.home ? this.crane(u) : null, free = !C || !C.user || C.user === u.id;
-      const rT = boat && u.home && u.out <= 0 && !alert ? u.r0 : GUARD_R[u.kind] + (boat ? 0 : u.k * 2), v = boat ? 7 : 16, g = u.g, alt = 44 + u.k * 3; u.t += dt; u.bob += dt;
+      const rT = boat && u.home && u.out <= 0 && !alert ? u.r0 : GUARD_R[u.kind] + (boat ? (u.prize ? PRIZE_OUT : 0) : u.k * 2), v = boat ? 7 : 16, g = u.g, alt = 44 + u.k * 3; u.t += dt; u.bob += dt;
       if (u.st === 'patrol') u.r += clamp(rT - u.r, -dt * 1.2, dt * 1.2);   // a boat eases onto the point under the hook before it comes in, and off it after it went out
       const r = u.r;
       if (u.st === 'home') {
@@ -228,21 +236,26 @@ const RAID = {
     const near = PLATFORMS.filter(P => P.stage == null).sort((a, b) => a.group.position.distanceToSquared(CAM_TGT) - b.group.position.distanceToSquared(CAM_TGT)).slice(0, 4);
     const S = RAIDERS[e.kind]; let T = pick(near); e.breach = !!breach;
     if (e.breach && r.loss) { const c = r.loss.type === 'module' ? r.loss : GAME.S.helis.find(h => h.id === r.loss.id) || {}; T = PLATFORMS.find(P => P.i === c.i && P.j === c.j) || T; }
-    Object.assign(e, { st: 'in', T, hp: S.hp, a: this.base + k * 2.399, dir: Math.random() < 0.5 ? 1 : -1, r: ENV.viewH * 1.15 + 160 + (k % 16) * 12, ring: rand(S.ring[0], S.ring[1]), t: 0, fireT: rand(0, 1), smoke: 0 });
+    Object.assign(e, { st: 'in', T, hp: S.hp, a: this.base + k * 2.399, dir: Math.random() < 0.5 ? 1 : -1, r: ENV.viewH * 1.15 + 160 + (k % 16) * 12, ring: rand(S.ring[0], S.ring[1]), s: 1, t: 0, fireT: rand(0, 1), smoke: 0 });
     e.g.visible = true; e.g.rotation.set(0, 0, 0); this.place(e, 0); if (!this.list.includes(e)) this.list.push(e);
     return e;
   },
   /* a raider's place: on a spiral in to its ring round its platform, then round it; out the same way */
   place(e, dt) {
     const S = RAIDERS[e.kind], c = e.T.group.position, g = e.g;
-    if (e.st === 'in') { e.r = Math.max(e.ring, e.r - S.speed * 1.6 * dt); if (e.r <= e.ring) e.st = 'orbit'; }
-    else if (e.st === 'out') e.r += S.speed * 1.8 * dt;
-    e.a += e.dir * S.speed / Math.max(e.r, 40) * dt * (e.st === 'orbit' ? 1 : 0.35);
+    /* e.s: how much of its way is straight in or out (1) rather than round the ring (0). It eases — the run in
+       flattens into the ring over the last TURN_IN seconds of it, the way out opens from the ring — so a raider
+       curves onto its circle and off it (the user, 2026-12-03: an aircraft changed course by some 90° at once,
+       where the spiral met the ring) */
+    if (e.st === 'in') { e.s = clamp((e.r - e.ring) / (S.speed * 1.6 * TURN_IN), 0, 1); e.r = Math.max(e.ring, e.r - S.speed * 1.6 * Math.max(e.s, 0.02) * dt); if (e.r - e.ring < 0.3) { e.st = 'orbit'; e.s = 0; } }
+    else if (e.st === 'out') { e.s = Math.min(1, (e.s || 0) + dt / TURN_IN); e.r += S.speed * 1.8 * smoothstep(0, 1, e.s) * dt; }
+    else e.s = 0;
+    e.a += e.dir * S.speed / Math.max(e.r, 40) * dt * lerp(1, 0.35, smoothstep(0, 1, e.s));
     _rq.copy(g.position);
     const x = c.x + Math.cos(e.a) * e.r, z = c.z + Math.sin(e.a) * e.r, y = S.y ? S.y + 3 * Math.sin(e.t * 0.9 + e.a) : waveH(x, z) * 0.8;
     g.position.set(x, y, z);
-    if (dt > 0) { const dx = x - _rq.x, dz = z - _rq.z; if (dx * dx + dz * dz > 1e-6) g.rotation.y += angleWrap(Math.atan2(-dz, dx) - g.rotation.y) * Math.min(1, dt * 5); }
-    if (e.kind === 'jet') g.rotation.x = e.dir * (e.st === 'orbit' ? 0.55 : 0.15);   // banked into its turn
+    if (dt > 0) { const dx = x - _rq.x, dz = z - _rq.z; e.wx = dx / dt; e.wz = dz / dt; if (dx * dx + dz * dz > 1e-6) g.rotation.y += angleWrap(Math.atan2(-dz, dx) - g.rotation.y) * Math.min(1, dt * 5); }
+    if (e.kind === 'jet') { const bank = e.dir * lerp(0.55, 0.15, e.s); g.rotation.x = dt > 0 ? g.rotation.x + (bank - g.rotation.x) * Math.min(1, dt * 2) : bank; }   // banked into its turn, rolling in and out of it
   },
   update(dt) {
     if (!this.on) return;
@@ -260,7 +273,7 @@ const RAID = {
   wave(dt, armed) {
     if (this.lull) { if (!armed) { this.quiet = (this.quiet || 0) + this.lull.gap; this.lull = null; } else if ((this.lull.t -= dt) <= 0) this.lull = null; }
     this.quiet = armed ? 0 : (this.quiet || 0) + dt;   // the music paused: they do not turn away at once — only after RAID_QUIET s of it (the user, 2026-12-03: a pause ended the raid)
-    this.t += dt; const over = this.quiet > RAID_QUIET, hot = this.t < RAID_LEN, guns = this.guns().length > 0 || GUARDS.list.length > 0 || HELIS.list.some(V => V.ph === 'cap' || V.cap);
+    this.t += dt; const over = this.quiet > RAID_QUIET, hot = this.t < RAID_LEN, guns = this.guns().length > 0 || GUARDS.list.length > 0 || HELIS.list.some(V => V.ph === 'cap' || V.cap) || this.subs().length > 0;
     for (const e of this.list) {
       e.t += dt;
       if (e.st === 'in' || e.st === 'orbit' || e.st === 'out') {
@@ -273,7 +286,7 @@ const RAID = {
         const g = e.g; e.dead += dt;
         if ((e.smoke -= dt) <= 0) { e.smoke = 0.09; FX.smoke.spawn(_rp.copy(g.position).setY(g.position.y + 1.5), { s0: 2, s1: rand(7, 11), life: rand(2.5, 4), a0: 0.5, color: 0x24211f, v: _rv.set(rand(-1, 1), 2.5, rand(-1, 1)), drag: 0.25 }); if (e.dead < 3) FX.flame.spawn(_rp, { s0: rand(2, 3.5), s1: 0.6, life: 0.5, a0: 0.8, color: 0xff9040 }); }
         if (e.kind === 'boat') { g.position.y -= dt * 0.45; g.rotation.z += dt * 0.07; if (e.dead > 7) this.drop(e); }
-        else { e.vy -= 14 * dt; g.position.y += e.vy * dt; g.position.x += e.vx * dt; g.position.z += e.vz * dt; g.rotation.z += dt * 1.4; g.rotation.x += dt * 0.8;
+        else { const dr = 1 - Math.min(1, dt * 0.22); e.vy -= 11 * dt; e.vx *= dr; e.vz *= dr; g.position.y += e.vy * dt; g.position.x += e.vx * dt; g.position.z += e.vz * dt; g.rotation.z += (clamp(-e.vy * 0.03, 0, 1.1) * -1 - g.rotation.z) * Math.min(1, dt * 1.2); g.rotation.x += dt * (e.kind === 'jet' ? 2.2 : 1.1);   // its nose goes down as it falls faster, and it rolls
           if (g.position.y < 0) { for (let k = 0; k < 14; k++) FX.foam.emit(g.position.x + rand(-3, 3), g.position.z + rand(-3, 3), rand(-2, 2), rand(-2, 2), rand(3, 6)); this.drop(e); } }
       }
     }
@@ -282,6 +295,7 @@ const RAID = {
     if (b && !this.fired && this.t >= this.tB && b.st === 'orbit') { this.fired = true; this.missile(b.g.position, null, this.aimPoint(b.T), true); }
     if ((over || !hot) && this.pend && !this.missiles.some(m => m.big)) this.reveal();
     if (!hot && !this.calmed) { this.calmed = true; if (this.plan.repelled || !this.fired) this.tell(); GAME.cmd('raidAlert', false); }   // that wave is settled: the sirens stop, the fight goes on while the music does
+    if (!over && (this.subT = (this.subT || 0) - dt) <= 0) { this.subT = rand(3.5, 7); this.subFire(); }
     if (!over && guns && (this.reT -= dt) <= 0) { this.reT = rand(2.5, 6); if (this.alive().length < this.size) this.spawn(false); }   // those shot down are replaced
     if (!over && !hot && !this.pend && (this.next -= dt) <= 0) this.rewave();
     // no beat to fire on: a steady rate instead
@@ -307,7 +321,7 @@ const RAID = {
   kill(e) {
     if (e.st === 'dead' || e.st === 'off') return;
     this.stats.kills++; this.blast(e.g.position, e.kind === 'drone' ? 5 : 9);
-    Object.assign(e, { st: 'dead', dead: 0, vy: 2, vx: rand(-6, 6), vz: rand(-6, 6) });
+    Object.assign(e, { st: 'dead', dead: 0, vy: rand(0, 3), vx: (e.wx || 0) * 0.9 + rand(-3, 3), vz: (e.wz || 0) * 0.9 + rand(-3, 3) });   // it keeps the way it had on: it falls ahead of where it was hit, not straight down (the user, 2026-12-03)
   },
   hurt(e, n) { if (e.st !== 'in' && e.st !== 'orbit') return; e.hp -= n; if (e.breach && !this.fired) e.hp = Math.max(e.hp, 1); if (e.hp <= 0) this.kill(e); },
   /* ---- fire ---- */
@@ -329,7 +343,8 @@ const RAID = {
         continue;
       }
       if (V.ph !== 'cap') continue;
-      let e = null, bd = 260 * 260; for (const x of live) { const d = x.g.position.distanceToSquared(V.g.position); if (d < bd) { bd = d; e = x; } } if (!e) continue;
+      const e = V.atk && live.includes(V.atk.e) ? V.atk.e : null; if (!e || e.g.position.distanceToSquared(V.g.position) > 260 * 260) continue;   // the raider it is flying at, and only once its nose bears (HELIS.capStep)
+      if (Math.abs(angleWrap(Math.atan2(e.g.position.z - V.g.position.z, e.g.position.x - V.g.position.x) + V.g.rotation.y)) > CAP.cone) continue;
       _rp.copy(V.g.position).setY(V.g.position.y + 0.8); _rv.copy(e.g.position).sub(_rp); const d = _rv.length(); _rv.multiplyScalar(1 / d); _rp.addScaledVector(_rv, 5);
       for (let n = 0; n < 3; n++) { _rq.copy(_rv).multiplyScalar(300); _rq.x += rand(-5, 5); _rq.y += rand(-3, 3); _rq.z += rand(-5, 5); FX.tracers.spawn(_rp, _rq, { life: d / 300, len: 7, w: 0.3, color: 0xffd070 }); }
       this.stats.shots++; if (Math.random() < 0.6) { this.hurt(e, 1); FX.flame.spawn(e.g.position, { s0: 1.6, s1: 0.4, life: 0.18, a0: 0.9, color: 0xffc070 }); }
@@ -355,6 +370,18 @@ const RAID = {
   salvo() {
     const P = PLATFORMS.find(P => P.key === 'defence' && P.lvl >= 2 && !P.down && P.stage == null), live = this.inFrame(); if (!P || !live.length || this.missiles.length > 5) return;
     this.missile(_rp.set(P.group.position.x + 12, MAIN_Y + 5, P.group.position.z - 10), pick(live), null, false);
+  },
+  /* the submarine, under the water by her pen, puts a missile up through it now and then */
+  subs() { const out = []; for (const P of PLATFORMS) if (P.key === 'subpen' && !P.down && P.stage == null) for (const s of P.ships) if (s.sub) out.push({ P, s }); return out; },
+  subFire() {
+    const live = this.inFrame(); if (!live.length || this.missiles.length > 6) return;
+    for (const { P, s } of this.subs()) {
+      if (s.dive < 0.95) continue;
+      const n = s.node, hx = (n.userData.hatch || [8])[0] + rand(-2, 4), q = P.turn(n.position.x + hx, n.position.z); _rp.set(P.group.position.x + q[0], -1.5, P.group.position.z + q[1]);
+      for (let k = 0; k < 16; k++) FX.foam.emit(_rp.x + rand(-2.5, 2.5), _rp.z + rand(-2.5, 2.5), rand(-2.5, 2.5), rand(-2.5, 2.5), rand(3, 7));
+      FX.smoke.spawn(_rq.copy(_rp).setY(1), { s0: 3, s1: rand(9, 13), life: rand(2, 3), a0: 0.45, color: 0xe8eef2, v: _rv.set(rand(-1, 1), 5, rand(-1, 1)), drag: 0.3 });
+      this.missile(_rp, pick(live), null, false); this.stats.shots++;
+    }
   },
   /* the raiders' fire at the decks: sparks, no harm */
   incoming() {

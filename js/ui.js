@@ -16,7 +16,11 @@ const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier 
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
 /* a surprise kept back: a module marked secret is not on the list of things to build until what it asks for stands */
 function secretKey(S, k) { return !!DEFS[k].secret && !SIM.count(S, k) && SIM.missing(S, k, 1).length > 0; }
-function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : m.what === 'saga' ? `the special contract ${SAGA[m.need - 1].name}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
+/* what a special contract's leg brings beside its pay */
+function sagaGives(L) { const k = L.look && (Array.isArray(L.look[0]) ? L.look[0] : L.look); return L.frame ? 'the Iron Frame' : k ? LOOKS[k[0]][k[1]].name + ' paint' : L.gives || 'a lead'; }
+/* an attack helicopter ready but kept for a raid (it cannot be sent out: SIM.canDispatch 'alert'; the user, 2026-12-03: nothing said why): what the cards say of it */
+function heliBusy(S, x) { if (x.st !== 'ready' || !HELI[x.type].combat) return ''; const V = typeof HELIS !== 'undefined' && HELIS.list.find(v => v.id === x.id); return V && (V.ph === 'cap' || V.cap) ? 'up against the raid' : S.raid && S.raid.alert ? 'standing by for the raid' : ''; }
+function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : m.what === 'saga' ? `the special contract ${SAGA[m.need - 1].name}` : m.what === 'chain' ? `the special contract ${SAGA[CHAINS[m.id].legs[m.need - 1]].name}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
 
 /* the browser's SETTINGS card (a wallpaper in Wallpaper Engine has its properties there instead): a row a setting,
@@ -263,7 +267,7 @@ const UI = {
     this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops'); this.el.crew.classList.toggle('on', !!this.card && this.card.type === 'crew'); this.el.paint.classList.toggle('on', !!this.card && this.card.type === 'paint');
     this.el.build.classList.toggle('on', this.mode === 'build'); this.roam(); document.body.classList.toggle('web', !CFG.we);   // the settings button: in a browser only
     // something affordable to build: a mark on the button
-    this.el.build.classList.toggle('can', this.mode !== 'build' && this.sites().length > 0 && MODULE_KEYS.some(k => { const c = SIM.cost(S, k, 1, true); return !DEFS[k].unique && !SIM.missing(S, k, 1).length && SIM.afford(S, c); }));
+    this.el.build.classList.toggle('can', this.mode !== 'build' && this.sites().length > 0 && MODULE_KEYS.some(k => { const c = SIM.cost(S, k, 1, true); return !DEFS[k].unique && !(DEFS[k].max && SIM.count(S, k) >= DEFS[k].max) && !SIM.missing(S, k, 1).length && SIM.afford(S, c); }));
     if (this.card) this.draw();
   },
   /* ---- BUILD mode: ghost outlines where a platform may go ---- */
@@ -359,7 +363,7 @@ const UI = {
     if (c.type === 'site') {
       h = head('NEW PLATFORM', `site ${c.i}, ${c.j}`) + '<div class="list">';
       for (const k of MODULE_KEYS) {
-        if (DEFS[k].unique || secretKey(S, k)) continue;
+        if (DEFS[k].unique || secretKey(S, k) || (DEFS[k].max && SIM.count(S, k) >= DEFS[k].max)) continue;   // one only, and it stands: no longer on the list (the user, 2026-12-03)
         const r = SIM.canBuild(S, c.i, c.j, k), cost = SIM.cost(S, k, 1, true), locked = r.why === 'need' || r.why === 'pier' || r.why === 'limit';
         h += `<button class="row${r.ok ? '' : locked ? ' locked' : ' poor'}" data-act="build" data-key="${k}"${r.ok ? '' : ' disabled'}><b>${DEFS[k].name}</b>` +
           `<span class="what">${locked ? (r.why === 'need' ? needText(r.miss) : WHY[r.why]) : gives(k, 1)[0] || ''}</span>` +
@@ -428,20 +432,22 @@ const UI = {
     } else if (c.type === 'ops') {
       const O = S.ops, ST = Object.assign({}, HELI_ST, { service: 'refuelling' });
       h = head('FLIGHT OPERATIONS', `${O.flown} flown` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
-      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? 'special contract' : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
+      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${heliBusy(S, x) || ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? 'special contract' : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
       h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
       for (const k of S.board) {
-        const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)), x = hs[0], s = x && SIM.sortie(S, x, k), tn = SIM.teamNeed(k), short = SIM.teamShort(S, k), ok = x && S.res.fuel >= s.fuel && !short, can = S.helis.some(x => SIM.fits(x, k));   // short: work on the ground, and its people are not free
-        const rw = r => Object.keys(r).map(q => q === 'saga' ? (SAGA[r[q]].frame ? 'the Iron Frame' : SAGA[r[q]].look ? LOOKS[SAGA[r[q]].look[0]][SAGA[r[q]].look[1]].name + ' paint' : 'a lead') : q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
-        h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}><b${k.kind === 'special' ? ' class="gold"' : ''}>${k.kind === 'special' ? '★ ' + SAGA[k.leg].name : contractName(k)}</b>` +
-          `<span class="what">${x ? `${HELI[x.type].name} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` + (tn ? short ? ` · <span class="short">needs ${tn.n} ${DEPTS[tn.d].key.toUpperCase()} free</span>` : ` · +${tn.n} ${DEPTS[tn.d].key.toUpperCase()}` : '') : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli : k.var && VARIANTS[k.var] && VARIANTS[k.var].heli || ['attack']).map(t => HELI[t].name).join(' or ')}</span>` +
+        const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)).sort((a, b) => (heliBusy(S, a) ? 1 : 0) - (heliBusy(S, b) ? 1 : 0)), x = hs[0], held = !!x && !!heliBusy(S, x), s = x && SIM.sortie(S, x, k), tn = SIM.teamNeed(k), short = SIM.teamShort(S, k), ok = x && S.res.fuel >= s.fuel && !short && !held, can = S.helis.some(x => SIM.fits(x, k));   // short: work on the ground, and its people are not free
+        const rw = r => Object.keys(r).map(q => q === 'saga' ? sagaGives(SAGA[r[q]]) : q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
+        h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}${k.kind === 'special' ? ` title="${CHAINS[SAGA[k.leg].chain].name}: ${SAGA[k.leg].text.replace(/"/g, '&quot;')}"` : ''}><b${k.kind === 'special' ? ' class="gold"' : k.hot ? ' class="hot"' : ''}>${k.kind === 'special' ? '★ ' + SAGA[k.leg].name : (k.hot ? '<i class="warn"></i>' : '') + contractName(k)}</b>` +
+          `<span class="what">${x ? `${HELI[x.type].name} · ${held ? '<span class="short">held for the raid</span>' : fmtTime(s.time) + ' · ' + Math.round(s.chance * 100) + ' %'}` + (tn ? short ? ` · <span class="short">needs ${tn.n} ${DEPTS[tn.d].key.toUpperCase()} free</span>` : ` · +${tn.n} ${DEPTS[tn.d].key.toUpperCase()}` : '') : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli : k.var && VARIANTS[k.var] && VARIANTS[k.var].heli || ['attack']).map(t => HELI[t].name).join(' or ')}</span>` +
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
       }
       h += '</div>';
-      if (S.saga.step < SAGA.length && !S.board.some(k => k.kind === 'special') && !S.helis.some(x => x.c && x.c.kind === 'special')) {   // the next special contract: what it waits for
-        const L = SAGA[S.saga.step], m = SIM.sagaMissing(S);
-        // no word of the chain before its first contract is on the board, nor of a secret module before it can be built
-        if (S.saga.step > 0 && !m.some(q => q.what === 'module' && secretKey(S, q.key))) h += `<div class="note">★ ${L.name} — ${m.length ? 'asks for ' + m.map(q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : q.what === 'module' ? `the ${DEFS[q.key].name}` : `${DEPTS[q.d].name} at level ${q.need}`).join(', ') : S.t < S.saga.at ? 'word is expected in ' + fmtTime(S.saga.at - S.t) : 'on its way'}</div>`;
+      for (const id in CHAINS) {   // the next special contract of each chain begun: what it waits for
+        const st = SIM.chain(S, id), leg = SIM.chainLeg(S, id); if (!st || leg < 0 || SIM.sagaBusy(S, id)) continue;
+        const L = SAGA[leg], m = SIM.sagaMissing(S, id);
+        // no word of a chain before its first contract has been flown, nor of a secret module before it can be built
+        if (!(st.step > 0 || st.n > 0) || m.some(q => q.what === 'module' && secretKey(S, q.key))) continue;
+        h += `<div class="note">★ ${L.name} — ${m.length ? 'asks for ' + m.map(q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : q.what === 'module' ? `the ${DEFS[q.key].name}` : q.what === 'chain' ? `${CHAINS[q.id].name}` : `${DEPTS[q.d].name} at level ${q.need}`).join(', ') : S.t < st.at ? 'word is expected in ' + fmtTime(st.at - S.t) : 'on its way'}</div>`;
       }
     } else if (c.type === 'crew') {
       const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay' };

@@ -12,6 +12,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function angleWrap(a) { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
+function approachAngle(a, b, m) { return a + clamp(angleWrap(b - a), -m, m); }   // a turned towards b by at most m
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
 /* Settings (overridden by Wallpaper Engine user properties) */

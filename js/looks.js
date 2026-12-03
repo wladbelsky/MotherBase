@@ -21,6 +21,7 @@ const LOOKS = {
     signal:   { name: 'Signal', need: { repelled: 20 }, pal: { leg: 0xe2691c, white: 0xf2f2ee, sand: 0xd6d9d2, orange: 0x1b1d20 }, sw: [0xe2691c, 0xf2f2ee, 0x1b1d20] },
     flagship: { name: 'Flagship', need: { rating: 800 }, pal: { leg: 0x1f3a5c, white: 0xf2f2ee, sand: 0xd6d9d2, orange: 0xc9a23a, olive: 0x2b4a6e }, sw: [0x1f3a5c, 0xf2f2ee, 0xc9a23a] },
     ember:    { name: 'Ember', special: true, pal: { leg: 0x2a2624, white: 0x4a4440, sand: 0x5a524c, orange: 0xff5a1f, olive: 0x3a3430, green: 0xff5a1f }, sw: [0x2a2624, 0x4a4440, 0xff5a1f] },
+    corsair:  { name: 'Corsair', special: true, pal: { leg: 0x17181a, white: 0xe6dfcf, sand: 0x3a3632, orange: 0xa3241f, olive: 0x26272a, green: 0xa3241f }, sw: [0x17181a, 0xe6dfcf, 0xa3241f] },
     midnight: { name: 'Midnight', need: { days: 7 }, pal: { leg: 0x23272c, white: 0x3b4046, sand: 0x4b5158, orange: 0xdcae1e }, sw: [0x23272c, 0x3b4046, 0xdcae1e] }
   },
   heli: {
@@ -38,6 +39,7 @@ const LOOKS = {
     medic:  { name: 'Medevac', need: { days: 5 }, C: 0xb32a24, C2: 0x8f211c, T: 0xf2f2ee, sw: [0xb32a24, 0x8f211c, 0xf2f2ee] },
     sky:    { name: 'Sky blue', price: 8000, C: 0x7fa6c4, C2: 0x6890ae, T: 0xf2f2ee, sw: [0x7fa6c4, 0x6890ae, 0xf2f2ee] },
     parade: { name: 'Parade', need: { rating: 500 }, C: 0x1f3a5c, C2: 0xf2f2ee, T: 0xc9a23a, sw: [0x1f3a5c, 0xf2f2ee, 0xc9a23a] },
+    corsair: { name: 'Corsair', special: true, C: 0x17181a, C2: 0x26272a, T: 0xe6dfcf, sw: [0x17181a, 0x26272a, 0xe6dfcf] },
     salvor: { name: 'Salvor', special: true, C: 0x2a8f7a, C2: 0xe8dccb, T: 0xff5a1f, sw: [0x2a8f7a, 0xe8dccb, 0xff5a1f] },
     pink:   { name: 'Flamingo', price: 25000, C: 0xf08db8, C2: 0xd9689a, T: 0xf7f2ee, sw: [0xf08db8, 0xd9689a, 0xf7f2ee] },
     ivory:  { name: 'Ivory', price: 40000, C: 0xe8dccb, C2: 0x6b2a2a, T: 0xc9a23a, sw: [0xe8dccb, 0x6b2a2a, 0xc9a23a] }
@@ -51,6 +53,7 @@ const LOOKS = {
     weathered: { name: 'Weathered', need: { days: 3 }, style: 'weather', tone: [0.7, 0], scale: 0.2, sw: [] },
     splinter:  { name: 'Splinter', need: { flown: 100 }, style: 'splinter', tone: [0.6, 0.4], scale: 0.1, sw: [] },
     dazzle:    { name: 'Dazzle', need: { repelled: 10 }, style: 'dazzle', tone: [0.22, 0.75], scale: 0.09, sw: [] },
+    corsair:   { name: 'Boarding stripes', special: true, style: 'bands', tone: [0.3, 0.8], scale: 0.16, sw: [] },
     ironwork:  { name: 'Ironwork', special: true, style: 'digital', tone: [0.5, 0.25], scale: 0.42, sw: [] },
     tiger:     { name: 'Tiger', price: 30000, style: 'stripes', tone: [0.4, 0.2], scale: 0.14, sw: [] }
   },

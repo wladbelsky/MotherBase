@@ -135,6 +135,11 @@ body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
 #card .sw { display: grid; grid-template-columns: auto 1fr; gap: 0 .6em; align-items: center; text-align: left; padding: .4em .7em; background: rgba(6,12,16,.92); border: 0; }
 #card .sw .chips { grid-row: 1 / span 2; display: flex; width: 2.6em; height: 1.7em; border: 1px solid rgba(255,255,255,.25); } #card .sw .chips i { flex: 1; }
 #card .gold { color: #ffd76a !important; }
+/* a rare contract that pays several times over: a warning triangle, a reddish glow */
+#card .hot { color: #ff8a70 !important; text-shadow: 0 0 .5em rgba(255,90,60,.75); }
+#card .warn { display: inline-block; width: 1.1em; height: 1em; margin-right: .35em; vertical-align: -.12em; background: #ff6a4a; clip-path: polygon(50% 0, 100% 100%, 0 100%); position: relative; filter: drop-shadow(0 0 .3em rgba(255,90,60,.8)); }
+#card .warn::after { content: '!'; position: absolute; left: 0; right: 0; top: .18em; text-align: center; font: 700 .72em/1 sans-serif; color: #1a0d0a; text-shadow: none; }
+#card .row:has(.warn) { box-shadow: inset 2px 0 0 #ff6a4a, inset 0 0 1.4em rgba(255,70,40,.16); }
 #card .sw b { color: #fff; font-weight: normal; } #card .sw .what { opacity: .65; font-size: .85em; }
 #card .sw:not([disabled]):hover { background: rgba(var(--ui), .2); }
 #card .sw.on { background: rgba(var(--ui), .28); } #card .sw.on b { color: rgb(var(--ui)); }

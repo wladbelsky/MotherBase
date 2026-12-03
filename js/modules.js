@@ -329,9 +329,9 @@ const MODULES = {
     });
   } },
 
-  /* the lighthouse: a banded tower in one quadrant (the walkways stay clear), its lamp turning; the keeper's house,
+  /* the memorial (it was the Lighthouse; the key stays): a banded tower in one quadrant (the walkways stay clear), its lamp turning; the keeper's house,
      then a square with flags, then a taller tower and a gilded monument. It gives nothing but rating. */
-  beacon: { name: 'Lighthouse', build(g, d, lvl) {
+  beacon: { name: 'Memorial', build(g, d, lvl) {
     const x = 10.5, z = 10.5, th = 22 + lvl * 9, r0 = 4.4, r1 = 2.4, n = 4 + lvl;
     stg(() => {
       cyl(d, r0 + 0.9, r0 + 1.3, 1.6, 20, PAL.steel, x, Y + 0.8, z);                                                // the plinth
@@ -426,6 +426,70 @@ const MODULES = {
     });
   } }
 };
+/* The space elevator: the tether's anchor in one quadrant (a drum, a collar, four buttresses), the tether itself — a
+   ribbon going up out of sight, lit at intervals — and two climbers on it (dynamic nodes `climber`: js/main.js
+   runs them up and down, userData lo / hi). Round it a cargo terminal, a control tower, a dish. */
+MODULES.elevator = { name: 'Space elevator', build(g, d, lvl) {
+  const ax = -8.5, az = -8.5, ch = 5 + lvl, cy = Y + 3.7 + ch, top = cy + 7 + lvl * 2, TH = 1500;
+  stg(() => {
+    cyl(d, 6.0, 6.6, 3.2, 16, PAL.white, ax, Y + 1.6, az); cyl(d, 6.3, 6.3, 0.5, 16, PAL.dark, ax, Y + 3.45, az);
+    cyl(d, 3.0, 5.2, ch, 12, PAL.steel, ax, Y + 3.7 + ch / 2, az); cyl(d, 3.4, 3.4, 0.6, 12, PAL.orange, ax, cy + 0.3, az);
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; box(d, 0.5, 1.6, 0.9, PAL.dark, ax + Math.cos(a) * 6.15, Y + 1.5, az + Math.sin(a) * 6.15).rotation.y = -a; }   // hatches round the drum
+  });
+  stg(() => {
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) lattice(d, [ax + sx * 5.3, Y + 3.5, az + sz * 5.3], [ax + sx * 1.9, top, az + sz * 1.9], 1.4, 0.7, PAL.white, 5, 0.09);   // off the drum's rim: the walkways stay clear
+    cyl(d, 3.1, 3.1, 0.7, 12, PAL.dark, ax, top, az); cyl(d, 1.2, 2.4, 2.2, 10, PAL.steel, ax, top + 1.4, az);
+  }, true);
+  stg(() => {                                                // the tether and what rides it
+    const t = node(g, 'tether'); box(t, 1.2, TH, 0.14, PAL.dark, ax, top + TH / 2, az); box(t, 0.26, TH, 0.3, PAL.steel, ax, top + TH / 2, az);
+    for (const y of [70, 130, 200, 290, 400, 540]) { box(t, 1.9, 0.5, 0.7, PAL.orange, ax, y, az); redLight(ax, y + 0.45, az + 0.5); }
+    [1, -1].forEach((s, k) => {
+      const c = node(g, 'climber', ax, top + 4, az + s * 1.0, true); c.userData.lo = top + 4; c.userData.hi = 620; c.userData.ph = k * 0.5;
+      box(c, 2.6, 3.2, 1.5, PAL.white, 0, 0, 0); box(c, 2.7, 0.8, 1.6, WIN_LIT, 0, 0.7, 0); box(c, 2.8, 0.3, 1.7, PAL.orange, 0, -1.6, 0);
+      box(c, 2.4, 2.3, 1.4, kpick(BOX_COLS), 0, -2.9, 0);                                                   // the load slung under it
+      for (const y of [-1.1, 1.1]) hcyl(c, 0.34, 2.9, PAL.black, 0, y, -s * 0.72, 0, 8);                    // the rollers that grip the ribbon
+    });
+  }, true);
+  stg(() => { shed(d, 9.5, Y, -10.5, 13, 10, 6 + lvl, PAL.pipe); box(d, 9.5, 0.5, 2.2, PAL.steel, -0.2, Y + 3.2, -10.5); for (const x of [2.5, -2.5]) strut(d, [x, Y, -10.5], [x, Y + 3, -10.5], 0.14, PAL.steel); });   // the cargo terminal, its conveyor to the anchor
+  stg(() => { tower(d, 12, Y, 10.5, 9 + lvl * 2, 5); dishBig(g, -11.5, Y, 11, 2.2 + lvl * 0.4); });
+  if (lvl >= 2) stg(() => { mast(g, d, 16.5, Y, -4.2, 20 + lvl * 3); tankV(d, -15.5, Y, 5, 1.8, 4.2, PAL.white); tankV(d, -15.5, Y, 9.1, 1.8, 3.6, PAL.pipe); });
+  if (lvl >= 3) stg(() => crane(g, 15.5, Y, 16, 22, PAL.yellow), true);
+  stg(() => {
+    stackYard(d, 10.5, Y, 4.8, 2, 2, lvl); forklift(d, 3.6, Y, -4, 0.6); forklift(d, 5.2, Y, 11, -1.1); drums(d, -4, Y, 13.5, 4, PAL.blue); reel(d, -6.5, Y, 16.5, 1.1, 0.4);
+    lampPost(d, 3.8, Y, 3.4, 5); lampPost(d, 17.5, Y, -17.5, 4.6); lampPost(d, -17.5, Y, 17.5, 4.6); lampPost(d, 4, Y, 17.5, 4.6);
+  });
+} };
+/* The submarine's pen: a long pier on the sea side with the boat alongside it (the dynamic node `sub`: she rides the
+   sea and goes under in a raid — js/main.js, js/raid.js), a workshop hall, a weapons store behind blast walls, a
+   crane; from level 2 portal frames over the berth with lamps hung from them. */
+MODULES.subpen = { name: 'Submarine pen', build(g, d, lvl) {
+  const pw = 36 + lvl * 3, dd = 8, zb = H - 3 + dd + 5.4, hw = 14 + lvl, hx = -2.3 - hw / 2;
+  stg(() => pier(node(g, 'pier'), pw, dd), true);
+  stg(() => hangar(d, hx, Y, -9.7, hw, 14, 7));
+  stg(() => {                                                // the weapons store: a bunker, blast walls, spare rounds on a cradle
+    block(d, 11, Y, -12, 11, 3.4, 7, 1, PAL.sand); box(d, 11.6, 0.3, 7.6, PAL.dark, 11, Y + 3.5, -12);
+    box(d, 0.6, 2.8, 9, PAL.dark, 4.2, Y + 1.4, -11.5); box(d, 13, 2.8, 0.6, PAL.dark, 10.8, Y + 1.4, -6.8);
+    box(d, 5.4, 0.3, 3, PAL.steel, 11.5, Y + 0.5, -4.2); for (let k = 0; k < 4; k++) hcyl(d, 0.32, 5, k % 2 ? PAL.white : PAL.olive, 11.5, Y + 1.0, -5.25 + k * 0.7, 0, 8);
+  });
+  stg(() => { crane(g, 14, Y, 15.5, 22 + lvl * 2, PAL.yellow); if (lvl >= 3) crane(g, -15, Y, 15.5, 22, PAL.orange); }, true);
+  if (lvl >= 2) stg(() => {                                  // portal frames over the berth: piles out in the sea, a beam, lamps under it
+    const n = lvl, z0 = H - 3 + dd - 1.2, z1 = zb + 6.5, yb = 15;
+    for (let k = 0; k < n; k++) { const x = (k - (n - 1) / 2) * 13;
+      cyl(d, 0.5, 0.5, yb - 5.5, 8, PAL.yellow, x, 5.5 + (yb - 5.5) / 2, z0); cyl(d, 0.6, 0.6, yb + 11, 8, PAL.splash, x, (yb - 11) / 2, z1); cyl(d, 0.7, 0.7, 3, 8, PAL.yellow, x, yb - 1.5, z1);
+      box(d, 0.9, 1.0, z1 - z0 + 1.4, PAL.yellow, x, yb + 0.5, (z0 + z1) / 2); lampHung(d, x, yb - 0.1, zb - 2.5, 0.9); lampHung(d, x, yb - 0.1, zb + 2.5, 0.9); }
+  }, true);
+  stg(() => {
+    submarine(g, -1, zb, 44);
+    tankV(d, 16, Y, 5, 1.9, 4.4, PAL.white); tankV(d, 16, Y, 9.4, 1.9, 3.8, PAL.pipe); pipeRun(d, [[16, Y + 0.4, 11.6], [16, Y + 0.4, H - 1], [16, 6.3, H - 1], [pw / 2 - 5, 6.3, H - 3 + dd - 2.4]], 0.2, PAL.yellow);   // fuel, its line out to the pier
+    forklift(d, 3.5, Y, 4, 0.3); drums(d, -15.5, Y, 5, 4, PAL.red); drums(d, -13.2, Y, 5.2, 4, PAL.blue); for (let k = 0; k < lvl; k++) container(d, -4.6, Y + k * 2.6, 12.5, Math.PI / 2, kpick(BOX_COLS));
+    for (const s of [-1, 1]) box(d, 2.4, 1.0, 1.4, PAL.sand, s * (pw / 2 - 6), 6.0, H + 1.2);
+    for (const x of [hx - 0.8, hx + 0.8]) deckLine(d, x, -2.6, x, 17.5, 0.22, PAL.dark, Y + 0.03);                    // the rails from the hall to the pier's edge, a trolley on them with a round
+    box(d, 2.6, 0.5, 6.4, PAL.yellow, hx, Y + 0.45, 7); hcyl(d, 0.42, 5.6, PAL.white, hx, Y + 1.15, 7, 2, 10); cyl(d, 0.44, 0.44, 0.5, 10, PAL.orange, hx, Y + 1.15, 9.6).rotation.x = Math.PI / 2;
+    box(d, 4.4, 2.2, 2.6, PAL.green, 4.5, Y + 1.1, 12.5); box(d, 1.2, 1.0, 1.0, PAL.steel, 4.5, Y + 2.7, 12.5); reel(d, 8.6, Y, 10.5, 1.2, 0.3); reel(d, 9.2, Y, 14.2, 0.9, 1.1);   // the shore power set, cable reels
+    box(d, 3.2, 0.14, 3.2, PAL.dark, -15, Y + 0.07, 12.5); for (let k = 0; k < 4; k++) cyl(d, 0.32, 0.32, 1.5, 8, k % 2 ? PAL.yellow : PAL.white, -15.9 + (k % 2) * 1.8, Y + 0.9, 11.6 + (k >> 1) * 1.8);   // air bottles
+    lampPost(d, -18.6, Y, -2.8, 4.6); lampPost(d, 3.8, Y, 3.4, 4.6); lampPost(d, 18.6, Y, -18.6, 4.6);
+  });
+} };
 const MODULE_KEYS = Object.keys(MODULES);
 /* a covered bridge between two blocks at height y, from (x0, z0) to (x1, z1): straight, or a dog-leg (x first) */
 function skyBridge(p, x0, z0, x1, z1, y) {
@@ -475,7 +539,7 @@ function buildPlatform(key, lvl, o) {
   if (KIT.red.length) navLights(g, KIT.red, { period: 1.6, duty: 0.5, phase: krand(0, 1) }, 2.6, { day: true });
   navLights(g, g.userData.legs.map(l => [l[0], 9, l[1], 0xfff0d0]), { period: 4, duty: 0.12, phase: krand(0, 1) }, 2.0);
   LAMP.list = lit.list; LAMP.root = g; modelDone(g); LAMP.list = LAMP.root = null; if (lit.mesh) g.add(lit.mesh);   // the lamps' light baked into the vertices; their pools on the decks
-  const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, drop: KIT.drop, cranes: [], radars: [], hoists: [], dishes: [], turrets: [], ships: [],
+  const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, drop: KIT.drop, cranes: [], radars: [], hoists: [], climbers: [], dishes: [], turrets: [], ships: [],
     stage: site ? o.upto : null, stages, works: !!o.works, deck: KIT.deck,
     gates: [0, 1, 2, 3].map(k => g.getObjectByName('gate' + k) || null), navMats: NAV_MATS.slice(nav0) };
   g.traverse(n => {
@@ -483,6 +547,8 @@ function buildPlatform(key, lvl, o) {
     else if (n.name === 'radar') P.radars.push(n);
     else if (n.name === 'hoist') P.hoists.push({ node: n, line: n.getObjectByName('hline'), block: n.getObjectByName('hblock'), lo: n.userData.lo, hi: n.userData.hi, ph: krand(0, 1) });
     else if (n.name === 'ship') P.ships.push({ node: n, yaw: n.rotation.y });
+    else if (n.name === 'sub') P.ships.push({ node: n, yaw: n.rotation.y, sub: true, dive: 0 });
+    else if (n.name === 'climber') P.climbers.push({ node: n, lo: n.userData.lo, hi: n.userData.hi, ph: n.userData.ph });
     else if (n.name === 'dish') P.dishes.push({ node: n, yaw: n.rotation.y, tgt: n.rotation.y, wait: krand(5, 30) });
     else if (n.name === 'turret') P.turrets.push({ node: n, gun: n.getObjectByName('gun'), yaw: n.rotation.y, tgt: n.rotation.y, wait: krand(3, 12) });
   });

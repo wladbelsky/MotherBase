@@ -58,10 +58,18 @@ const DEFS = {
   boatyard: { name: 'Patrol boats', money: [2200, 15000, 90000], mat: [140, 560, 1700], time: [480, 3300, 17000], guard: [1.5, 3, 6], boats: [1, 2, 3], need: [{ command: 2 }, null, null] },
   dronebay: { name: 'Drone station', money: [9000, 60000, 320000], mat: [300, 900, 2400], time: [900, 5400, 22000], guard: [2.5, 5, 9], drones: [2, 3, 4], need: [{ command: 3 }, null, null] },
   dock:     { name: 'Dock', money: [1100, 8800, 58000], mat: [70, 310, 1050], time: [360, 2700, 14400], pier: true, mat_in: [4, 10, 24], hold: [150, 400, 1000], need: [{ storage: 1 }, null, null] },
-  /* the lighthouse: a monument, one only, it gives nothing but rating (glory, js/glory.js). A late thing, kept out of
-     sight until then (`secret`, the user 2026-12-03: nobody should sink an early game into it): a full command
-     platform, a grown base and the third special contract done (`saga`: so many of the chain) */
-  beacon:   { name: 'Lighthouse', secret: true, max: 1, money: [40000, 260000, 1400000], mat: [600, 2000, 5000], time: [7200, 43200, 259200], glory: [120, 300, 700], need: [{ command: 3, platforms: 16, saga: 3 }, { platforms: 28 }, { platforms: 40 }] },
+  /* the memorial (a lighthouse raised to those who worked the field before; the key stays `beacon`, it was the
+     Lighthouse until the user renamed it, 2026-12-03): one only, it gives rating (glory, js/glory.js) and `morale` —
+     people work better for it: every department's bonus is that much larger (SIM.deptMul). A late thing, kept out of
+     sight until then (`secret`: nobody should sink an early game into it): a full command platform, a grown base
+     and the chain Roll of Honour flown (`names`: so many of its legs; a need may name any chain, or `saga`: the first) */
+  beacon:   { name: 'Memorial', secret: true, max: 1, money: [40000, 260000, 1400000], mat: [600, 2000, 5000], time: [7200, 43200, 259200], glory: [120, 300, 700], morale: [0.1, 0.2, 0.3], need: [{ command: 3, platforms: 16, names: 3 }, { platforms: 28 }, { platforms: 40 }] },
+  /* the space elevator (the chain Space Elevator opens it): one only. `mat_up`: materials a minute, all the time —
+     no ship to wait for */
+  elevator: { name: 'Space elevator', secret: true, max: 1, money: [200000, 1300000, 7000000], mat: [3000, 6000, 10000], time: [36000, 172800, 864000], mat_up: [12, 30, 70], need: [{ command: 3, lift: 5 }, null, null] },
+  /* the submarine's pen (the chain Deep Contact brings her in): one only, a pier — she lies at its sea side, goes under
+     when a raid comes and fires from there (js/raid.js) */
+  subpen:   { name: 'Submarine pen', secret: true, max: 1, pier: true, money: [120000, 800000, 4200000], mat: [2000, 4500, 8000], time: [21600, 129600, 604800], guard: [4, 7, 11], sub: [1, 1, 1], need: [{ command: 2, hunt: 4 }, null, null] },
   /* the Iron Frame's bay: one only; it keeps its +z side to the sea as a dock does (the machine stands there). `frame`:
      what the machine adds to the base's defence once it has been brought home (js/glory.js) */
   framebay: { name: 'Iron Frame bay', secret: true, max: 1, pier: true, money: [150000, 950000, 5000000], mat: [2500, 5000, 9000], time: [28800, 172800, 864000], frame: [6, 9, 13], need: [{ command: 3, workshop: 2, saga: 1 }, null, null] }
@@ -97,7 +105,8 @@ const SIM = {
   best(S, field, none) { let v = none; for (const c of S.cells) { const d = DEFS[c.key][field]; if (d && this.on(c) && (v === none || d[c.lvl - 1] > v)) v = d[c.lvl - 1]; } return v; },
   cap(S) { const cap = { oil: 0, fuel: 0, mat: 0 }; for (const c of S.cells) { const d = DEFS[c.key].cap; if (d && this.on(c)) for (const k in cap) cap[k] += d[c.lvl - 1][k]; } return cap; },
   /* per minute: what is drawn, refined, delivered */
-  rates(S) { return { oil: this.sum(S, 'oil') * this.deptMul(S, 'ext'), refine: this.sum(S, 'refine'), mat: this.sum(S, 'mat_in') }; },
+  rates(S) { return { oil: (this.sum(S, 'oil') + this.wellOil(S)) * this.deptMul(S, 'ext'), refine: this.sum(S, 'refine'), mat: this.sum(S, 'mat_in') + this.sum(S, 'mat_up') }; },
+  wellOil(S) { return this.chainDone(S, 'rush') ? RUSH_OIL : 0; },   // the well of Oil Rush: no platform, it only gives
   /* ---- the supply ship: where a dock's ship is at game time t (now: S.t). Nothing of it is stored: the calls are a
      grid in S.t shifted per dock, so a reload or time away lands in the right place.
      → { st: 'away' | 'moored', left (s to the next change) }, null: no dock working there ---- */
@@ -135,13 +144,18 @@ const SIM = {
   pierBlocks(S, i, j) { return S.cells.some(c => { const p = this.pierOf(c); return !!p && c.i + p[0] === i && c.j + p[1] === j; }); },
   /* the first free side for a pier at (i, j), from side `from` on: 0–3, or -1 */
   pierSide(S, i, j, from) { for (let n = 0; n < 4; n++) { const k = (from + n) % 4; if (!this.at(S, i + PIER[k][0], j + PIER[k][1])) return k; } return -1; },
-  limit(S) { return this.best(S, 'limit', 1); },
+  limit(S) { return this.best(S, 'limit', 1) + (this.chainDone(S, 'drift') ? DRIFT_LIMIT : 0); },   // the platform towed home (Drifter) is one over the command platform's count
   offlineCap(S) { return this.best(S, 'offline', OFFLINE_H) * 3600; },
   worth(S) { return S.stats.spent; },
   speed(S) { return this.best(S, 'speed', 1) * this.deptMul(S, 'eng'); },   // how fast jobs go: the workshop, Engineering
 
   /* ---- the progression difficulty: the only place costs, durations and thresholds are scaled ---- */
-  prog(S) { return PROGRESSION[S.prog] || PROGRESSION.standard; },
+  /* Long Haul (js/glory.js) takes a little off costs and times, each one flown: the progression's own row with those two scaled */
+  prog(S) {
+    const p = PROGRESSION[S.prog] || PROGRESSION.standard, e = this.ease(S); if (e >= 1) return p;
+    const k = p.name + e; if (!this._eased || this._eased.k !== k) this._eased = { k, p: Object.assign({}, p, { cost: p.cost * e, time: p.time * e }) };
+    return this._eased.p;
+  },
   round(v) { return v < 100 ? Math.ceil(v) : Math.ceil(v / 10) * 10; },
   /* what a module's level costs: { money, mat }. lvl 1 on a new site includes the platform's base. */
   cost(S, key, lvl, newSite) {
@@ -163,6 +177,7 @@ const SIM = {
     if (need) for (const k in need) {
       if (k === 'platforms') { const v = this.need(S, need[k]); if (S.cells.filter(c => c.lvl > 0).length < v) out.push({ what: 'platforms', need: v }); }
       else if (k === 'saga') { if (!S.saga || S.saga.step < need[k]) out.push({ what: 'saga', need: need[k] }); }   // so many special contracts done
+      else if (CHAINS[k]) { if (this.chainStep(S, k) < need[k]) out.push({ what: 'chain', id: k, need: need[k] }); }   // so many legs of that chain
       else if (this.level(S, k) < need[k]) out.push({ what: k, need: need[k] });
     }
     if (lvl === 3 && S.staff) { const d = DEPT_I[DEPT_OF[key]], v = this.need(S, DEPT_GATE); if (this.deptLevel(S, d) < v) out.push({ what: 'dept', d, need: v }); }   // a third level: its department
@@ -279,7 +294,7 @@ const SIM = {
     R.oil += r.oil * m;                                    // nothing drawn is lost: what does not fit is sold below
     const feed = Math.min(r.refine * m, R.oil);
     R.oil -= feed; R.fuel += feed / REFINE;
-    if (R.mat < cap.mat) R.mat = Math.min(cap.mat, R.mat + this.shipMat(S) * m);   // landed while a supply ship is alongside, until the store is full (a stock over it is left alone)
+    if (R.mat < cap.mat) R.mat = Math.min(cap.mat, R.mat + (this.shipMat(S) + this.sum(S, 'mat_up')) * m);   // landed while a supply ship is alongside, until the store is full (a stock over it is left alone)
     for (const k of ['oil', 'fuel']) {
       const keep = cap[k] * Math.min(1, S.sell[k]); if (R[k] <= keep) continue;
       const n = R[k] - keep; R[k] = keep; R.money += n * PRICE[k]; S.stats.earned += n * PRICE[k]; S.stats.sold[k] += n;

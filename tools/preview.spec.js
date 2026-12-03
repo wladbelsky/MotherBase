@@ -7,7 +7,7 @@ const fs = require('fs');
 const { test } = require('../tests/support/harness');
 
 test.setTimeout(5 * 60 * 1000);
-const KEYS = ['command', 'rig', 'refinery', 'storage', 'hangar', 'helipad', 'quarters', 'workshop', 'comms', 'medbay', 'defence', 'dock', 'beacon', 'framebay'];
+const KEYS = ['command', 'rig', 'refinery', 'storage', 'hangar', 'helipad', 'quarters', 'workshop', 'comms', 'medbay', 'defence', 'dock', 'beacon', 'framebay', 'elevator', 'subpen'];
 const SHOTS = {
   'screens day': '?hour=13', 'screens day-close': '?hour=11&zoom=210&az=120', 'screens morning': '?hour=7.4&az=200',
   'screens flare': '?hour=12&az=300&zoom=190', 'screens gates': '?hour=13&base=row:quarters&lvl=2&az=150&zoom=210',
@@ -22,7 +22,7 @@ const SHOTS = {
   'iron bay': '?hour=11&base=one:framebay&lvl=2&zoom=120&az=60', 'iron bay 3': '?hour=16&base=one:framebay&lvl=3&zoom=120&az=120', 'iron bay night': '?hour=23&base=one:framebay&lvl=3&zoom=120&az=75', 'iron bay back': '?hour=14&base=one:framebay&lvl=3&zoom=120&az=300', 'iron bay side': '?hour=10&base=one:framebay&lvl=1&zoom=120&az=200',
   'base 3 night':'?hour=23&base=demo&lvl=3&az=225', 'base 3 back': '?hour=14&base=demo&lvl=3&az=315'
 };
-for (const k of KEYS) SHOTS['row ' + k] = `?hour=${k === 'dock' ? 11 : 12.5}&base=row:${k}&zoom=118&az=${k === 'dock' ? 100 : 118}`;
+for (const k of KEYS) SHOTS['row ' + k] = `?hour=${k === 'dock' ? 11 : 12.5}&base=row:${k}&zoom=118&az=${k === 'dock' || k === 'subpen' ? 100 : 118}`;
 for (const [name, query] of Object.entries(SHOTS)) test(name, async ({ wp }) => {
   await wp.boot({ query });
   await wp.sim(8);
@@ -279,3 +279,20 @@ test('qr sample', async ({ wp }) => {
   await wp.snap('test-results/qr-shown.jpg');
 });
 
+
+// the FLIGHTS card with several chains on offer and a rare contract
+test('chains card', async ({ wp }) => {
+  await wp.boot({ query: '?hour=15&zoom=120&az=120' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; SIM.at(S, 0, 0).lvl = 3; S.stats.spent = 5e6; S.res.fuel = 900; for (let d = 0; d < 6; d++) for (let k = 0; k < 6; k++) SIM.enlist(S, d, 5);
+    for (const id of ['rush', 'drift', 'flag', 'lift']) SIM.chain(S, id, true).at = 0; S.chains.flag.step = 2; S.chains.lift.step = 1; for (const id of ['hunt', 'names', 'haul']) SIM.chain(S, id, true).at = 1e15; S.saga.at = 1e15;
+    let c = null; for (let n = 0; n < 4000 && !c; n++) { const o = SIM.offer(S); if (o.hot) c = o; } S.board = S.board.slice(0, 2); S.board.push(c); SIM.sagaOffer(S); GAME.sync(); CFG.hudHide = 0; UI.open({ type: 'ops' }, 150, 400); });
+  await wp.sim(1); fs.mkdirSync('test-results', { recursive: true }); await wp.snap('test-results/chains-card.jpg');
+});
+// the submarine under for a raid, a prize boat on its round, the Viper up
+test('chains raid', async ({ wp }) => {
+  await wp.boot({ query: '?hour=16&zoom=95&az=100&raids=cosmetic' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.stats.spent = 4e6; SIM.at(S, 0, 0).lvl = 3; S.cells.push({ i: 1, j: 0, key: 'subpen', lvl: 3, job: null }, { i: -1, j: 0, key: 'elevator', lvl: 2, job: null }, { i: 0, j: -1, key: 'helipad', lvl: 3, job: null }); S.res.money = 1e6; S.res.mat = 1e4; SIM.chain(S, 'flag', true).step = 4; GAME.sync(); GAME.cmd('buyHeli', 0, -1, 'attack'); SIM.repelChance = () => 1; CFG.hudHide = 0; CFG.hud = 'none'; applyHud(); __t.sim(62); AUD.demo = 124; });
+  await wp.sim(3); fs.mkdirSync('test-results', { recursive: true }); await wp.snap('test-results/chains-calm.jpg');
+  for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
+  await wp.sim(22); await wp.snap('test-results/chains-raid.jpg');
+});

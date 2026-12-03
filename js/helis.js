@@ -266,6 +266,11 @@ function repairKit(half) {
   for (const [x, zz] of [[half * 0.75, z + 1.2], [half * 0.75, -z - 1.2], [-half * 0.7, z + 1.2]]) { taper(s, 0.5, 0.75, 0.5, PAL.orange, x, 0.4, zz, 0.2, 0.2); box(s, 0.6, 0.06, 0.6, PAL.orange, x, 0.03, zz); }   // cones
   return modelDone(g);
 }
+/* an attack helicopter in a raid (HELIS.capStep): m/s fast / round the base / sliding; rad/s its nose turns fast and
+   onto a target, its course comes round; m off the raider it slides round, and how far out it starts to slow; s on
+   one raider; rad off the nose its gun bears; m it looks for one; × the base's round it may stray; s of quiet / of an
+   empty sky before it lands */
+const CAP = { fast: 30, round: 22, slow: [9, 13], turn: 1.1, yawRate: 1.5, course: 1.2, ring: [50, 80], brake: 55, hold: [8, 14], cone: 0.5, reach: 420, leash: 2.6, quiet: 8, idle: 6 };
 const FLY = { spool: 4, lift: 4, rise: 14, depart: 13, arrive: 15, descend: 5, cruise: 75 };
 FLY.lead = FLY.arrive + FLY.descend;      // an inbound flight starts this long before its sortie ends
 FLY.lower = 4; FLY.hang = 6.5; FLY.over = 9; FLY.hop = [6, 14]; FLY.sling = FLY.lower + FLY.hop[1];   // a slung load: set down on a deck first (so much earlier in), then the hop home
@@ -350,23 +355,21 @@ const HELIS = {
           if (h.hit && !RAID.veiledHeli(h.id) && (V.smoke -= dt) <= 0) { V.smoke = 0.2; FX.smoke.spawn(_hp.copy(g.position).setY(g.position.y + 2.5), { s0: 1.5, s1: 8, life: 4, a0: 0.45, color: 0x2a2a2a, v: _hv.set(rand(-1, 1), 2, rand(-1, 1)), drag: 0.3 }); }   // hit in a raid
           this.unload(V, h, dt);
           if (out && h.c.time - h.t < h.c.time * 0.5) this.go(V, 'spool');   // just sent out (not: touched down a moment early)
-          else if (h.st === 'ready' && !h.hit && HELI[V.type].combat && RAID.phase === 'wave' && RAID.t < RAID_LEN - 14 && RAID.alive().length) { V.cap = true; this.go(V, 'spool'); }   // a raid: up to meet it
+          else if (h.st === 'ready' && !h.hit && HELI[V.type].combat && RAID.phase === 'wave' && RAID.quiet < 1 && RAID.alive().length) { V.cap = true; V.idle = 0; this.go(V, 'spool'); }   // a raid: up to meet it, for as long as it is fought (the user, 2026-12-03: it landed after the first wave's 52 s and sat through the rest)
           else if (h.st === 'ready' && V.rot === 0 && wanted.has(V.pad.key)) { this.free(V); this.go(V, 'away'); }   // another needs the pad: into the hangar
           break;
         case 'spool': V.rot = Math.min(1, V.rot + dt / FLY.spool); if (V.t >= FLY.spool) { V.from.copy(g.position); this.go(V, 'lift'); } break;
         case 'lift': {
           const k = smoothstep(0, 1, V.t / FLY.lift); g.position.y = V.from.y + FLY.rise * k;
-          if (V.t >= FLY.lift && V.cap) { V.capA = Math.atan2(g.position.z - CAM_TGT.z, g.position.x - CAM_TGT.x); V.capR = Math.hypot(g.position.x - CAM_TGT.x, g.position.z - CAM_TGT.z); V.capC = CAM_TGT.clone(); this.go(V, 'cap'); }
+          if (V.t >= FLY.lift && V.cap) { V.capA = Math.atan2(g.position.z - CAM_TGT.z, g.position.x - CAM_TGT.x); V.capR = Math.hypot(g.position.x - CAM_TGT.x, g.position.z - CAM_TGT.z); V.capC = CAM_TGT.clone(); V.cv = null; this.go(V, 'cap'); }
           else if (V.t >= FLY.lift && V.ferry) { V.ferry = false; this.free(V); if (!pad || !this.claim(V, pad)) { this.go(V, 'away'); break; }   // its new pad is taken just now: it turns up there once it is free
             V.from.copy(g.position); V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.hopT = clamp(Math.hypot(pad.x - g.position.x, pad.z - g.position.z) / MOVE_T[3], MOVE_T[1], MOVE_T[2]); V.drop = null; this.go(V, 'hop'); }
           else if (V.t >= FLY.lift) { V.from.copy(g.position); this.path(V, this.pickRoute(V, false), V.from); V.T = V.Tm + FLY.depart; this.go(V, 'depart'); }
           break; }
-        case 'cap': {   // an attack helicopter up over the base for the length of a raid: round the view's middle, RAID gives it targets
-          const want = clamp(BOUNDS.span * 0.5 + 45, 70, 150), over = RAID.phase !== 'wave' || RAID.t >= RAID_LEN - 4 || h.st !== 'ready' || !pad;
-          V.capR += clamp(want - V.capR, -14 * dt, 14 * dt); V.capA += 26 / Math.max(V.capR, 30) * dt; V.rot = 1;
-          _hq.set(V.capC.x + Math.cos(V.capA) * V.capR, (pad ? pad.y : MAIN_Y) + FLY.rise + 8 + 2 * Math.sin(V.t * 0.8), V.capC.z + Math.sin(V.capA) * V.capR);
-          this.face(V, _hq.x - g.position.x, _hq.z - g.position.z, dt * 3); g.position.lerp(_hq, Math.min(1, dt * 2.5)); g.rotation.z = -0.12;
-          if (over) { V.cap = false; if (!pad) { this.free(V); this.go(V, 'away'); break; } V.ok = true; V.kind = null; V.from.copy(g.position); V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.T = 7; this.path(V, 'direct', V.to, V.from); this.go(V, 'inbound'); }
+        case 'cap': {   // an attack helicopter up for as long as a raid is fought (CAP, capStep): it goes for a raider, slides round it with its nose on it, then for the next
+          const over = RAID.phase !== 'wave' || RAID.quiet > CAP.quiet || h.st !== 'ready' || !pad || (V.idle = RAID.alive().length ? 0 : (V.idle || 0) + dt) > CAP.idle;
+          V.rot = 1; this.capStep(V, dt, (pad ? pad.y : MAIN_Y) + FLY.rise + 8);
+          if (over) { V.cap = false; V.atk = null; V.cv = null; if (!pad) { this.free(V); this.go(V, 'away'); break; } V.ok = true; V.kind = null; V.from.copy(g.position); V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.T = 7; this.path(V, 'direct', V.to, V.from); this.go(V, 'inbound'); }
           break; }
         case 'depart': {
           const k = Math.min(1, V.t / V.T), px = g.position.x, pz = g.position.z; this.at(V, this.dOut(V, V.t, FLY.depart), g.position);
@@ -398,7 +401,7 @@ const HELIS = {
       }
       if (h.st === 'repair' && V.ph === 'parked' && g.visible) { if (!V.fix) { V.fix = repairKit(V.g.userData.half || 6); scene.add(V.fix); V.extra.push(V.fix); } V.fix.visible = true; V.fix.position.copy(g.position); V.fix.rotation.y = g.rotation.y; }
       else if (V.fix) V.fix.visible = false;
-      if (V.ph !== 'depart' && V.ph !== 'inbound') g.rotation.x += (0 - g.rotation.x) * Math.min(1, dt * 4);   // level again out of a turn
+      if (V.ph !== 'depart' && V.ph !== 'inbound' && V.ph !== 'cap') g.rotation.x += (0 - g.rotation.x) * Math.min(1, dt * 4);   // level again out of a turn
       // rotors, the lights
       for (const o of V.rotors) { o.r.rotation.y += o.r.userData.dir * V.rot * dt * 26; o.disc.visible = V.rot > 0.55; o.blades.visible = V.rot < 0.85; }
       if (V.tr) V.tr.rotation.z += V.rot * dt * 40;
@@ -483,6 +486,37 @@ const HELIS = {
   },
   at(V, d, out) { const c = V.cum, P = V.pts; let i = 1; while (i < V.np - 1 && c[i] < d) i++; const a = c[i - 1], b = c[i]; return out.lerpVectors(P[i - 1], P[i], b > a ? clamp((d - a) / (b - a), 0, 1) : 1); },
   /* the nose along the way it moves, banked into its turns */
+  /* An attack helicopter in a fight, flown as the helicopters of Danger Close are (the user, 2026-12-03: its nose on
+     the enemy). Two ways of flying, a course `cv` and a nose `yaw` apart from each other (angles in the xz plane):
+     fast, its nose where it goes — in to the raider it has picked (the nearest in the frame), or round the base
+     when there is none; slow, once within `brake` of the raider's ring: round it `ring` m off, sliding sideways, the
+     nose turned onto it at `yawRate`, pitched at it, for `hold` s — then the next one. It keeps within `leash` of
+     the round it would fly. RAID.gunships fires its gun only at what is within `cone` of the nose. */
+  capStep(V, dt, base) {
+    const A = CAP, g = V.g, p = g.position, c = V.capC, want = clamp(BOUNDS.span * 0.5 + 45, 70, 150);
+    if (V.cv == null) { V.yaw = -g.rotation.y; V.cv = V.yaw; V.v = 0; V.atk = null; V.atkNext = 0; }
+    let a = V.atk; const off = Math.hypot(p.x - c.x, p.z - c.z);
+    if (a && ((a.e.st !== 'in' && a.e.st !== 'orbit') || V.t > a.until || off > want * A.leash)) { a = V.atk = null; V.atkNext = V.t + (off > want * A.leash ? 4 : 0.5); }
+    if (!a && V.t >= V.atkNext) {
+      let e = null, bd = A.reach * A.reach; for (const x of RAID.inFrame()) { const d = x.g.position.distanceToSquared(p); if (d < bd) { bd = d; e = x; } }
+      if (e) a = V.atk = { e, r: rand(A.ring[0], A.ring[1]), dir: Math.random() < 0.5 ? 1 : -1, v: rand(A.slow[0], A.slow[1]), until: V.t + rand(A.hold[0], A.hold[1]), slow: false }; else V.atkNext = V.t + 1;
+    }
+    let to, vt, ty = base + 2 * Math.sin(V.t * 0.8), pitch = -0.12, slow = false;
+    if (a) {
+      const q = a.e.g.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1; to = Math.atan2(dz, dx);
+      if (!a.slow && d < a.r + A.brake) a.slow = true;
+      if (a.slow) { slow = true; vt = a.v; V.cv = approachAngle(V.cv, to + a.dir * Math.PI / 2 * (1 - clamp((d - a.r) / a.r * 1.5, -0.8, 0.8)), A.course * dt); pitch = clamp(Math.atan2(q.y - p.y, d), -0.38, 0.28); }   // too far: in towards it; too near: out
+      else vt = A.fast;
+      ty = clamp(q.y + 10, base - 6, base + 26);
+    } else { const an = Math.atan2(p.z - c.z, p.x - c.x) + 0.5; to = Math.atan2(c.z + Math.sin(an) * want - p.z, c.x + Math.cos(an) * want - p.x); vt = A.round; }   // no raider: round the base, a point ahead on its circle
+    const turn = clamp(angleWrap(to - V.yaw), -(slow ? A.yawRate : A.turn) * dt, (slow ? A.yawRate : A.turn) * dt); V.yaw += turn;
+    if (!slow) V.cv = approachAngle(V.cv, V.yaw, A.course * dt);                                    // fast: it flies where its nose is; out of a slide, eased onto it
+    V.v += clamp(vt * (slow ? 1 : clamp(1.2 - Math.abs(angleWrap(to - V.yaw)), 0.35, 1)) - V.v, -9 * dt, 6 * dt);
+    p.x += Math.cos(V.cv) * V.v * dt; p.z += Math.sin(V.cv) * V.v * dt; p.y += clamp(ty - p.y, -6 * dt, 5 * dt);
+    g.rotation.y = -V.yaw; g.rotation.z += (pitch * (slow ? 1 : clamp(V.v / A.fast, 0.3, 1)) - g.rotation.z) * Math.min(1, dt * 2.5);
+    g.rotation.x += (clamp((dt > 0 ? turn / dt : 0) * 0.4 + Math.sin(V.cv - V.yaw) * V.v * 0.035, -0.45, 0.45) - g.rotation.x) * Math.min(1, dt * 2);   // banked into its turn and into its slide
+    this.spray(V, dt);
+  },
   steer(V, px, pz, dt, k) { if (!(dt > 0)) return; const g = V.g, y0 = g.rotation.y; this.face(V, g.position.x - px, g.position.z - pz, dt * k);
     g.rotation.x += (clamp(-angleWrap(g.rotation.y - y0) / dt * 0.45, -0.5, 0.5) - g.rotation.x) * Math.min(1, dt * 3); },
   /* low over the sea: the downwash on the water */

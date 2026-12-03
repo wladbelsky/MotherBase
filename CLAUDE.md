@@ -335,7 +335,9 @@ scaffolding, welding.
 | Defence (turrets, SAM, radar) | the chance to repel a raid without losses |
 | Patrol boats (from Command 2) | the same, with boats out round the platform |
 | Drone station (from Command 3) | the same, with drones up over it |
-| Lighthouse | one only: the base's rating, nothing else — the money sink. Late and kept secret until then: Command 3, 16 platforms, the third special contract done |
+| Memorial (was the Lighthouse; key `beacon`) | one only: the base's rating, and morale — every department's bonus 10 / 20 / 30 % larger. Late and kept secret until then: Command 3, 16 platforms, the chain Roll of Honour flown |
+| Space elevator | one only (the chain Space Elevator opens it): materials a minute all the time, 12 / 30 / 70 — no ship to wait for |
+| Submarine pen | one only, a pier (the chain Deep Contact brings her in): defence 4 / 7 / 11; she goes under in a raid and fires from there |
 | Dock | the supply ship: it calls every 15 min with the dock's materials and takes oil away at a premium |
 
 Costs grow ~×1.6 per platform; pace: the second platform in ~10 min, a "full" base in some 2–3 months of ordinary PC
@@ -663,11 +665,50 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   contract, the lighthouse's `glory`. `SIM.rank`: Outpost → Station (120) → Field base (300) → Sea fort (600) →
   Stronghold (1000) → Citadel (1600) → Motherbase (2500). Shown on the command platform's card. It opens looks
   (`need: { rating }`) and special contracts; nothing else reads it.
-- **The lighthouse** (`beacon`, `max: 1` — "only one may stand"): the money sink. Three levels (40 k / 260 k /
+- **The memorial** (`beacon`, `max: 1` — "only one may stand"; **renamed from the Lighthouse by the user, 2026-12-03**,
+  the key and the model stay; it now also gives `morale` 0.1 / 0.2 / 0.3 — `SIM.deptMul` makes every department's
+  bonus that much larger — and is opened by the chain Roll of Honour instead of the third special contract): the money sink. Three levels (40 k / 260 k /
   1.4 M; 2 h / 12 h / 3 days), each `glory` 120 / 300 / 700 and nothing else. A banded tower in one quadrant with a
   turning lamp (a `radar` node with `userData.spin`), the keeper's house, a square with flags at level 2, a taller
   tower and a gilded monument at 3. No doctrine names it: **the XO never builds or raises it** (`xoPlan` skips
   what has no weight).
+- **Chains of special contracts** (the user, 2026-12-03: more of them, for different levels of a base; `CHAINS` in
+  `js/glory.js`). `SAGA` is one flat list, a leg is its index there (kept in saves: **new legs only ever at the
+  end**), each leg names its `chain` (none: `wreck`, the first — its state is still `S.saga`); the others live in
+  `S.chains { id: { step, at, n } }`, **made when first looked at** (`SIM.chain(S, id, true)`: no migration, `SIM_V`
+  stays 8). Every chain offers one contract at a time, side by side with the others (`sagaOffer` → `sagaBusy`,
+  `sagaMissing(S, id)`); a leg's `need` may name a rating, a department, a module or another chain; `team` /
+  `ground` take people along as the variants do (`teamNeed`); `look` may be a list. What a chain gives is **read off
+  its state** (`chainDone`), never stored apart:
+  | chain | legs | asks for | gives |
+  |---|---|---|---|
+  | `wreck` The Wreck | Cold Trail … Iron Tide (7) | as before | looks, the Iron Frame |
+  | `rush` Oil Rush | Wildcat, Heavy Iron, Claim Jumpers (a team of 2 SEC on the ground; any helicopter that carries people — no Viper needed) | from 10 min in; Ext 1, Sec 1 | `RUSH_OIL` 25 oil a minute for good (`SIM.wellOil`, in `rates`) |
+  | `drift` Drifter | Adrift, Lines Aboard, Long Tow | rating 250, Int 2, Eng 2–3 | `DRIFT_LIMIT` +1 platform over the limit |
+  | `flag` Black Flag | Dark Hull, Shore Party, Cut the Line, Boarding | rating 350, Sec 2–4 | the third leg: the Corsair looks (base, helicopters, the camouflage Boarding stripes); the last: a prize boat — `PRIZE_GUARD` 2 in the defence, shown by `GUARDS` (id `prize`, `PRIZE_PAINT`: dark, a black flag with two white bars crossed at its stern, always out round the command platform, `PRIZE_OUT` m outside the other boats' round) |
+  | `hunt` Deep Contact | Sound Line, Datum, Hold Down, Surfaced | rating 600, Int 3–4, Sec 3–4 | the module `subpen` can be built |
+  | `lift` Space Elevator | Falling Star, Loose Thread, Shepherd, Needle's Eye, Counterweight | rating 300 / 600 / 900, then Avi 4, Eng 4 | the module `elevator` can be built. A nod to a series of air-combat games in tone only (the drones round the tower, the flight down the shaft): **no name, craft or place of it** |
+  | `names` Roll of Honour | Old Hands, The Bell, Last Watch | rating 700, Med 2, Eng 3, Avi 3 | the memorial can be built |
+  | `haul` Long Haul (`loop`) | one leg that comes round again | Command 3; once flown, again in `wait` 24 h of game time | long (240 min) and hard (60 %): each one flown takes `EASE.step` 2 % off costs and times, down to `EASE.min` 0.6 (`SIM.ease`, applied in `SIM.prog` — the one place those are scaled) |
+  A module opened by a chain names it in its `need` (`{ lift: 5 }`; `missing` → `{ what: 'chain', id, need }`). The
+  rating counts a side chain's leg for `RATING.side` 30 (the first chain's 80). The dispatcher counts a special
+  contract `SPECIAL_WORTH` beside its pay (Long Haul pays nothing) and saves fuel for the dearest on the board. In
+  FLIGHTS each chain begun says what its next leg waits for; the radio says what a finished chain gave (`SAGA_SAID`).
+  **A one-only module (`max`) leaves the BUILD list once it stands** (the user, 2026-12-03).
+- **Rare contracts** (`HOT` in `js/ops.js`; the user, 2026-12-03): an offer of the board is one with chance `p` 5 %
+  (off the same random draw as the rest — the stream is as it was), never two at once, never a survey: pay × `mul` 3
+  (and × its greater length), `len` 1.4 × as long, `risk` 7 % likelier to fail, gone in 7 min. `c.hot`; in FLIGHTS
+  a red warning triangle before its name and a reddish glow (`.hot`, `.warn` in style.css).
+- **Contracts do expire** (asked 2026-12-03): a board contract lives `BOARD_LIFE` 10–25 min of game time
+  (`fillBoard` drops it and offers another); only special contracts wait for ever.
+- **The space elevator** (`MODULES.elevator`): the anchor in one quadrant (drum, collar, four buttresses off the
+  drum's rim so the walkways stay clear), the tether — a ribbon 1500 m up, part of the static model, lit at
+  intervals — and two dynamic nodes `climber` (`P.climbers`; `updatePlatform` runs them: `CLIMB` — loaded at the
+  anchor, up out of sight, back). `mat_up` is landed all the time (`produce`), counted in `rates().mat`.
+- **The submarine pen** (`MODULES.subpen`, a pier): the boat is `submarine()` (js/platform.js: our own, no class or
+  pennant), a dynamic node `sub` kept in `P.ships` (`sub: true, dive`): she rides the sea, goes under in `SUB_DIVE.t`
+  s when a raid is on (`RAID.phase === 'wave'`) and comes up after it; under water `RAID.subFire` (every 3.5–7 s)
+  puts a missile up through the surface at a raider in the frame (`userData.hatch`). She counts as guns for a wave.
 - **Special contracts** (`SAGA`, `S.saga { step, at }`, `SIM_V` 7, `MIGRATE[6]`): a chain, one on offer at a time,
   outside the board's slots and never expiring, once the base has the rating and the department level it asks for
   (through `SIM.need`) and `SAGA_WAIT` 30 min have passed since the last. It names the helicopter types that may
@@ -718,9 +759,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **Its skins** (`LOOKS.frame`, the slot `frame` in `S.look`): hull / shade / frame / glow over `FRAME_PAL`
   (`buildFrame(pal)`; a change builds the model again). **Kept out of sight until the machine is home** (the user:
   no spoilers): `lookState` answers `hidden`, the PAINT card has no IRON FRAME tab before that.
-- **Kept as a surprise** (the user, 2026-12-03): a module marked `secret` in `DEFS` (the bay, the lighthouse) is left off the BUILD
+- **Kept as a surprise** (the user, 2026-12-03): a module marked `secret` in `DEFS` (the bay, the memorial, the elevator, the submarine pen) is left off the BUILD
   list until what it asks for stands — a `need` may name `saga: n` (so many special contracts done: the bay asks for
-  the first, Cold Trail; the lighthouse for the third, Broken Tow, with Command 3 and 16 platforms, so nobody sinks
+  the first, Cold Trail) or a chain (`names: 3` — the memorial, with Command 3 and 16 platforms, so nobody sinks
   an early game into it) (`secretKey` in `js/ui.js`); the FLIGHTS card says nothing of the special
   contracts before the first one (Cold Trail) is on the board, and never names a secret module a later one waits
   for. The rules in `SIM` are unchanged: it is the interface that keeps quiet.
@@ -861,6 +902,19 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   unless sound is fed again) and `RAID.stood(gap)` (if the music is then found gone, the real time stood counts as
   quiet: the raiders turn away at once, or the raid is over after `RAID_QUIET` + 45 s of it). The user, 2026-12-03:
   music switched off during a pause, the raid went on for a long time. With the music still on the raid carries on.
+- **Raiders curve onto their ring and off it** (`TURN_IN` 3.2 s, `e.s` in `RAID.place`; the user, 2026-12-03: an
+  aircraft changed course by some 90° at once where its run in met the ring): the run in flattens into the ring,
+  the way out opens from it; a jet rolls into its bank. **One shot down keeps its way on** (`e.wx` / `e.wz` kept by
+  `place`, taken by `kill`): it falls ahead of where it was hit, nose going down, rolling — not straight down.
+- **The attack helicopter in a raid** (`HELIS.capStep`, `CAP`; the user, 2026-12-03: as in Danger Close, its nose
+  on the enemy): a course and a nose apart from each other — fast with its nose where it goes, in to the nearest
+  raider in the frame; within `brake` of that raider's ring slow, sliding round it `ring` m off with its nose (and
+  its pitch) on it for `hold` s, then the next; round the base when there is none. Its gun fires only at that
+  raider and only within `cone` of the nose (`RAID.gunships`). **It stays up for as long as the raid is fought**
+  (it used to land 48 s into the first wave and sit through the rest: the wave's clock, not the raid's): down after
+  `CAP.quiet` s without music or `CAP.idle` s of an empty sky. Ready but kept for a raid, FLIGHTS says so
+  (`heliBusy` in js/ui.js: "up against the raid" / "standing by for the raid", a contract only it could fly "held
+  for the raid" and its button off).
 - Left out for now: the tempo speeding the sea.
 
 ### Time away, the autopilot (stage 7)
@@ -973,7 +1027,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=81`.
+  (WE's CEF caches aggressively). Current: `v=82`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

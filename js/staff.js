@@ -19,7 +19,7 @@ const DEPTS = [
 ];
 const DEPT_I = {}; DEPTS.forEach((d, i) => { DEPT_I[d.key] = i; });
 /* the department a module belongs to: its people run it, its level opens the module's third level */
-const DEPT_OF = { command: 'eng', rig: 'ext', refinery: 'ext', storage: 'ext', helipad: 'avi', hangar: 'avi', quarters: 'eng', workshop: 'eng', comms: 'int', medbay: 'med', defence: 'sec', boatyard: 'sec', dronebay: 'sec', dock: 'eng', beacon: 'eng', framebay: 'eng' };
+const DEPT_OF = { command: 'eng', rig: 'ext', refinery: 'ext', storage: 'ext', helipad: 'avi', hangar: 'avi', quarters: 'eng', workshop: 'eng', comms: 'int', medbay: 'med', defence: 'sec', boatyard: 'sec', dronebay: 'sec', dock: 'eng', beacon: 'eng', framebay: 'eng', elevator: 'eng', subpen: 'sec' };
 const GRADES = ['Deckhand', 'Operator', 'Specialist', 'Chief', 'Master'];
 const DEPT_MAX = 10, DEPT_GATE = 3, WOUND = 900, PROMOTE = 0.08, PROMOTE_JOB = 0.35, CREW = { light: 1, medium: 2, heavy: 3, attack: 2 };
 const NAMES = [   // English, Slavic, Japanese, Scandinavian (the user's choice, 2026-12-02)
@@ -89,7 +89,7 @@ Object.assign(SIM, {
   deptPts(S, d) { let v = 0; for (const p of S.staff) if (p.d === d && !p.w) v += p.g; return v; },
   deptLevel(S, d) { if (typeof d === 'string') d = DEPT_I[d]; return S.staff ? Math.min(DEPT_MAX, Math.floor(Math.sqrt(this.deptPts(S, d)) + 1e-9)) : 1; },
   /* a department's bonus: ×(1 + k per level over the first); for an additive one (Intel) the 1 is taken off by the user */
-  deptMul(S, key) { return 1 + DEPTS[DEPT_I[key]].k * Math.max(0, this.deptLevel(S, key) - 1); },
+  deptMul(S, key) { return 1 + DEPTS[DEPT_I[key]].k * Math.max(0, this.deptLevel(S, key) - 1) * (1 + this.best(S, 'morale', 0)); },   // morale: the memorial (js/sim.js DEFS)
   /* a department that rose a level is news (an event); one that fell is only noted */
   deptCheck(S, ev) {
     DEPTS.forEach((d, i) => { const l = this.deptLevel(S, i); if (l > (S.hr.lv[i] || 0) && ev) ev.push({ type: 'dept', d: i, lvl: l }); S.hr.lv[i] = l; });
@@ -116,7 +116,7 @@ Object.assign(SIM, {
      three for the hardest (5 and up). { d, n } or null */
   teamNeed(c) {
     const need = c.kind === 'special' ? (SAGA[c.leg] || {}).need : c.var && VARIANTS[c.var] ? VARIANTS[c.var].need : null; if (!need) return null;
-    const V = c.var && VARIANTS[c.var];
+    const V = c.kind === 'special' ? SAGA[c.leg] : c.var && VARIANTS[c.var];   // a variant or a special contract's leg may say how many (team), and that they must go (ground: work ashore)
     for (const k in need) if (k in DEPT_I) { const t = { d: DEPT_I[k], n: V && V.team || (need[k] >= 5 ? 3 : need[k] >= 4 ? 2 : 1) }; if (V && V.ground) t.must = true; return t; }   // a variant may say how many (team), and that they must go (ground: work ashore)
     return null;
   },

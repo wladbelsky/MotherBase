@@ -221,7 +221,7 @@ function layoutBase(spec, lvl) {
   else if (kind === 'build' && MODULES[key]) { const n = stageCount(key), w = Math.ceil(n / 2); for (let k = 0; k < n; k++) addPlatform(key, 1, (k % w) - (w >> 1), Math.floor(k / w) * 2, { upto: k }); }   // every building stage, in two rows
   else if (kind === 'works' && MODULES[key]) addPlatform(key, lvl, 0, 0, { works: true });
   else if (kind === 'demo') {
-    const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1], hangar: [-2, 0], beacon: [-2, -1], framebay: [-1, 2], boatyard: [2, 1], dronebay: [-2, 1] };
+    const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1], hangar: [-2, 0], beacon: [-2, -1], framebay: [-1, 2], boatyard: [2, 1], dronebay: [-2, 1], elevator: [0, 2], subpen: [2, 2] };
     for (const k of MODULE_KEYS) addPlatform(k, lvl, cells[k][0], cells[k][1], {});
   } else addPlatform('command', 1, 0, 0, {});
   linkBase();
@@ -283,6 +283,8 @@ function buildWater() {
    within its extent) — **only while the base does not fit the frame** (viewRoam) —, the + / − buttons zoom (VIEW.k, from VIEW_MIN m of height out to the whole base or VIEW_FAR), ◎ comes home. The
    view is kept in localStorage (mb.view). The water plane, the sun and its shadows follow the look-at point. */
 const CAM_D = 900, CAM_TGT = new V3(0, 22, 0), SUN_DIR = new V3(0, 1, 0);
+const CLIMB = { v: 14, load: 9, away: 16 };   // the elevator's climbers: m/s, s at the anchor, s out of sight at the top
+const SUB_DIVE = { t: 7, deep: 9 };          // the submarine: s to go under or come up, m down
 const DRILL = { up: 14, top: 0.8, fall: 1.7, floor: 1.5 };   // a derrick's hoist: seconds of the haul up, of the pause at the top, of the drop, of the pause at the floor
 const VIEW = { px: 0, pz: 0, k: 1 }, VIEW_FIT = 400, VIEW_MIN = 90, VIEW_NEAR_W = 60, VIEW_FAR = 760, VIEW_EDGE = 50;
 try { const v = JSON.parse(localStorage.getItem('mb.view')); if (v && [v.px, v.pz, v.k].every(Number.isFinite)) Object.assign(VIEW, { px: v.px, pz: v.pz, k: v.k }); } catch (e) { /* no storage, or nothing kept */ }
@@ -430,8 +432,16 @@ function updatePlatform(dt) {
         t.yaw += clamp(angleWrap(Math.atan2(-dz, dx) - t.yaw), -TURRET_SLEW * dt, TURRET_SLEW * dt); t.node.rotation.y = t.yaw; t.tgt = t.yaw; t.wait = 4; el = clamp(Math.atan2(p.y - t.node.position.y - 1.4, Math.hypot(dx, dz)), 0.03, 1.1); }
       else { t.track = null; slew(t, dt, 0.35, 0.4, 2.2, 5, 18); }
       t.el = t.el == null ? el : t.el + (el - t.el) * Math.min(1, dt * 3); t.gun.rotation.z = t.el; }
+    if (P.climbers.length && !P.down && P.stage == null) for (const c of P.climbers) {   // the elevator's climbers: loaded at the anchor, up the tether out of sight, back down
+      const run = (c.hi - c.lo) / CLIMB.v, C = CLIMB.load + run * 2 + CLIMB.away, u = ((T / C + c.ph) % 1) * C;
+      const k = u < CLIMB.load ? 0 : u < CLIMB.load + run ? smoothstep(0, 1, (u - CLIMB.load) / run) : u < CLIMB.load + run + CLIMB.away ? 1 : 1 - smoothstep(0, 1, (u - CLIMB.load - run - CLIMB.away) / run);
+      c.node.position.y = c.lo + (c.hi - c.lo) * k; }
     for (const s of P.ships) {   // moored boats ride the sea: heave, a little pitch and roll from the slope under them
       const n = s.node, q = P.turn(n.position.x, n.position.z), x = P.group.position.x + q[0], z = P.group.position.z + q[1], h = waveH(x, z);
+      if (s.sub) {   // the submarine goes under for a raid and comes up after it; water closing over her and breaking as she surfaces
+        const want = RAID.phase === 'wave' && !P.down && P.stage == null ? 1 : 0, was = s.dive; s.dive = clamp(s.dive + Math.sign(want - s.dive) * dt / SUB_DIVE.t, 0, 1);
+        if (s.dive !== was && s.dive < 0.5 && (s.foamT = (s.foamT || 0) - dt) <= 0) { s.foamT = 0.05; for (let k = 0; k < 3; k++) { const a = rand(-20, 20), c = Math.cos(s.yaw + P.group.rotation.y), sn = -Math.sin(s.yaw + P.group.rotation.y); FX.foam.emit(x + c * a + rand(-2, 2), z + sn * a + rand(-2, 2), rand(-0.6, 0.6), rand(-0.6, 0.6), rand(3, 6)); } }
+        n.position.y = h * 0.6 * (1 - s.dive) - SUB_DIVE.deep * smoothstep(0, 1, s.dive); n.rotation.set(0, s.yaw, -0.09 * Math.sin(Math.PI * s.dive) * Math.sign(want - 0.5)); continue; }
       n.position.y = h * 0.85; n.rotation.set(clamp((waveH(x, z + 4) - h) / 4, -0.3, 0.3) * 0.7, s.yaw, clamp((h - waveH(x + 4, z)) / 4, -0.3, 0.3) * 0.7);
     }
     nFl += P.flares.length;

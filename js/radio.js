@@ -3,6 +3,8 @@
    Made from the events SIM returns (GAME.events; GAME.evN counts them all), a few seconds a line, three lines at
    most, the older ones dimmer. It stays when the rest of the interface fades away. English only. Looks only: it
    reads the state and writes nothing. Events from the time away are not read out (stage 7 sums them up). */
+/* what the radio adds when a chain's last leg is flown */
+const SAGA_SAID = { rush: 'The well is ours: its oil comes in from now on.', drift: 'She is moored alongside: room for one more platform.', flag: 'The prize boat joins the patrol, under her old flag.', hunt: 'She needs a pen: one can be built now.', lift: 'The elevator can be built now.', names: 'The memorial can be raised now.' };
 const RADIO = {
   on: false, el: null, cur: 0, q: [], lines: [], gap: 0, html: '', HOLD: 9, GAP: 1.4, MAX: 3,
   init() {
@@ -26,7 +28,7 @@ const RADIO = {
       case 'wounded': return e.raid ? null : `${this.list(S, e.ids, n => n.name)} taken to the medbay.`;
       case 'recovered': { const n = this.nm(S, e.id); return n ? `${n.name} is back on duty.` : null; }
       case 'promoted': { const n = this.nm(S, e.id); return n ? `${n.name} made ${GRADES[e.g - 1]}.` : null; }
-      case 'saga': { const L = SAGA[e.leg]; return `Special contract done — ${L.name}.` + (L.look ? ` The ${LOOKS[L.look[0]][L.look[1]].name} paint is ours.` : ''); }
+      case 'saga': { const L = SAGA[e.leg]; return `Special contract done — ${L.name}.` + (e.look ? ` The ${LOOKS[e.look[0]][e.look[1]].name} paint is ours.` : SAGA_SAID[L.chain] && SIM.chainDone(S, L.chain) ? ' ' + SAGA_SAID[L.chain] : L.chain === 'haul' ? ' Everything costs a little less from here on.' : ''); }
       case 'frame': return 'All hands: the Iron Frame is coming home.';
       case 'shipin': return 'Supply ship alongside the dock.';
       case 'shipout': return e.oil ? `Supply ship away with ${fmt(e.oil)} oil — $${fmt(e.money)}.` : 'Supply ship has cast off.';

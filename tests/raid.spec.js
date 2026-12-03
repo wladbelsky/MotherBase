@@ -89,7 +89,7 @@ test('the attack helicopter goes up to meet a raid, fires on it and comes back t
   await untilWave(wp);
   const seen = new Set(); let top = 0, shots0 = await wp.run(() => RAID.stats.shots), far = 0;
   for (let k = 0; k < 110; k++) {
-    await wp.sim(1);
+    await wp.sim(1); if (k === 45) await wp.run(() => { AUD.demo = 0; });   // it stays up for as long as the raid is fought: the music stops, it comes home
     const v = await wp.run(() => { const V = HELIS.list.find(v => v.type === 'attack'), p = PLATFORMS.find(p => p.key === 'helipad').group.position; return { ph: V.ph, y: V.g.position.y, d: Math.hypot(V.g.position.x - p.x, V.g.position.z - p.z), vis: V.g.visible, st: GAME.S.helis.find(h => h.id === V.id).st }; });
     if (seen.size === 0 || [...seen].pop() !== v.ph) seen.add(v.ph); top = Math.max(top, v.y); if (v.ph === 'cap') far = Math.max(far, v.d);
     expect(v.st, 'it never left the base in the game').toBe('ready');

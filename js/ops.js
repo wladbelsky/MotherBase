@@ -120,6 +120,10 @@ function contractName(c) { const v = c.var && VARIANTS[c.var]; return v ? v.name
    what it costs, the level its platform must have, how long it is made ready */
 const HELI_COST = { light: { money: 1200, mat: 30 }, medium: { money: 3000, mat: 60 }, heavy: { money: 12000, mat: 200 }, attack: { money: 16000, mat: 250 } };
 const HELI_LVL = { light: 1, medium: 1, heavy: 2, attack: 3 }, HELI_PREP = 60, SELL_BACK = 0.5;
+/* SPECIAL_WORTH: what a special contract counts for to the dispatcher beside its pay. HOT: a rare contract of the
+   board that pays several times over (the user, 2026-12-03) — the chance an offer is one, never two at once; its
+   pay, its length, what it takes off the chance, how long it stays (of BOARD_LIFE's shortest) */
+const SPECIAL_WORTH = 20000, HOT = { p: 0.05, mul: 3, len: 1.4, risk: 0.07, life: 0.7 };
 const UNLOAD = 20, SERVICE = 30, REPAIR = 240, OPS_BEAT = 5, BOARD_LIFE = [600, 1500];
 const PRIOS = ['balanced', 'money', 'mat', 'people'], HELI_STATES = ['ready', 'out', 'unload', 'service', 'repair', 'move'], MOVE_T = [14, 6, 30, 22];   // move: flying over to another platform (the user, 2026-12-03) — MOVE_T: s to lift and land, the hop's least and most, its m/s
 
@@ -208,6 +212,10 @@ Object.assign(SIM, {
     else if (kind === 'recruit') { c.reward.people = 1 + Math.floor(q * (2 + tier)); c.reward.money = Math.round(min * 12 * k); }
     else if (kind === 'recon') { c.reward.intel = 1; c.reward.money = Math.round(min * 18 * k); }
     else { c.reward.money = Math.round(min * 135 * k); c.chance = 0.86 - q * 0.14; }
+    if (kind !== 'recon' && q * 104729 % 1 < HOT.p && !S.board.some(b => b.hot)) {   // off the same draw: the stream is as it was
+      c.hot = true; c.min = Math.round(c.min * HOT.len); c.fuel = Math.round(c.min * 1.6); c.chance -= HOT.risk; c.exp = S.t + BOARD_LIFE[0] * HOT.life;
+      for (const r in c.reward) c.reward[r] = r === 'people' ? c.reward[r] + 2 : Math.round(c.reward[r] * HOT.mul * HOT.len);
+    }
     if (vk) { c.var = V; if (vk.intel && c.reward.intel) c.reward.intel = vk.intel; c.chance = Math.min(0.98, c.chance + (vk.risk || 0)); if (c.reward.people && vk.ppl) c.reward.people = Math.max(1, Math.round(c.reward.people * vk.ppl)); }
     return c;
   },
@@ -253,7 +261,7 @@ Object.assign(SIM, {
     const h = r.heli, s = r.sortie;
     S.res.fuel -= s.fuel; S.board.splice(S.board.indexOf(r.contract), 1);
     h.crew = S.staff ? this.crewFor(S, h) : []; h.team = S.staff ? this.teamFor(S, h, r.contract) : []; h.st = 'out'; h.t = s.time; h.c = { kind: r.contract.kind, time: s.time, reward: s.reward, ok: this.random(S) < s.chance }; if (r.contract.var) h.c.var = r.contract.var;
-    if (h.c.kind === 'special') this.sagaOut(S, s.time);
+    if (h.c.kind === 'special') this.sagaOut(S, s.time, r.contract.leg);
     if (this.raidRush(S)) { h.c.rush = true; this.raidFlak(S, h, ev); }   // out through the raid: quicker, and it may be hit (js/threat.js)
     this.fillBoard(S);
     if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, var: h.c.var, crew: h.crew, team: h.team });
@@ -303,13 +311,14 @@ Object.assign(SIM, {
     const matRoom = Math.max(0, cap.mat - S.res.mat), mat = Math.min(r.mat || 0, matRoom);
     let v = (r.money || 0) * (P === 'money' ? 2 : 1) + mat * PRICE.mat * (P === 'mat' ? 2.5 : 1) * (S.res.mat < cap.mat * 0.3 ? 1.5 : 1)
       + (r.people || 0) * 90 * (P === 'people' ? 3 : 1) + (r.intel || 0) * 150;
+    if (c.kind === 'special') v += SPECIAL_WORTH;   // a special contract is flown for what it leads to, whatever it pays
     return v * s.chance / (s.time / 60 + 1);
   },
   /* every ready helicopter takes the best contract it can fly and fuel. A special contract on the board is saved
      up for: nothing else is flown on the fuel it needs (unless the stock could never hold that much) */
   autoDispatch(S, ev) {
-    const sp = S.board.find(c => c.kind === 'special'); let hold = 0;
-    if (sp) { let f = Infinity; for (const h of S.helis) if (this.fits(h, sp)) f = Math.min(f, this.sortie(S, h, sp).fuel); if (f <= this.cap(S).fuel * Math.min(1, S.sell.fuel)) hold = f; }
+    let hold = 0;   // the dearest of the special contracts the base could fly
+    for (const sp of S.board) if (sp.kind === 'special') { let f = Infinity; for (const h of S.helis) if (this.fits(h, sp)) f = Math.min(f, this.sortie(S, h, sp).fuel); if (f < Infinity && f <= this.cap(S).fuel * Math.min(1, S.sell.fuel)) hold = Math.max(hold, f); }
     for (const h of S.helis) {
       if (h.st !== 'ready') continue;
       let best = null, bs = 0;

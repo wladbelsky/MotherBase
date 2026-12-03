@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 
 function load() {
   const src = ['sim', 'ops', 'staff', 'xo', 'threat', 'looks', 'glory', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SAGA, SAGA_WAIT, SAGA_RETRY, RANKS, RATING, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, VARIANTS, DEMOLISH_BACK, PIER, SELL_STEPS, REFINE, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SAGA, CHAINS, RUSH_OIL, EASE, HOT, PRIZE_GUARD, SAGA_WAIT, SAGA_RETRY, RANKS, RATING, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, VARIANTS, DEMOLISH_BACK, PIER, SELL_STEPS, REFINE, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -20,6 +20,8 @@ const rich = S => { S.res.money = 1e9; S.res.mat = 1e9; };
 const finish = (SIM, S) => SIM.tick(S, 1e6);   // long enough for any job
 const jobs = ev => ev.filter(e => e.type === 'built' || e.type === 'upgraded');   // without what the people do meanwhile
 /* a new game with the dispatcher off: the tests of the economy and the save count without helicopters flying */
+/* the first chain alone: the others never come due (the tests written for one chain) */
+const wreckOnly = CHAINS => { for (const k in CHAINS) if (k !== 'wreck') CHAINS[k].first = 1e15; };
 const quiet = (SIM, seed) => { const S = SIM.create(T0, seed); S.ops.auto = false; return S; };
 
 test('a new game earns from its own well and the first rig is affordable in about ten minutes', () => {
@@ -92,8 +94,8 @@ test('the rating is read off the base; it names the rank and opens looks; the li
   rich(S); SIM.at(S, 0, 0).lvl = 2; expect(SIM.canBuild(S, 1, 0, 'beacon').why, 'a late thing').toBe('need');
   expect(DEFS.beacon.secret && DEFS.framebay.secret, 'both kept out of the build list until they can be built').toBe(true);
   SIM.at(S, 0, 0).lvl = 3; for (let k = 0; k < 15; k++) S.cells.push({ i: -1 - k, j: 5, key: 'rig', lvl: 1, job: null });
-  expect(SIM.canBuild(S, 1, 0, 'beacon').miss, 'a full command platform, a grown base — and the third special contract done').toEqual([{ what: 'saga', need: 3 }]);
-  S.saga.step = 3; S.cells = S.cells.filter(c => c.j !== 5); expect(SIM.canBuild(S, 1, 0, 'beacon').miss).toEqual([{ what: 'platforms', need: 16 }]);
+  expect(SIM.canBuild(S, 1, 0, 'beacon').miss, 'a full command platform, a grown base — and the chain Roll of Honour flown').toEqual([{ what: 'chain', id: 'names', need: 3 }]);
+  S.chains.names = { step: 3, at: 0 }; S.saga.step = 3; S.cells = S.cells.filter(c => c.j !== 5); expect(SIM.canBuild(S, 1, 0, 'beacon').miss).toEqual([{ what: 'platforms', need: 16 }]);
   DEFS.beacon.need[0] = { command: 3, saga: 3 };   // (the rest of this test counts without the crowd)
   const rates = JSON.stringify(SIM.rates(S)), cap = JSON.stringify(SIM.cap(S));
   expect(SIM.build(S, 1, 0, 'beacon').ok).toBe(true); finish(SIM, S);
@@ -107,9 +109,9 @@ test('the rating is read off the base; it names the rank and opens looks; the li
 });
 
 test('special contracts: one at a time when the base is up to it, a particular helicopter, a look nobody can buy; a failed one comes back', () => {
-  const { SIM, SAGA, SAGA_WAIT, SAGA_RETRY, DEPTS, LOOKS } = load(), S = quiet(SIM, 9);
+  const L0 = load(), { SIM, SAGA, SAGA_WAIT, SAGA_RETRY, DEPTS, LOOKS } = L0, S = quiet(SIM, 9); wreckOnly(L0.CHAINS);
   expect(S.saga).toEqual({ step: 0, at: SAGA_WAIT }); expect(SIM.lookState(S, 'camoH', 'ghost')).toEqual({ open: false, why: 'special' }); expect(SIM.setLook(S, 'camoH', 'ghost').ok).toBe(false); expect(SIM.buyLook(S, 'camoH', 'ghost').ok).toBe(false);
-  for (const L of SAGA) if (L.look) expect(LOOKS[L.look[0]][L.look[1]].special, L.name).toBe(true);
+  for (const L of SAGA) for (const k of !L.look ? [] : Array.isArray(L.look[0]) ? L.look : [L.look]) expect(LOOKS[k[0]][k[1]].special, L.name).toBe(true);
   SIM.tick(S, SAGA_WAIT + 60); expect(S.board.some(c => c.kind === 'special'), 'not before the base is up to it').toBe(false);
   expect(SIM.sagaMissing(S).map(m => m.what).sort()).toEqual(['dept', 'rating']);
   for (let k = 1; k < 8; k++) S.cells.push({ i: k, j: 0, key: 'quarters', lvl: 3, job: null }); for (let k = 0; k < 6; k++) SIM.enlist(S, 3, 4);   // Intel to level 2 and over
@@ -133,7 +135,7 @@ test('special contracts: one at a time when the base is up to it, a particular h
 });
 
 test('the Iron Frame: its bay, the three contracts that bring it home, what it adds to the defence, its skins kept out of sight until then', () => {
-  const { SIM, SAGA, DEFS, LOOKS, SAVE, SIM_V } = load(), S = quiet(SIM, 4);
+  const L0 = load(), { SIM, SAGA, DEFS, LOOKS, SAVE, SIM_V } = L0, S = quiet(SIM, 4); wreckOnly(L0.CHAINS);
   expect(S.frame).toEqual({ home: false }); expect(SIM.frameGuard(S)).toBe(0);
   for (const id in LOOKS.frame) expect(SIM.lookState(S, 'frame', id), id).toEqual({ open: false, why: 'hidden' });
   rich(S); SIM.at(S, 0, 0).lvl = 3; S.cells.push({ i: 1, j: 0, key: 'workshop', lvl: 2, job: null });
@@ -145,7 +147,7 @@ test('the Iron Frame: its bay, the three contracts that bring it home, what it a
   finish(SIM, S); S.saga.at = 0; SIM.tick(S, 10); expect(S.board.find(c => c.kind === 'special')).toMatchObject({ leg: 4 });
   const d0 = SIM.defence(S), r0 = SIM.rating(S), chance = SIM.repelChance(S);
   let ev = []; SIM.sagaDone(S, 4, ev); SIM.sagaDone(S, 5, ev); expect(S.frame.home).toBe(false); expect(ev.map(e => e.type)).toEqual(['saga', 'saga']); expect(ev[0].look).toBe(null);
-  ev = []; SIM.sagaDone(S, 6, ev); expect(ev.map(e => e.type)).toEqual(['saga', 'frame']); expect(S.frame.home).toBe(true); expect(S.saga.step).toBe(SAGA.length);
+  ev = []; SIM.sagaDone(S, 6, ev); expect(ev.map(e => e.type)).toEqual(['saga', 'frame']); expect(S.frame.home).toBe(true); expect(S.saga.step).toBe(L0.CHAINS.wreck.legs.length);
   expect(SIM.defence(S) - d0).toBeCloseTo(DEFS.framebay.frame[0], 9); expect(SIM.repelChance(S)).toBeGreaterThan(chance); expect(SIM.rating(S) - r0).toBe(3 * 80 + 300);
   SIM.at(S, -1, 0).down = true; expect(SIM.frameGuard(S), 'its bay knocked out: it is not served').toBe(0); delete SIM.at(S, -1, 0).down;
   expect(SIM.lookState(S, 'frame', 'stock').open).toBe(true); expect(SIM.setLook(S, 'frame', 'stock').ok).toBe(true); expect(SIM.lookState(S, 'frame', 'hazard')).toMatchObject({ open: false, why: 'price' });
@@ -682,7 +684,7 @@ test('a module knocked out gives nothing until it is repaired; a hit helicopter 
 });
 
 test('under a raid flights go out a quarter quicker and may be hit, within the same daily budget; the attack helicopter stays', () => {
-  const { SIM, RAID_RUSH, RAID_FLAK } = load(), S = quiet(SIM, 14), h = S.helis[0];
+  const L0 = load(), { SIM, RAID_RUSH, RAID_FLAK } = L0, S = quiet(SIM, 14), h = S.helis[0]; wreckOnly(L0.CHAINS);
   const c = { id: 1, kind: 'supply', min: 10, fuel: 16, chance: 0.9, reward: { mat: 30 } };
   const t0 = SIM.sortie(S, { type: 'medium' }, c); SIM.raidAlert(S, true); const t1 = SIM.sortie(S, { type: 'medium' }, c);
   expect(RAID_RUSH).toBe(0.75); expect(t1.time).toBe(450); expect(t0.time).toBe(600); expect(t1.reward).toEqual(t0.reward); expect(t1.fuel).toBe(t0.fuel);
@@ -1017,4 +1019,74 @@ test('work on the ground: from Security 2 a helicopter that carries people sets 
   expect(SIM.canDispatch(S, h.id, c.id).ok).toBe(true); SIM.dispatch(S, h.id, c.id); expect(h.team.length).toBe(3); expect(h.team.every(id => S.staff.find(p => p.id === id).d === DEPT_I.sec)).toBe(true);
   // another contract of the department still goes short-handed
   expect(SIM.teamShort(S, { kind: 'combat', var: 'patrol' })).toBe(false);
+});
+
+/* ---- several chains of special contracts (the user, 2026-12-03) ---- */
+const strong = (SIM, S) => { for (let k = 1; k < 9; k++) S.cells.push({ i: k, j: 9, key: 'quarters', lvl: 3, job: null }); for (let d = 0; d < 6; d++) for (let k = 0; k < 6; k++) SIM.enlist(S, d, 5); };
+/* fly a chain to its end by hand: each leg put on the board, flown, landed */
+const flyChain = (SIM, S, CHAINS, id) => { for (const leg of CHAINS[id].legs) { const ev = []; SIM.chain(S, id, true); SIM.sagaDone(S, leg, ev); } };
+
+test('Oil Rush: a base just begun is offered it, three legs, the last asks for a team on the ground; the well then gives oil for good', () => {
+  const { SIM, SAGA, CHAINS, RUSH_OIL } = load(), S = quiet(SIM, 21);
+  expect(CHAINS.rush.legs.map(l => SAGA[l].name)).toEqual(['Wildcat', 'Heavy Iron', 'Claim Jumpers']);
+  SIM.tick(S, 300); expect(S.board.some(c => c.kind === 'special'), 'not in the first minutes').toBe(false);
+  SIM.tick(S, 400); const c = S.board.find(c => c.kind === 'special'); expect(c && SAGA[c.leg].name).toBe('Wildcat'); expect(SIM.fits(S.helis[0], c)).toBe(true);
+  const oil0 = SIM.rates(S).oil; S.res.fuel = 1e4;
+  for (let n = 0; n < 3; n++) {
+    for (let d = 0; d < 6; d++) SIM.enlist(S, d, 2);
+    S.chains.rush.at = 0; SIM.tick(S, 5); const k = S.board.find(c => c.kind === 'special' && SAGA[c.leg].chain === 'rush'); expect(k, 'leg ' + n).toBeTruthy();
+    if (n === 2) { expect(SIM.teamNeed(k)).toMatchObject({ n: 2, must: true }); }
+    for (const h of S.helis) { h.st = 'ready'; h.t = 0; } const r = SIM.dispatch(S, S.helis[0].id, k.id, []); expect(r.ok, 'leg ' + n + ' ' + r.why).toBe(true); S.helis[0].c.ok = true; SIM.tick(S, r.sortie.time + 60);
+  }
+  expect(SIM.chainDone(S, 'rush')).toBe(true); expect(SIM.wellOil(S)).toBe(RUSH_OIL); expect(SIM.rates(S).oil).toBeGreaterThan(oil0 + RUSH_OIL - 1);
+  SIM.tick(S, 4000); expect(S.board.some(c => c.kind === 'special' && SAGA[c.leg].chain === 'rush'), 'done: no more of it').toBe(false);
+  expect(SIM.ratingParts(S).special, 'side legs count for less than the first chain').toBe(90);
+});
+
+test('the chains run side by side, each one contract at a time; what each gives: a platform over the limit, a prize boat and its colours, the modules it opens', () => {
+  const { SIM, SAGA, CHAINS, DEFS, LOOKS, PRIZE_GUARD } = load(), S = quiet(SIM, 22); strong(SIM, S); SIM.at(S, 0, 0).lvl = 3; S.stats.spent = 5e6;
+  for (const id in CHAINS) SIM.chain(S, id, true).at = 0;
+  SIM.tick(S, 5); const on = S.board.filter(c => c.kind === 'special').map(c => SAGA[c.leg].chain).sort();
+  expect(on.length, on.join()).toBeGreaterThanOrEqual(6); expect(new Set(on).size, 'one of a chain at a time').toBe(on.length);
+  // Drifter
+  const lim = SIM.limit(S); flyChain(SIM, S, CHAINS, 'drift'); expect(SIM.limit(S)).toBe(lim + 1);
+  // Black Flag: the colours with the last but one, the boat with the last
+  const d0 = SIM.defence(S), F = CHAINS.flag.legs; for (const leg of F.slice(0, 3)) SIM.sagaDone(S, leg, []);
+  expect(S.look.got).toEqual(expect.arrayContaining(['base.corsair', 'heli.corsair', 'camo.corsair'])); expect(LOOKS.base.corsair.special).toBe(true); expect(SIM.prizeGuard(S)).toBe(0);
+  SIM.sagaDone(S, F[3], []); expect(SIM.prizeGuard(S)).toBe(PRIZE_GUARD); expect(SIM.defence(S)).toBeCloseTo(d0 + PRIZE_GUARD, 5);
+  // the modules: hidden needs until their chain is flown; one of each only
+  rich(S);
+  for (let k = 0; k < 16; k++) S.cells.push({ i: -1 - k, j: 5, key: 'rig', lvl: 1, job: null });
+  [['subpen', 'hunt'], ['elevator', 'lift'], ['beacon', 'names']].forEach(([key, id], n) => {
+    expect(SIM.missing(S, key, 1), key).toEqual([{ what: 'chain', id, need: CHAINS[id].legs.length }]);
+    flyChain(SIM, S, CHAINS, id); expect(SIM.missing(S, key, 1), key).toEqual([]);
+    expect(SIM.build(S, 0, -1 - n, key).ok, key).toBe(true); expect(SIM.canBuild(S, 5, 5, key).why, 'one only').toBe('unique'); expect(DEFS[key].max).toBe(1);
+  });
+});
+
+test('the space elevator lands materials all the time; the memorial lifts every department; Long Haul comes round again and eases costs and times', () => {
+  const { SIM, SAGA, CHAINS, DEFS, EASE } = load(), S = quiet(SIM, 23); strong(SIM, S); SIM.at(S, 0, 0).lvl = 3;
+  S.cells.push({ i: 0, j: 1, key: 'storage', lvl: 3, job: null }); const m0 = SIM.rates(S).mat; S.cells.push({ i: 0, j: 2, key: 'elevator', lvl: 2, job: null });
+  expect(SIM.rates(S).mat).toBe(m0 + DEFS.elevator.mat_up[1]); S.res.mat = 0; SIM.produce(S, 600); expect(S.res.mat).toBeCloseTo(DEFS.elevator.mat_up[1] * 10, 3);
+  const ext0 = SIM.deptMul(S, 'ext'); S.cells.push({ i: 0, j: 3, key: 'beacon', lvl: 3, job: null }); expect(SIM.deptMul(S, 'ext') - 1).toBeCloseTo((ext0 - 1) * (1 + DEFS.beacon.morale[2]), 6); expect(DEFS.beacon.name).toBe('Memorial');
+  // Long Haul
+  const c0 = SIM.cost(S, 'rig', 1, true).money, t0 = SIM.time(S, 'rig', 1, true); SIM.chain(S, 'haul', true).at = 0; S.board = S.board.filter(c => c.kind !== 'special');
+  for (const k in CHAINS) if (k !== 'haul') SIM.chain(S, k, true).at = 1e15;
+  SIM.tick(S, 5); const c = S.board.find(c => c.kind === 'special'); expect(c && SAGA[c.leg].name).toBe('Long Haul'); expect(c.min).toBeGreaterThanOrEqual(240); expect(c.chance).toBeLessThan(0.7);
+  SIM.sagaDone(S, c.leg, []); S.board = S.board.filter(x => x !== c); expect(S.chains.haul).toMatchObject({ step: 0, n: 1 }); expect(S.chains.haul.at).toBeGreaterThan(S.t + 80000);
+  expect(SIM.ease(S)).toBeCloseTo(1 - EASE.step, 6); expect(SIM.cost(S, 'rig', 1, true).money).toBeLessThan(c0); expect(SIM.time(S, 'rig', 1, true)).toBeLessThan(t0);
+  SIM.tick(S, 3600); expect(S.board.some(c => c.kind === 'special'), 'not again within the day').toBe(false);
+  S.chains.haul.n = 500; expect(SIM.ease(S), 'never under the floor').toBe(EASE.min); expect(SIM.chainDone(S, 'haul')).toBe(false);
+  // an old save has no chains: they are made when first looked at
+  delete S.chains; expect(SIM.chainStep(S, 'rush')).toBe(0); expect(SIM.limit(S)).toBeGreaterThan(0); SIM.tick(S, 5); expect(S.chains.rush).toBeTruthy(); expect(SIM.valid(JSON.parse(JSON.stringify(S)))).toBe(true);
+});
+
+test('a rare contract pays several times over: seldom, never two at once, longer and riskier, gone sooner', () => {
+  const { SIM, HOT } = load(); let hot = 0, all = 0, two = 0;
+  for (let seed = 1; seed <= 40; seed++) { const S = quiet(SIM, seed * 7);
+    for (let n = 0; n < 60; n++) { S.board = S.board.filter(c => c.kind === 'special'); SIM.fillBoard(S); all += S.board.length; const h = S.board.filter(c => c.hot); hot += h.length; if (h.length > 1) two++;
+      for (const c of h) { expect(c.exp - S.t).toBeLessThan(600); expect(c.chance).toBeLessThan(0.92); } S.t += 30; } }
+  expect(two).toBe(0); expect(hot / all).toBeGreaterThan(0.01); expect(hot / all).toBeLessThan(HOT.p * 1.6);
+  const S = quiet(SIM, 5); let c = null; for (let n = 0; n < 4000 && !c; n++) { const o = SIM.offer(S); if (o.hot && o.kind === 'cash' && !o.var) c = o; else if (o.hot) S.board = []; }
+  expect(c).toBeTruthy(); expect(c.reward.money).toBeGreaterThan(c.min * 55 * 2);
 });

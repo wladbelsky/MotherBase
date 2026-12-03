@@ -202,7 +202,7 @@ resize re-clamps the zoom; a stock mark still waiting belongs to its game and is
   by the page). **The code is made by a library** (`js/qrcode.js`: qrcode-generator 1.4.4, MIT, vendored — never
   edit it): our own maker had the alignment patterns in the wrong places from version 7 up and no phone read its
   codes, while our own reader shared the mistake (the user, 2026-12-03). The tests now hold our reader's layout to
-  the library's, module for module. **Whether a phone reads the new codes is not yet known**;
+  the library's, module for module. **A phone's built-in scanner reads the new codes** (the user, 2026-12-03, the demo base's: version 20);
 - everything about Wallpaper Engine itself is unverified: shared storage between monitors, mouse drags, a real GPU
   with a large base, real music;
 - balance is by eye throughout (prices, thresholds, the ship, the rating, the Iron Frame);

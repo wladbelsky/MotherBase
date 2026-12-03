@@ -529,6 +529,16 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   without one (`HELIS.dropOf`) —, phase `lower` (the container down onto the deck, let go), `hop` (over to its own
   pad), then `descend` as ever, touching down as the sortie ends. No cargo deck standing: beside the helicopter as
   before. Sheets: `-g sling`.
+- **Routes** (the user, 2026-12-03: flights worth watching; `ROUTES`, `HELIS.pickRoute` / `path` / `dOut` / `at` in
+  `js/helis.js`): a departure and a homecoming each take one — `direct`, `orbit` (once round its platform),
+  `spiral` (a corkscrew over the pad), `slalom` (S-turns), `skim` (down to the wave tops beyond the base, spray
+  under it), `bridges` (down into the lane between two platforms and under their gangway: `HELIS.bridge` picks one
+  by the pad with no pier, building site or Iron Frame bay near). A route is a curve through a few points near the
+  pad flown at `ROUTE_V`, then the old run to beyond the frame; a homecoming is the same way flown backwards and
+  starts `ROUTES[kind].t` s earlier (picked ahead: `V.rin`), so it still touches down as the sortie ends. The
+  Chinook flies only `ROUTE_HEAVY` (direct, orbit, skim). Damaged (it smokes), with a slung load, or back from a
+  short hop: direct. The nose follows the way it moves, banked into turns (`steer`). `HELIS.force` / `?route=` fix
+  one for the tests and sheets. A view only.
 - The FLIGHTS card: the fleet with states, the board (a click sends the first ready helicopter that fits), AUTO
   on / off, the priority. It is docked over its button.
 
@@ -862,7 +872,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=55`.
+  (WE's CEF caches aggressively). Current: `v=56`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

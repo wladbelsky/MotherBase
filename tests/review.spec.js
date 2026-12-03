@@ -364,3 +364,29 @@ test('the legs wear the base camouflage, not the helicopters, when both are Yard
   await page.setViewportSize({ width: 390, height: 800 }); const tall = await wp.run(() => { resize(); VIEW.k = 0.01; viewPlace(); updateCamera(); return (camera.right - camera.left) / camera.zoom; });
   expect(tall, 'upright: a frame about 60 m wide').toBeLessThan(75); expect(tall).toBeGreaterThan(50); expect(wide, 'a wide screen as before: 90 m high').toBeGreaterThan(120);
 });
+
+test('routes: every way out and home keeps over the sea and its speed, lands on time; under a gangway on `bridges`; the Chinook and a damaged one keep to the easy ones', async ({ wp }) => {
+  await wp.boot({ query: '?base=demo&lvl=1' });
+  const r = await wp.run(() => { const out = {}, H = new V3(-GRID + 6, MAIN_Y + 20, 4), V = { id: 3, type: 'medium', g: new THREE.Group(), pad: null }, p = new V3(), q = new V3();
+    for (const kind in ROUTES) { HELIS.path(V, kind, H); const Tc = FLY.depart, T = V.Tm + Tc; let minY = 1e9, maxV = 0, under = false, hit = 0;
+      for (let t = 0; t <= T; t += 0.1) { HELIS.at(V, HELIS.dOut(V, t, Tc), p); if (t > 0) maxV = Math.max(maxV, p.distanceTo(q) / 0.1); q.copy(p); minY = Math.min(minY, p.y);
+        for (const P of PLATFORMS) { const o = P.group.position; if (Math.abs(p.x - o.x) < DECK_HALF + 6 && Math.abs(p.z - o.z) < DECK_HALF + 6 && p.y < MAIN_Y + 12) hit++; }
+        for (const b of BRIDGES) { const z = Math.abs(b.rotation.y) > 0.1, mx = b.position.x + (z ? 0 : GRID / 2), mz = b.position.z + (z ? GRID / 2 : 0); if (Math.hypot(p.x - mx, p.z - mz) < 5 && p.y < MAIN_Y - 6) under = true; } }
+      HELIS.at(V, HELIS.dOut(V, T, Tc), p); out[kind] = { route: V.route, Tm: +V.Tm.toFixed(1), minY: +minY.toFixed(1), maxV: Math.round(maxV), under, hit, end: +(p.distanceTo(V.pts[V.np - 1])).toFixed(2), start: +V.pts[0].distanceTo(H).toFixed(2) }; }
+    HELIS.force = 'bridges'; const picks = { heavy: HELIS.pickRoute({ type: 'heavy' }, false), light: HELIS.pickRoute({ type: 'light' }, false), hurt: HELIS.pickRoute({ type: 'light' }, true) }; HELIS.force = 'orbit'; picks.heavyOrbit = HELIS.pickRoute({ type: 'heavy' }, false); HELIS.force = null;
+    const seen = new Set(), heavy = new Set(); for (let k = 0; k < 300; k++) { seen.add(HELIS.pickRoute({ type: 'light' }, false)); heavy.add(HELIS.pickRoute({ type: 'heavy' }, false)); }
+    return { out, picks, seen: [...seen].sort(), heavy: [...heavy].sort() }; });
+  for (const k in r.out) { const o = r.out[k]; expect(o.minY, k + ' over the sea: ' + JSON.stringify(o)).toBeGreaterThan(9); expect(o.end, k + ' ends beyond the frame').toBeLessThan(0.5); expect(o.start).toBeLessThan(0.01); expect(o.hit, k + ' through no platform').toBe(0); expect(o.maxV, k).toBeLessThan(160); }
+  expect(r.out.direct.Tm).toBe(0); expect(r.out.orbit.Tm).toBeGreaterThan(8); expect(r.out.bridges.route).toBe('bridges'); expect(r.out.bridges.under, 'under a gangway').toBe(true); expect(r.out.skim.minY).toBeLessThan(14); expect(r.out.orbit.under).toBe(false);
+  expect(r.picks).toEqual({ heavy: 'direct', light: 'bridges', hurt: 'direct', heavyOrbit: 'orbit' }); expect(r.seen).toEqual(['bridges', 'direct', 'orbit', 'skim', 'slalom', 'spiral']); expect(r.heavy).toEqual(['direct', 'orbit', 'skim']);
+});
+for (const kind of ['orbit', 'bridges', 'spiral']) test('a sortie flown out and home by the route ' + kind + ' touches down as it ends', async ({ wp }) => {
+  await wp.boot(); await wp.sim(0.3);
+  await wp.run(kind => { const S = GAME.S, h = S.helis[0]; HELIS.force = kind; S.ops.auto = false; S.res.fuel = 500; S.board = [{ id: S.ops.nextId++, kind: 'cash', min: 5, fuel: 5, chance: 1, reward: { money: 500 }, exp: 1e15 }]; GAME.cmd('dispatch', h.id, S.board[0].id); h.c.ok = true; }, kind);
+  const seen = [], routes = new Set(); let early = false, minY = 1e9, far = 0, T = 0;
+  for (let k = 0; k < 900; k++) { await wp.sim(0.5); const s = await wp.run(() => { const V = HELIS.list[0], h = GAME.S.helis[0]; return { ph: V.ph, st: h.st, y: V.g.position.y, vis: V.g.visible, route: V.route, roll: V.g.rotation.x, d: Math.hypot(V.g.position.x, V.g.position.z), T: h.c ? h.c.time : 0 }; });
+    if (seen[seen.length - 1] !== s.ph) seen.push(s.ph); if (s.ph === 'depart' || s.ph === 'inbound') { routes.add(s.route); minY = Math.min(minY, s.y); far = Math.max(far, Math.abs(s.roll)); } if (s.ph === 'parked' && s.st === 'out' && seen.includes('inbound')) early = true;
+    if (s.ph === 'parked' && s.st !== 'out' && seen.includes('inbound')) break; }
+  expect(seen.filter((p, i) => i || p !== 'parked')).toEqual(['spool', 'lift', 'depart', 'away', 'inbound', 'descend', 'parked']); expect(early, 'never down before the sortie ends').toBe(false);
+  expect([...routes]).toEqual([kind === 'bridges' ? expect.stringMatching(/bridges|skim/) : kind]); expect(minY).toBeGreaterThan(9); if (kind !== 'bridges') expect(far, 'banked in its turns').toBeGreaterThan(0.1);
+});

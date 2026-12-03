@@ -243,3 +243,15 @@ for (const [name, base, camo, heli, camoH, q] of [['pink-leopard', 'slate', 'sea
     await wp.snap(`test-results/paint-${name}.jpg`);
     if (name === 'dazzle') { await wp.run(() => { CFG.zoom = 240; VIEW.px = 0; VIEW.pz = GRID; viewPlace(); updateCamera(); __t.sim(0.1); }); await wp.snap('test-results/paint-dazzle-close.jpg'); }
   });
+
+// the flight routes: a helicopter under a gangway, and banked round its platform
+for (const kind of ['bridges', 'orbit', 'skim']) test('route ' + kind, async ({ wp }) => {
+  await wp.boot({ query: '?hour=13&az=140' }); await wp.sim(0.3);
+  await wp.run(kind => { const S = GAME.S, h = S.helis[0]; for (const [i, j, key] of [[1, 0, 'quarters'], [0, 1, 'storage'], [1, 1, 'rig'], [-1, 0, 'workshop']]) S.cells.push({ i, j, key, lvl: 1, w: 0 }); GAME.sync();
+    HELIS.force = kind; S.ops.auto = false; S.res.fuel = 500; S.board = [{ id: S.ops.nextId++, kind: 'cash', min: 5, fuel: 5, chance: 1, reward: { money: 500 }, exp: 1e15 }]; GAME.cmd('dispatch', h.id, S.board[0].id); CFG.zoom = 210; updateCamera(); }, kind);
+  let best = null;
+  for (let k = 0; k < 160; k++) { await wp.sim(0.25); const s = await wp.run(() => { const V = HELIS.list[0]; return { ph: V.ph, y: V.g.position.y, roll: Math.abs(V.g.rotation.x), t: V.t, Tm: V.Tm }; });
+    if (s.ph === 'depart' && (kind === 'bridges' ? s.y < 14.2 : kind === 'orbit' ? s.t > s.Tm * 0.55 : s.y < 14)) { best = s; break; } if (s.ph === 'away') break; }
+  console.log('route', kind, JSON.stringify(best));
+  await wp.snap(`test-results/route-${kind}.jpg`);
+});

@@ -219,7 +219,7 @@ const UI = {
   /* the buttons back to full at once (a card or a mode has just been opened: not a frame later) */
   wake() { for (const d of this.dims || []) { d.t = 0; d.el.classList.remove('dim'); } },
   open(card, x, y) { this.wake(); this.card = card; this.el.card.hidden = false; this.refresh(); this.place(x, y); },
-  close() { this.card = null; this.el.card.hidden = true; },
+  close() { this.card = null; this.cardHtml = null; this.el.card.hidden = true; },
   /* the room a docked card has: under the bar (three or four rows of it on a phone), over the buttons (two rows of them there); low: the taskbar's room, Wallpaper Engine only */
   room() { const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, b = this.el.bar, r = this.el.hud.getBoundingClientRect();   // w, h, x, y: the interface's own box — the window less a phone's safe area (cards are placed in it)
     return { top: narrow ? Math.max(100, b.offsetTop + b.offsetHeight + 4) : 44, up: (narrow ? 118 : 64) + low, w: r.width || innerWidth, h: r.height || innerHeight, x: r.left, y: r.top }; },
@@ -358,7 +358,7 @@ const UI = {
       }
     }
     e.classList.toggle('wide', c.type === 'paint');
-    if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h;
+    if (this.cardHtml !== h) { const was = e.offsetHeight; this.cardHtml = h; e.innerHTML = h;   // compared with what was last put in, not with the DOM's own spelling of it (disabled → disabled="": a card with a greyed button was written again four times a second and blinked under the pointer)
       if (shrink) { const R = this.room(); if (e.offsetHeight > R.h - R.top - R.up && (c.fits = (c.fits || 0) + 1) < 14 && shrink()) return this.draw(); c.fits = 0; }   // as long as the card has room for, between the bar and the buttons: a step shorter until it fits
       if ((c.type === 'ops' || c.type === 'crew' || c.type === 'paint') && e.offsetHeight !== was) this.place(0, 0); }   // its buttons are pressed through the card itself (UI.press)
   },

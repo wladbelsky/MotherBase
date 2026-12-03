@@ -247,7 +247,19 @@ function buildHeli(type, paint) {
 const FLY = { spool: 4, lift: 4, rise: 14, depart: 13, arrive: 15, descend: 5, cruise: 75 };
 FLY.lead = FLY.arrive + FLY.descend;      // an inbound flight starts this long before its sortie ends
 FLY.lower = 4; FLY.hang = 6.5; FLY.over = 9; FLY.hop = [6, 14]; FLY.sling = FLY.lower + FLY.hop[1];   // a slung load: set down on a deck first (so much earlier in), then the hop home
-const _hp = new V3(), _hq = new V3(), _hv = new V3();
+const _hp = new V3(), _hq = new V3(), _hv = new V3(), _hf = new V3();
+/* The ways out and home (the user, 2026-12-03: flights worth watching). A route is a manoeuvre near the pad — flown at
+   ROUTE_V m/s along a curve through a few points — and then the run to (or from) beyond the frame as before:
+     direct   straight, as it always was
+     orbit    once round its own platform, over the water between it and its neighbours
+     spiral   a corkscrew climb over the pad (coming home: down it)
+     slalom   S-turns on the way
+     skim     over the base, then down to the wave tops and away low, spray under it
+     bridges  down into the lane between two platforms and under their gangway (and whatever gangways lie on along it)
+   `t` is what a manoeuvre adds to a homecoming (it comes into the frame that much earlier and still touches down as
+   its sortie ends). The Chinook is too heavy for the tight ones (ROUTE_HEAVY). A helicopter coming home damaged, with
+   a load slung under it, or back from a short hop flies direct. A view only: nothing here reaches the game. */
+const ROUTES = { direct: { t: 0 }, orbit: { t: 13 }, spiral: { t: 9 }, slalom: { t: 8 }, skim: { t: 8 }, bridges: { t: 9 } }, ROUTE_V = 24, ROUTE_HEAVY = ['direct', 'orbit', 'skim'], ROUTE_PLAIN = 0.28;   // ROUTE_PLAIN: how often it just flies straight
 const HELIS = {
   list: [], busy: new Map(), want: new Set(), cargoGeo: null,
   /* a view object per helicopter in the state */
@@ -289,14 +301,17 @@ const HELIS = {
         case 'away':                                                      // not on screen: flying its sortie, or in the hangar
           g.visible = false;
           const sling = out && !!pad && h.c.kind === 'supply' && h.c.ok && V.type !== 'attack';   // a load to set down first: it comes in earlier
-          if (out && h.t > FLY.lead + (sling ? FLY.sling : 0) + 1) { if (h.c.time - h.t < 1.5 && this.claim(V, pad)) this.place(V, 'spool'); }
+          if (out && !V.rin) V.rin = this.pickRoute(V, !h.c.ok || sling || !pad || h.c.time < 120);   // how it will come home: known ahead, a manoeuvre takes time
+          const more = out ? ROUTES[V.rin].t : 0;
+          if (out && h.t > FLY.lead + more + (sling ? FLY.sling : 0) + 1) { if (h.c.time - h.t < 1.5 && this.claim(V, pad)) this.place(V, 'spool'); }
           else if (out) {
             const drop = sling ? this.dropOf(pad, V) : null;
-            if (!drop && h.t > FLY.lead + 1) break;
+            if (!drop && h.t > FLY.lead + more + 1) break;
             if (this.claim(V, pad)) { V.kind = h.c.kind; V.ok = h.c.ok; V.drop = drop; this.far(V, V.from); this.cargoOn(V);
               if (drop) { V.hopT = clamp(Math.hypot(drop.x - pad.x, drop.z - pad.z) / 22, FLY.hop[0], FLY.hop[1]); V.to.set(drop.x, drop.y + FLY.hang + FLY.over, drop.z); V.T = Math.max(4, h.t - FLY.descend - FLY.lower - V.hopT); }
               else { V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.T = Math.max(4, h.t - FLY.descend); }
-              this.go(V, 'inbound'); } }
+              this.path(V, V.rin, V.to); if (V.T - V.Tm < 6) this.path(V, 'direct', V.to);   // no time left for it (the page came back late): straight in
+              V.rin = null; V.snap = true; this.go(V, 'inbound'); } }
           else if (this.claim(V, pad)) { this.place(V, 'parked'); V.rot = h.st === 'unload' ? 0.5 : 0; }
           break;
         case 'parked':
@@ -313,25 +328,26 @@ const HELIS = {
         case 'lift': {
           const k = smoothstep(0, 1, V.t / FLY.lift); g.position.y = V.from.y + FLY.rise * k;
           if (V.t >= FLY.lift && V.cap) { V.capA = Math.atan2(g.position.z - CAM_TGT.z, g.position.x - CAM_TGT.x); V.capR = Math.hypot(g.position.x - CAM_TGT.x, g.position.z - CAM_TGT.z); V.capC = CAM_TGT.clone(); this.go(V, 'cap'); }
-          else if (V.t >= FLY.lift) { V.from.copy(g.position); this.far(V, V.to); V.T = FLY.depart; this.go(V, 'depart'); }
+          else if (V.t >= FLY.lift) { V.from.copy(g.position); this.path(V, this.pickRoute(V, false), V.from); V.T = V.Tm + FLY.depart; this.go(V, 'depart'); }
           break; }
         case 'cap': {   // an attack helicopter up over the base for the length of a raid: round the view's middle, RAID gives it targets
           const want = clamp(BOUNDS.span * 0.5 + 45, 70, 150), over = RAID.phase !== 'wave' || RAID.t >= RAID_LEN - 4 || h.st !== 'ready' || !pad;
           V.capR += clamp(want - V.capR, -14 * dt, 14 * dt); V.capA += 26 / Math.max(V.capR, 30) * dt; V.rot = 1;
           _hq.set(V.capC.x + Math.cos(V.capA) * V.capR, (pad ? pad.y : MAIN_Y) + FLY.rise + 8 + 2 * Math.sin(V.t * 0.8), V.capC.z + Math.sin(V.capA) * V.capR);
           this.face(V, _hq.x - g.position.x, _hq.z - g.position.z, dt * 3); g.position.lerp(_hq, Math.min(1, dt * 2.5)); g.rotation.z = -0.12;
-          if (over) { V.cap = false; if (!pad) { this.free(V); this.go(V, 'away'); break; } V.ok = true; V.kind = null; V.from.copy(g.position); V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.T = 7; this.go(V, 'inbound'); }
+          if (over) { V.cap = false; if (!pad) { this.free(V); this.go(V, 'away'); break; } V.ok = true; V.kind = null; V.from.copy(g.position); V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.T = 7; this.path(V, 'direct', V.to, V.from); this.go(V, 'inbound'); }
           break; }
         case 'depart': {
-          const k = Math.min(1, V.t / V.T), e = k * k; g.position.lerpVectors(V.from, V.to, e);
-          this.face(V, V.to.x - V.from.x, V.to.z - V.from.z, dt * 2.2); g.rotation.z = -0.2 * Math.min(1, k * 4);
-          if (k >= 1 || this.offScreen(g.position)) { this.free(V); this.go(V, 'away'); }
+          const k = Math.min(1, V.t / V.T), px = g.position.x, pz = g.position.z; this.at(V, this.dOut(V, V.t, FLY.depart), g.position);
+          this.steer(V, px, pz, dt, 2.2 + (V.Tm ? 2.5 : 0)); g.rotation.z = -0.2 * Math.min(1, V.t / 3.2); this.spray(V, dt);
+          if (k >= 1 || (V.t > V.Tm && this.offScreen(g.position))) { this.free(V); this.go(V, 'away'); }
           break; }
         case 'inbound': {
-          const k = Math.min(1, V.t / V.T), e = 1 - (1 - k) * (1 - k); g.visible = true; V.rot = 1; g.position.lerpVectors(V.from, V.to, e);
-          this.face(V, V.to.x - V.from.x, V.to.z - V.from.z, dt * 6); g.rotation.z = -0.16 * (1 - k) + 0.1 * smoothstep(0.75, 1, k);   // nose down in cruise, flaring at the end
+          const k = Math.min(1, V.t / V.T), px = g.position.x, pz = g.position.z; g.visible = true; V.rot = 1; this.at(V, this.dOut(V, V.T - V.t, V.T - V.Tm), g.position);   // the way out, flown backwards
+          if (V.snap) { V.snap = false; this.at(V, this.dOut(V, V.T - V.t - 0.3, V.T - V.Tm), _hp); g.rotation.y = Math.atan2(-(_hp.z - g.position.z), _hp.x - g.position.x); } else this.steer(V, px, pz, dt, 6);
+          g.rotation.z = -0.16 * (1 - k) + 0.1 * smoothstep(0.75, 1, k); this.spray(V, dt);   // nose down in cruise, flaring at the end
           if (!V.ok && (V.smoke -= dt) <= 0) { V.smoke = 0.12; FX.smoke.spawn(_hp.copy(g.position).setY(g.position.y + 2), { s0: 1.5, s1: 7, life: 3.5, a0: 0.45, color: 0x2a2a2a, v: _hv.set(rand(-1, 1), 1.5, rand(-1, 1)), drag: 0.3 }); }
-          if (k >= 1) { V.from.copy(g.position); this.go(V, V.drop && V.cargo && V.cargo.userData.slung ? 'lower' : 'descend'); }
+          if (k >= 1) { g.position.copy(V.to); V.from.copy(g.position); this.go(V, V.drop && V.cargo && V.cargo.userData.slung ? 'lower' : 'descend'); }
           break; }
         case 'lower': {   // over the deck that takes the load: down until the container stands on it, and let go
           if (!PLATFORMS.some(P => P.i === V.drop.i && P.j === V.drop.j && P.drop && P.stage == null)) { V.drop = null; V.from.copy(g.position); V.to.set(V.pad.x, V.pad.y + FLY.rise, V.pad.z); this.go(V, 'hop'); break; }   // the deck is gone (dismantled meanwhile): home with the load
@@ -348,6 +364,7 @@ const HELIS = {
           if (V.t >= FLY.descend) { g.position.y = V.pad.y; this.cargoDown(V); V.drop = null; V.unloaded = false; this.go(V, 'parked'); }
           break; }
       }
+      if (V.ph !== 'depart' && V.ph !== 'inbound') g.rotation.x += (0 - g.rotation.x) * Math.min(1, dt * 4);   // level again out of a turn
       // rotors, the lights
       for (const o of V.rotors) { o.r.rotation.y += o.r.userData.dir * V.rot * dt * 26; o.disc.visible = V.rot > 0.55; o.blades.visible = V.rot < 0.85; }
       if (V.tr) V.tr.rotation.z += V.rot * dt * 40;
@@ -358,6 +375,60 @@ const HELIS = {
       }
     }
   },
+  /* ---- routes ---- */
+  force: null,   // a route for every flight (the tests, the sheets; ?route=)
+  pickRoute(V, easy) {
+    const heavy = V.type === 'heavy', f = this.force || (typeof QS !== 'undefined' && QS.get('route')) || null;
+    if (f) return !easy && ROUTES[f] && (!heavy || ROUTE_HEAVY.includes(f)) ? f : 'direct';
+    if (easy || Math.random() < ROUTE_PLAIN) return 'direct';
+    return pick(heavy ? ROUTE_HEAVY.slice(1) : ['orbit', 'spiral', 'slalom', 'skim', 'bridges']);
+  },
+  /* a gangway to fly under, by H: { x, z (its middle), nx, nz (along the lane under it) } or null. Not where a pier,
+     a ship, the Iron Frame or a works barge may lie in the lane (a pier module or a building site close by). */
+  bridge(H) {
+    let best = null, bd = 80 * 80;
+    for (const b of BRIDGES) { const z = Math.abs(b.rotation.y) > 0.1, x = b.position.x + (z ? 0 : GRID / 2), zz = b.position.z + (z ? GRID / 2 : 0), d = (x - H.x) * (x - H.x) + (zz - H.z) * (zz - H.z); if (d >= bd) continue;
+      if (PLATFORMS.some(P => (P.stage != null || P.works || (DEFS[P.key] && DEFS[P.key].pier)) && Math.abs(P.group.position.x - x) < 120 && Math.abs(P.group.position.z - zz) < 120)) continue;
+      bd = d; best = { x, z: zz, nx: z ? 1 : 0, nz: z ? 0 : 1 }; }
+    return best;
+  },
+  /* the way from H (the hover over the pad) out to beyond the frame, by route `kind`: V.pts[0 … V.np-1] with their
+     running lengths V.cum; the manoeuvre is the first V.Lm metres (V.Tm seconds at V.v0), the rest the run out.
+     F0: where it ends instead of beyond the frame (an attack helicopter coming down from over the base). */
+  path(V, kind, H, F0) {
+    const P = V.pts || (V.pts = Array.from({ length: 100 }, () => new V3())), C = this.ctl || (this.ctl = Array.from({ length: 16 }, () => new V3())), F = _hf; let m = 0, n = 0, v = ROUTE_V, tan = false;
+    const add = (x, y, z) => C[m++].set(x, y, z), dir = Math.random() < 0.5 ? 1 : -1; if (F0) F.copy(F0); else this.far(V, F);
+    let ux = F.x - H.x, uz = F.z - H.z; const D = Math.hypot(ux, uz) || 1; ux /= D; uz /= D; add(H.x, H.y, H.z);
+    if (kind === 'bridges') { const b = this.bridge(H);
+      if (!b) kind = 'skim';
+      else { const s = (b.x - H.x) * b.nx + (b.z - H.z) * b.nz > 0 ? 1 : -1, at = (d, y) => add(b.x + s * b.nx * d, y, b.z + s * b.nz * d); v = 20;   // down into the lane short of the gangway, under it, on along the lane climbing slowly
+        at(-62, H.y - 4); at(-26, 14.5); at(0, 13); at(26, 13); at(76, 14); at(140, 19); F.set(b.x + s * b.nx * D, 46, b.z + s * b.nz * D); } }
+    if (kind === 'orbit') { const cx = Math.round(H.x / GRID) * GRID, cz = Math.round(H.z / GRID) * GRID, a0 = Math.atan2(H.z - cz, H.x - cx), r0 = Math.hypot(H.x - cx, H.z - cz); tan = true;
+      for (let q = 1; q <= 8; q++) { const f = Math.min(1, q / 2.5), a = a0 + dir * q * 0.66, r = r0 + (46 - r0) * f; add(cx + Math.cos(a) * r, H.y + 6 * f, cz + Math.sin(a) * r); } }
+    else if (kind === 'spiral') { const a0 = Math.random() * TAU; tan = true; v = 15;
+      for (let q = 1; q <= 10; q++) { const a = a0 + dir * q * 1.26, r = 13 * Math.min(1, q / 2); add(H.x + Math.cos(a) * r - Math.cos(a0) * 0, H.y + 28 * q / 10, H.z + Math.sin(a) * r); } }
+    else if (kind === 'slalom') { for (let q = 1; q <= 5; q++) { const d = 44 * q, l = q === 5 ? 0 : (q % 2 ? 1 : -1) * dir * 21; add(H.x + ux * d - uz * l, H.y + 5, H.z + uz * d + ux * l); } }
+    else if (kind === 'skim') { let e = 40; while (e < 700 && Math.abs(H.x + ux * e - BOUNDS.cx) < BOUNDS.hx + 62 && Math.abs(H.z + uz * e - BOUNDS.cz) < BOUNDS.hz + 62) e += 20;   // e: where it is clear of the base
+      add(H.x + ux * e * 0.6, H.y + 1, H.z + uz * e * 0.6); add(H.x + ux * e, H.y - 6, H.z + uz * e); add(H.x + ux * (e + 75), 13, H.z + uz * (e + 75)); add(H.x + ux * (e + 190), 12.5, H.z + uz * (e + 190)); F.y = 13; v = 40; }
+    if (m > 1) { for (let i = 0; i < m - 1; i++) { const p0 = C[Math.max(i - 1, 0)], p1 = C[i], p2 = C[i + 1], p3 = C[Math.min(i + 2, m - 1)];   // a curve through the points (Catmull-Rom), six steps a span
+        for (let k = 0; k < 6; k++) { const t = k / 6, t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3); P[n++].set(f(p0.x, p1.x, p2.x, p3.x), f(p0.y, p1.y, p2.y, p3.y), f(p0.z, p1.z, p2.z, p3.z)); } }
+      P[n++].copy(C[m - 1]); if (tan) { const a = P[n - 2], b = P[n - 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; F.set(b.x + (b.x - a.x) / l * D, FLY.cruise, b.z + (b.z - a.z) / l * D); } }   // out the way the manoeuvre ends
+    else P[n++].copy(H);
+    const nm = n - 1; P[n++].copy(F);
+    const cum = V.cum || (V.cum = new Float32Array(100)); cum[0] = 0; for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + P[i].distanceTo(P[i - 1]);
+    V.np = n; V.Lm = cum[nm]; V.L = cum[n - 1]; V.v0 = m > 1 ? v : 0; V.Tm = m > 1 ? V.Lm / v + 0.75 : 0; V.route = kind; return kind;
+  },
+  /* metres along the way out at t seconds: the manoeuvre at V.v0 (eased in), then the run out over Tc, gathering speed */
+  dOut(V, t, Tc) {
+    const v = V.v0, Tm = V.Tm; if (t <= 0) return 0; if (t < Tm) return t < 1.5 ? v * t * t / 3 : v * (t - 0.75);
+    const k = Math.min(1, (t - Tm) / Math.max(Tc, 0.01)), Lc = V.L - V.Lm, lin = Math.min(v * Tc, Lc); return V.Lm + lin * k + (Lc - lin) * k * k;
+  },
+  at(V, d, out) { const c = V.cum, P = V.pts; let i = 1; while (i < V.np - 1 && c[i] < d) i++; const a = c[i - 1], b = c[i]; return out.lerpVectors(P[i - 1], P[i], b > a ? clamp((d - a) / (b - a), 0, 1) : 1); },
+  /* the nose along the way it moves, banked into its turns */
+  steer(V, px, pz, dt, k) { if (!(dt > 0)) return; const g = V.g, y0 = g.rotation.y; this.face(V, g.position.x - px, g.position.z - pz, dt * k);
+    g.rotation.x += (clamp(-angleWrap(g.rotation.y - y0) / dt * 0.45, -0.5, 0.5) - g.rotation.x) * Math.min(1, dt * 3); },
+  /* low over the sea: the downwash on the water */
+  spray(V, dt) { const p = V.g.position; if (p.y > 19 || (V.sprayT = (V.sprayT || 0) - dt) > 0) return; V.sprayT = 0.07; for (let k = 0; k < 2; k++) { const a = rand(0, TAU), r = rand(3, 8); FX.foam.emit(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, Math.cos(a) * 3, Math.sin(a) * 3, rand(2, 4)); } },
   go(V, ph) { V.ph = ph; V.t = 0; if (ph === 'away') { V.g.visible = false; V.rot = 0; } },
   place(V, ph) { const p = V.pad, g = V.g; g.visible = true; g.position.set(p.x, p.y, p.z); g.rotation.set(0, V.id * 1.3, 0); this.go(V, ph); },
   offScreen(p) { _hq.copy(p).project(camera); return Math.abs(_hq.x) > 1.25 || Math.abs(_hq.y) > 1.3; },

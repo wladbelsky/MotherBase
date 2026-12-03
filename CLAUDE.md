@@ -537,7 +537,16 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   (`need`: the Comms tier or a module's level). A board entry carries `var` (none: the kind's stock contract);
   `contractName(c)` is what the player reads. The variant comes off the same random draw as the contract's
   length, so the stream is unchanged. A new variant is a row in that table (keys are saved: append only).
-  **Twenty-seven more, most for a base just begun** (the user, 2026-12-03: the early board repeated itself — mail,
+  **Combat work before any attack helicopter** (the user, 2026-12-03): with Security at level 1 the door-gun
+  helicopters (`guns` in `HELI`: the Blackhawk, the Chinook) are offered armed contracts of their own — Armed
+  overwatch, Warning shots, Armed supply escort (sec 1), Skiff chase (2), Team insertion (3) — lighter and worse
+  paid than a Viper's; the plain Escort stays the attack helicopter's.
+  **Work on the ground** (the user, 2026-12-03): from Security 2 the helicopter sets the department's people down
+  ashore — Shore raid, Holding a landing site, Downed crew recovery, Sabotage ashore, Clearing an outpost (sec 2),
+  Depot seizure (3), Beachhead (4). A variant's `team` says how many go and `ground` that they must: with fewer of
+  them free the contract waits (`SIM.teamShort`, `canDispatch` → `team`; the FLIGHTS row says so) — every other
+  contract still goes short-handed. Any helicopter that carries people flies them.
+  **Twenty-three more, most for a base just begun** (the user, 2026-12-03: the early board repeated itself —
   provisions, pipes, deckhands, lane watches…: nothing asked for), and the stock contract of a kind weighs 2, not 3.
   **A department's level opens contracts of its own** (`need: { ext | int | sec | avi | eng | med: level }`,
   through `SIM.need`): Extraction — field work for others (Well workover 2, Spill cleanup 3, Drilling crew loan 4,
@@ -948,7 +957,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=74`.
+  (WE's CEF caches aggressively). Current: `v=76`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

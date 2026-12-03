@@ -10,9 +10,9 @@
 /* the keys are the classes (light / medium / heavy / attack: what the code and the save use); name is what the player
    reads (the user's choice, 2026-12-02: Blackhawk, Puma, Chinook, Viper) */
 const HELI = {
-  light:  { name: 'Blackhawk',  cls: 'light',  speed: 1.35, load: 0.6, fuel: 0.55, people: 1.3 },
+  light:  { name: 'Blackhawk',  cls: 'light',  speed: 1.35, load: 0.6, fuel: 0.55, people: 1.3, guns: true },
   medium: { name: 'Puma',       cls: 'medium', speed: 1.0, load: 1.0, fuel: 1.0,  people: 1.0 },
-  heavy:  { name: 'Chinook',    cls: 'heavy',  speed: 0.85, load: 2.2, fuel: 2.0,  people: 1.6 },
+  heavy:  { name: 'Chinook',    cls: 'heavy',  speed: 0.85, load: 2.2, fuel: 2.0,  people: 1.6, guns: true },
   attack: { name: 'Viper',      cls: 'attack', speed: 1.2,  load: 0.5, fuel: 1.2,  people: 0, combat: true }
 };
 /* w: how often the kind comes up; attack: only an attack helicopter flies it (and flies nothing else but charters) */
@@ -76,12 +76,10 @@ const VAR_STOCK = 2, VARIANTS = {
   rations:    { kind: 'supply',  name: 'Provisions run',      w: 1,   len: 0.6,  mul: 0.8 },
   tools:      { kind: 'supply',  name: 'Tool crib restock',   w: 1,   len: 0.45, mul: 0.7 },
   pipes:      { kind: 'supply',  name: 'Pipe delivery',       w: 1,   len: 0.9,  mul: 1.1 },
-  cement:     { kind: 'supply',  name: 'Mud and cement',      w: 1,   len: 1.0,  mul: 1.15 },
   flotsam:    { kind: 'supply',  name: 'Flotsam recovery',    w: 1,   len: 0.8,  mul: 1.05, risk: -0.02 },
   genset:     { kind: 'supply',  name: 'Generator swap',      w: 1,   len: 1.1,  mul: 1.3,  need: { workshop: 1 } },
   bulk:       { kind: 'supply',  name: 'Bulk materials lift', w: 1,   len: 1.3,  mul: 1.4,  need: { storage: 1 } },
   sister:     { kind: 'supply',  name: 'Sister rig handover', w: 1,   len: 1.0,  mul: 1.3,  need: { rig: 2 } },
-  mail:       { kind: 'cash',    name: 'Mail and parcels',    w: 1,   len: 0.4,  mul: 0.7 },
   rush:       { kind: 'cash',    name: 'Rush delivery',       w: 1,   len: 0.35, mul: 0.95, risk: -0.03 },
   pilot:      { kind: 'cash',    name: 'Harbour pilot transfer', w: 1, len: 0.6, mul: 1.0 },
   geologists: { kind: 'cash',    name: 'Survey team taxi',   w: 1,   len: 0.8,  mul: 1.05 },
@@ -92,14 +90,29 @@ const VAR_STOCK = 2, VARIANTS = {
   fuelstop:   { kind: 'cash',    name: 'Fuel stop for a guest', w: 1,  len: 0.5,  mul: 1.1,  need: { helipad: 1 } },
   hands:      { kind: 'recruit', name: 'Deckhands from port', w: 1,   len: 0.8,  mul: 0.8 },
   trainees:   { kind: 'recruit', name: 'Trainee intake',      w: 1,   len: 1.0,  mul: 0.6,  ppl: 1.4 },
-  oldhand:    { kind: 'recruit', name: 'An old hand',         w: 1,   len: 0.6,  mul: 1.2,  ppl: 0.5 },
   stranded:   { kind: 'recruit', name: 'Stranded survey team', w: 1,  len: 1.1,  mul: 1.2 },
   lanes:      { kind: 'recon',   name: 'Shipping lane watch', w: 1,   len: 0.7,  mul: 1.0 },
   sheen:      { kind: 'recon',   name: 'Oil sheen check',     w: 1,   len: 0.5,  mul: 0.8 },
-  wildlife:   { kind: 'recon',   name: 'Whale and bird count', w: 1,  len: 0.9,  mul: 1.1 },
   driftbuoy:  { kind: 'recon',   name: 'Drift buoy hunt',     w: 1,   len: 1.1,  mul: 1.3 },
   showforce:  { kind: 'combat',  name: 'Show of force',       w: 1,   len: 0.5,  mul: 0.9,  risk: 0.06 },
-  tanker:     { kind: 'combat',  name: 'Tanker escort',       w: 1,   len: 1.2,  mul: 1.2 }
+  tanker:     { kind: 'combat',  name: 'Tanker escort',       w: 1,   len: 1.2,  mul: 1.2 },
+  /* armed work for the door guns (the user, 2026-12-03: combat missions as soon as Security is at level 1, before any
+     attack helicopter): a Blackhawk or a Chinook flies these too (`guns` in HELI) — lighter and worse paid than a Viper's */
+  overwatch:  { kind: 'combat',  name: 'Armed overwatch',     w: 1.5, len: 0.6,  mul: 0.5,  risk: 0.05,  heli: ['light', 'heavy', 'attack'], need: { sec: 1 } },
+  warning:    { kind: 'combat',  name: 'Warning shots',       w: 1.5, len: 0.5,  mul: 0.45, risk: 0.07,  heli: ['light', 'heavy', 'attack'], need: { sec: 1 } },
+  guardrun:   { kind: 'combat',  name: 'Armed supply escort', w: 1.5, len: 0.9,  mul: 0.6,  risk: 0.03,  heli: ['light', 'heavy', 'attack'], need: { sec: 1 } },
+  skiffs:     { kind: 'combat',  name: 'Skiff chase',         w: 1,   len: 0.8,  mul: 0.7,  risk: -0.03, heli: ['light', 'heavy', 'attack'], need: { sec: 2 } },
+  insertion:  { kind: 'combat',  name: 'Team insertion',      w: 1,   len: 1.0,  mul: 0.85, risk: -0.05, heli: ['light', 'heavy'],           need: { sec: 3 } },
+  /* work on the ground (the user, 2026-12-03): the helicopter sets Security's people down ashore and brings them back.
+     `team`: how many go; `ground`: they must — with fewer free the contract waits (any other contract goes short-handed).
+     Any helicopter that carries people flies them. */
+  shoreraid:  { kind: 'combat',  name: 'Shore raid',          w: 1.5, len: 1.0,  mul: 0.9,  risk: -0.05, heli: ['light', 'medium', 'heavy'], need: { sec: 2 }, team: 2, ground: true },
+  landing:    { kind: 'combat',  name: 'Holding a landing site', w: 1.5, len: 0.9, mul: 0.75, risk: 0.02, heli: ['light', 'medium', 'heavy'], need: { sec: 2 }, team: 2, ground: true },
+  downed:     { kind: 'combat',  name: 'Downed crew recovery', w: 1.5, len: 0.8,  mul: 0.85, risk: -0.03, heli: ['light', 'medium', 'heavy'], need: { sec: 2 }, team: 2, ground: true },
+  sabotage:   { kind: 'combat',  name: 'Sabotage ashore',     w: 1,   len: 1.1,  mul: 1.0,  risk: -0.06, heli: ['light', 'medium', 'heavy'], need: { sec: 2 }, team: 2, ground: true },
+  outpost:    { kind: 'combat',  name: 'Clearing an outpost', w: 1,   len: 1.2,  mul: 1.15, risk: -0.07, heli: ['light', 'medium', 'heavy'], need: { sec: 2 }, team: 3, ground: true },
+  depot:      { kind: 'combat',  name: 'Depot seizure',       w: 1,   len: 1.3,  mul: 1.4,  risk: -0.08, heli: ['medium', 'heavy'],          need: { sec: 3 }, team: 3, ground: true },
+  beachhead:  { kind: 'combat',  name: 'Beachhead',           w: 1,   len: 1.5,  mul: 1.8,  risk: -0.1,  heli: ['heavy'],                    need: { sec: 4 }, team: 4, ground: true }
 };
 /* what a contract is called: a board entry, a helicopter's `c`, or an event with kind / var */
 function contractName(c) { const v = c.var && VARIANTS[c.var]; return v ? v.name : CONTRACTS[c.kind].name; }
@@ -185,7 +198,7 @@ Object.assign(SIM, {
   /* ---- the board ---- */
   /* a contract as offered: raw numbers for a medium helicopter at standard difficulty */
   offer(S) {
-    const kinds = Object.keys(CONTRACTS).filter(k => CONTRACTS[k].w > 0).filter(k => !CONTRACTS[k].attack || S.helis.some(h => HELI[h.type].combat));
+    const kinds = Object.keys(CONTRACTS).filter(k => CONTRACTS[k].w > 0).filter(k => !CONTRACTS[k].attack || S.helis.some(h => HELI[h.type].combat) || this.variant(S, k, 0.5) != null);   // combat work: an attack helicopter, or door guns and a Security department (the variants that ask for it)
     let r = this.random(S) * kinds.reduce((s, k) => s + CONTRACTS[k].w, 0), kind = kinds[0];
     for (const k of kinds) { if ((r -= CONTRACTS[k].w) <= 0) { kind = k; break; } }
     const tier = this.tier(S), q = this.random(S), V = this.variant(S, kind, q * 7919 % 1), vk = V ? VARIANTS[V] : null,   // the variant off the same draw: the stream is as it was
@@ -203,9 +216,10 @@ Object.assign(SIM, {
   /* which variant of a kind comes up at u (0–1): null = the stock contract; only those the base is up to, and a
      helicopter-bound one only when such a helicopter is owned */
   variant(S, kind, u) {
-    const ks = Object.keys(VARIANTS).filter(v => { const V = VARIANTS[v]; if (V.kind !== kind) return false; if (V.heli && !S.helis.some(h => V.heli.includes(h.type))) return false;
+    const own = !CONTRACTS[kind].attack || S.helis.some(h => HELI[h.type].combat), stock = own ? VAR_STOCK : 0;   // own: the kind's own helicopter is there (an attack one for combat work); without it only the variants that name theirs, and no plain contract
+    const ks = Object.keys(VARIANTS).filter(v => { const V = VARIANTS[v]; if (V.kind !== kind) return false; if (V.heli ? !S.helis.some(h => V.heli.includes(h.type)) : !own) return false;
       for (const n in V.need || {}) if (n in DEPT_I ? this.deptLevel(S, n) < this.need(S, V.need[n]) : (n === 'tier' ? this.tier(S) : this.level(S, n)) < V.need[n]) return false; return true; });
-    let r = u * (VAR_STOCK + ks.reduce((s, v) => s + VARIANTS[v].w, 0)) - VAR_STOCK; if (r < 0) return null;
+    let r = u * (stock + ks.reduce((s, v) => s + VARIANTS[v].w, 0)) - stock; if (r < 0) return null;
     for (const v of ks) if ((r -= VARIANTS[v].w) < 0) return v;
     return null;
   },
@@ -215,7 +229,7 @@ Object.assign(SIM, {
     this.sagaOffer(S);
   },
   /* may this helicopter fly this contract? */
-  fits(h, c) { const T = HELI[h.type], V = c.var && VARIANTS[c.var]; if (V && V.heli && !V.heli.includes(h.type)) return false; if (c.kind === 'special') return SAGA[c.leg].heli.includes(h.type); return CONTRACTS[c.kind].attack ? !!T.combat : T.combat ? c.kind === 'cash' : (c.kind !== 'recruit' || T.people > 0); },
+  fits(h, c) { const T = HELI[h.type], V = c.var && VARIANTS[c.var]; if (V && V.heli && !V.heli.includes(h.type)) return false; if (c.kind === 'special') return SAGA[c.leg].heli.includes(h.type); return CONTRACTS[c.kind].attack ? !!T.combat || !!(V && V.heli) : T.combat ? c.kind === 'cash' : (c.kind !== 'recruit' || T.people > 0); },
   /* what a contract comes to for a helicopter: { time (s), fuel, reward, chance } — the difficulty scales the time
      and the fuel, the helicopter's type the rest */
   sortie(S, h, c) {
@@ -230,6 +244,7 @@ Object.assign(SIM, {
     if (S.raid && S.raid.alert && HELI[h.type].combat) return { ok: false, why: 'alert' };   // under a raid the attack helicopter stays to defend
     if (!this.fits(h, c)) return { ok: false, why: 'type' };
     const s = this.sortie(S, h, c); if (S.res.fuel < s.fuel) return { ok: false, why: 'fuel', sortie: s };
+    if (S.staff && this.teamShort(S, c)) return { ok: false, why: 'team', sortie: s };   // work on the ground: not without its people
     return { ok: true, sortie: s, heli: h, contract: c };
   },
   /* send a helicopter out. Whether it succeeds is drawn now (kept in the state: the same after a reload). */

@@ -803,7 +803,7 @@ test('a department\'s level opens contracts of its own: Extraction field work, I
   // Security at level 3: its contracts up to that level, nobody else's
   while (SIM.deptLevel(S, 'sec') < 3) SIM.enlist(S, DEPT_I.sec, 5);
   seen = draw(); expect([...seen].filter(v => dept(v)).sort()).toEqual(byDept('sec').filter(v => VARIANTS[v].need.sec <= 3).sort());
-  expect(SIM.deptOpens(S, DEPT_I.sec).filter(o => o.open).map(o => o.name)).toEqual(['Sector patrol', 'Boarding party']);
+  expect(SIM.deptOpens(S, DEPT_I.sec).filter(o => o.open).map(o => o.name)).toEqual(['Armed overwatch', 'Warning shots', 'Armed supply escort', 'Sector patrol', 'Skiff chase', 'Shore raid', 'Holding a landing site', 'Downed crew recovery', 'Sabotage ashore', 'Clearing an outpost', 'Boarding party', 'Team insertion', 'Depot seizure']);
   // the difficulty scales the level asked for
   SIM.setProgression(S, 'marathon'); expect(SIM.deptOpens(S, DEPT_I.sec).find(o => o.key === 'boarding').need).toBe(SIM.need(S, 3)); SIM.setProgression(S, 'standard');
   // all of them high: everything, and a deep survey brings more intel than one
@@ -991,6 +991,30 @@ test('QR: the library makes the code; our layout agrees with it module for modul
 test('a base just begun is offered many different contracts: a board of a new game seldom repeats itself', () => {
   const { SIM, VARIANTS } = load(), names = new Set(), per = {}; let n = 0, stock = 0;
   for (let seed = 1; seed <= 40; seed++) { const S = SIM.create(T0, seed); for (let k = 0; k < 30; k++) { const c = SIM.offer(S); n++; if (!c.var) stock++; names.add(c.kind + ':' + (c.var || '')); (per[c.kind] = per[c.kind] || new Set()).add(c.var || ''); expect(c.var ? !VARIANTS[c.var].need : true, 'nothing a new base has not got: ' + c.var).toBe(true); } }
-  expect(names.size, [...names].join(' ')).toBeGreaterThanOrEqual(26); expect(stock / n, 'the plain contract of a kind is the lesser part').toBeLessThan(0.35);
-  expect(per.supply.size).toBeGreaterThanOrEqual(6); expect(per.cash.size).toBeGreaterThanOrEqual(9); expect(per.recruit.size).toBeGreaterThanOrEqual(5); expect(per.recon.size).toBeGreaterThanOrEqual(5);
+  expect(names.size, [...names].join(' ')).toBeGreaterThanOrEqual(23); expect(stock / n, 'the plain contract of a kind is the lesser part').toBeLessThan(0.35);
+  expect(per.supply.size).toBeGreaterThanOrEqual(5); expect(per.cash.size).toBeGreaterThanOrEqual(8); expect(per.recruit.size).toBeGreaterThanOrEqual(4); expect(per.recon.size).toBeGreaterThanOrEqual(4);
+});
+
+test('combat work for the door guns: with Security at level 1 a Blackhawk is offered armed contracts and may fly them; never the plain Escort, and none without Security', () => {
+  const { SIM, VARIANTS } = load();
+  const run = sec => { const S = SIM.create(T0, 11); if (sec) SIM.enlist(S, 5, 1); const seen = {}; for (let k = 0; k < 600; k++) { const c = SIM.offer(S); if (c.kind === 'combat') seen[c.var || 'plain'] = c; } return { S, seen }; };
+  const none = run(false); expect(Object.keys(none.seen), 'no Security department, no combat work').toEqual([]);
+  const { S, seen } = run(true); expect(SIM.deptLevel(S, 'sec')).toBe(1); expect(Object.keys(seen).sort()).toEqual(['guardrun', 'overwatch', 'warning']);
+  const light = S.helis[0]; expect(light.type).toBe('light'); for (const k in seen) { expect(SIM.fits(light, seen[k]), k).toBe(true); expect(SIM.fits({ type: 'medium' }, seen[k]), 'no guns on a Puma').toBe(false); expect(SIM.fits({ type: 'attack' }, seen[k])).toBe(true); expect(seen[k].reward.money).toBeGreaterThan(0); }
+  expect(SIM.fits(light, { kind: 'combat' }), 'the plain Escort is the attack helicopter\'s').toBe(false); expect(SIM.fits(light, { kind: 'combat', var: 'picket' })).toBe(false);
+  for (const k of ['mail', 'oldhand', 'wildlife', 'cement']) expect(VARIANTS[k], 'taken out again: ' + k).toBeUndefined();
+});
+
+test('work on the ground: from Security 2 a helicopter that carries people sets a team down ashore; the contract waits while its people are not free', () => {
+  const { SIM, VARIANTS, DEPT_I } = load(), S = quiet(SIM, 5); S.res.fuel = 1e6;
+  while (SIM.deptLevel(S, 'sec') < 2) SIM.enlist(S, DEPT_I.sec, 2);
+  const sec = () => S.staff.filter(p => p.d === DEPT_I.sec), seen = {}; for (let k = 0; k < 900; k++) { const c = SIM.offer(S); if (c.var && VARIANTS[c.var].ground) seen[c.var] = c; }
+  expect(Object.keys(seen).sort()).toEqual(['downed', 'landing', 'outpost', 'sabotage', 'shoreraid']);
+  const h = S.helis[0], c = seen.outpost; expect(SIM.fits(h, c)).toBe(true); expect(SIM.fits({ type: 'attack' }, c), 'an attack helicopter carries nobody').toBe(false); expect(SIM.teamNeed(c)).toMatchObject({ d: DEPT_I.sec, n: 3, must: true });
+  S.board = [c]; const n0 = sec().length; for (const p of sec().slice(0, Math.max(0, n0 - 2))) p.w = 500;   // all but two of them in the medbay
+  expect(SIM.teamShort(S, c)).toBe(true); expect(SIM.canDispatch(S, h.id, c.id)).toMatchObject({ ok: false, why: 'team' });
+  for (const p of sec()) p.w = 0; while (sec().length < 3) SIM.enlist(S, DEPT_I.sec, 2);
+  expect(SIM.canDispatch(S, h.id, c.id).ok).toBe(true); SIM.dispatch(S, h.id, c.id); expect(h.team.length).toBe(3); expect(h.team.every(id => S.staff.find(p => p.id === id).d === DEPT_I.sec)).toBe(true);
+  // another contract of the department still goes short-handed
+  expect(SIM.teamShort(S, { kind: 'combat', var: 'patrol' })).toBe(false);
 });

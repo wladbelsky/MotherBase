@@ -116,9 +116,12 @@ Object.assign(SIM, {
      three for the hardest (5 and up). { d, n } or null */
   teamNeed(c) {
     const need = c.kind === 'special' ? (SAGA[c.leg] || {}).need : c.var && VARIANTS[c.var] ? VARIANTS[c.var].need : null; if (!need) return null;
-    for (const k in need) if (k in DEPT_I) return { d: DEPT_I[k], n: need[k] >= 5 ? 3 : need[k] >= 4 ? 2 : 1 };
+    const V = c.var && VARIANTS[c.var];
+    for (const k in need) if (k in DEPT_I) { const t = { d: DEPT_I[k], n: V && V.team || (need[k] >= 5 ? 3 : need[k] >= 4 ? 2 : 1) }; if (V && V.ground) t.must = true; return t; }   // a variant may say how many (team), and that they must go (ground: work ashore)
     return null;
   },
+  /* a contract that cannot go for want of its people: one on the ground with fewer of its department free than it takes */
+  teamShort(S, c) { const t = this.teamNeed(c); if (!t || !t.must) return false; const busy = this.aboard(S); return S.staff.filter(p => p.d === t.d && !p.w && !busy.has(p.id)).length < t.n; },
   /* who goes: that department's best who are on duty and not out already (fewer if there are not enough: the
      flight is never held) — called once the crew is aboard */
   teamFor(S, h, c) {

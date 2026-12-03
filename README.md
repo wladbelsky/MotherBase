@@ -73,7 +73,8 @@ and it flies over.
 
 **Moving a save.** The command platform's card (and ⚙ in a browser) has **SAVE: EXPORT / IMPORT**. In a browser a
 save goes out as a file or a copied code and comes in the same ways. In Wallpaper Engine COPY puts the code on the
-clipboard, and a code pasted into the wallpaper's *Save code* property is offered on the wallpaper. An import always
+clipboard, and a code pasted into the wallpaper's *Save code* property is offered on the wallpaper. **SHOW AS A QR CODE** puts the save on the screen for a phone's camera: the game
+opens on the phone with it. An import always
 asks first and keeps the game it replaces as a snapshot.
 
 ## Looking at it outside Wallpaper Engine

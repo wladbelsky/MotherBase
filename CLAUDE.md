@@ -182,7 +182,14 @@ resize re-clamps the zoom; a stock mark still waiting belongs to its game and is
   **not known to work there**) and the text property `savecode` — a code pasted into it is offered on the wallpaper
   once (`mb.prop.savecode` remembers it). Every import is looked at (`SAVE.importCode`), asked about (`UI.ask`)
   and keeps a snapshot. The stage 1 spike (`js/spike.js`) still waits for the user's run in WE: how long a text
-  property may be decides whether a big base's code (some kilobytes) gets through;
+  property may be decides whether a big base's code (some kilobytes) gets through. **By QR code** (the user,
+  2026-12-03): SHOW AS A QR CODE draws the game's address with the save in its `#save=` fragment as the short code
+  `MB2.<base64url of the deflated JSON>.<sum>` (`SAVEIO.short` / `expand`, CompressionStream); a phone's camera
+  opens the page, which takes the save out of the address and offers it (`fromLink`). A base whose short code is
+  over `QR.MAX` 2953 bytes is told to use a file. Back in: IMPORT FROM A QR IMAGE (a saved image or a screenshot;
+  `QR.read`, or `BarcodeDetector` where the browser has it), and in Wallpaper Engine the file property `saveqr`
+  (`qrProp`: **not known to work there** — a local picture may not be readable by the page). **No real scanner
+  has read these codes yet**: the tests hold the maker to the standard's known values and to our own reader;
 - everything about Wallpaper Engine itself is unverified: shared storage between monitors, mouse drags, a real GPU
   with a large base, real music;
 - balance is by eye throughout (prices, thresholds, the ship, the rating, the Iron Frame);
@@ -406,7 +413,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → glory → save → game → helis → ship → frame → iron → paint → audio → raid → radio → ui → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → glory → save → game → helis → ship → frame → iron → paint → audio → raid → radio → qr → ui → spike → main`.
 
 | File | Contents |
 |---|---|
@@ -432,6 +439,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/raid.js` | `RAID`: a wave on the screen — the pooled raiders (`RAIDERS`, `raidBoat`, `raidDrone`, an attack helicopter in `RAID_PAINT`), `start` / `wave` / `end`, `volley` (turrets on the low beats), `salvo` (a launcher's missile on a strong one), `incoming`, `missile` / `fly` / `blast`, the veil over a loss not yet seen (`veiled`, `reveal`) |
 | `js/radio.js` | `RADIO`: the feed at the bottom — `text(S, e)` turns an event into a line with names, a queue shown a line every 1.4 s, three at most, 9 s each; stays when the interface fades |
 | `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market, flight operations, the crew: departments and the roster in pages), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
+| `js/qr.js` | `QR`: a QR code made from a text (`make`: byte mode, level L, versions 1–40, the mask by penalty) and one read back from a square-on picture of it (`read`: no error correction); pure, our own after the standard |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
 | `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`; the view: `VIEW`, `viewPlace`, `viewPan`, `viewZoom`, `viewHome`, `viewKeep`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
 | `js/iron.js` | `IRON`: the Iron Frame at the base — `bay`, `here`, `make` / `drop` (a skin: the model again), `plan` (the cells of a walk: walk / vault / duck), `go(dir, from)`, `onBeat` (a missile from the pod), `splash`, `update`; `IRON_OFF`, `IRON_REACH`, `IRON_REST`, `IRON_ARM` |
@@ -773,7 +781,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   (`S.raid.alert`, with all it does to flights) sound for `RAID_LEN` after each decision, and between decisions
   the fight goes on on the screen — raiders shot down are replaced (`spawn`, up to `size` = the game's count ×
   `RAID_MANY` 2: twice as many as before; the pool is 26), the guns keep firing. It ends `RAID_QUIET` after the
-  music does. **AUTO RAIDS** on the command platform's card, in a browser only (`RAID.setSelf`, kept in `mb.web`):
+  music does; music back after a quiet passage takes the fight up again at once (`RAID.resume`: nothing decided,
+  the next wave when it was due). RAID in the bar and the alarm beacons stay on for as long as the raid is on the
+  screen (`RAID.phase`), not only while the sirens sound. **AUTO RAIDS** on the command platform's card, in a browser only (`RAID.setSelf`, kept in `mb.web`):
   raids come by themselves at random (`RAID_SELF`), no music needed.
 - **On the screen** (`RAID`, the leading instance only): waves come `RAID_FIRST` 8–15 s after arming, then at
   least `RAID_NEXT` 4–8 min apart however often the music stops and starts; a wave lasts `RAID_LEN` 52 s. Two to
@@ -900,7 +910,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=61`.
+  (WE's CEF caches aggressively). Current: `v=62`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

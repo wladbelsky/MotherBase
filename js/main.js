@@ -52,6 +52,7 @@ window.wallpaperPropertyListener = {
     if (has('interface')) { CFG.hud = p.interface.value; applyHud(); }
     if (has('resetprogress')) resetProp(p.resetprogress.value);
     if (has('savecode')) { SPIKE.code(p.savecode.value); if (!web) SAVEIO.prop(p.savecode.value); }   // a save code pasted into the property: offered on the wallpaper (js/ui.js SAVEIO)
+    if (has('saveqr') && !web) SAVEIO.qrPend = p.saveqr.value;   // a picture of a save's QR code picked in the property (js/ui.js SAVEIO)
     if (has('spike')) SPIKE.show(p.spike.value);
     applySettings();
   },
@@ -374,7 +375,7 @@ function updateEnvironment() {
 }
 function updateLights() {
   for (const m of NAV_MATS) {
-    let a = m.userData.alarm ? (GAME.on && GAME.S.raid.alert ? 1 : 0) : m.userData.day ? Math.max(ENV.lightsOn, 0.55) : ENV.lightsOn; const b = m.userData.blink;
+    let a = m.userData.alarm ? (GAME.on && (GAME.S.raid.alert || RAID.phase === 'wave') ? 1 : 0) : m.userData.day ? Math.max(ENV.lightsOn, 0.55) : ENV.lightsOn; const b = m.userData.blink;
     if (b) { const ph = ((T / b.period) + (b.phase || 0)) % 1; a *= ph < b.duty ? 1 : 0; }
     m.opacity = a; m.size = m.userData.scale * ENV.ppu; m.userData.obj.visible = a > 0.005;   // not drawn at all while dark
   }
@@ -509,3 +510,4 @@ function step(dt) {
 init();
 webLoad();
 appInit();
+SAVEIO.fromLink();

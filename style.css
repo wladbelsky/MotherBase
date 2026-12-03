@@ -35,6 +35,10 @@ body.hud-radio #hud > :not(#radio):not(#ask), body.hud-none #hud > :not(#ask) { 
 #ask { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); min-width: calc(320px * var(--hs)); padding: 1em 1.2em; text-align: center; background: rgba(8,14,20,.95); border: 1px solid #ff8a70; border-radius: 4px; box-shadow: 0 8px 30px rgba(0,0,0,.6); color: #fff; }
 #ask b { display: block; font-size: 1.15em; letter-spacing: .12em; color: #ff8a70; } #ask span { display: block; margin: .5em 0 1em; opacity: .75; }
 #ask button { font: inherit; letter-spacing: .12em; margin: 0 .4em; padding: .55em 1.3em; cursor: pointer; color: rgb(var(--ui)); background: rgba(8,14,20,.84); border: 1px solid rgba(var(--ui), .55); border-radius: 4px; }
+/* a save as a QR code, over everything (js/ui.js SAVEIO.qr) */
+#qrbox { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(4,8,12,.9); font: 13px/1.4 Consolas, 'Lucida Console', 'Courier New', monospace; color: #e0b45a; text-align: center; padding: 16px; }
+#qrbox[hidden] { display: none; } #qrbox canvas { width: min(76vmin, 620px); height: min(76vmin, 620px); image-rendering: pixelated; background: #fff; } #qrbox .t { max-width: 34em; color: #dfe5ea; }
+#qrbox button { font: inherit; letter-spacing: .12em; margin: 0 .4em; padding: .55em 1.3em; cursor: pointer; color: #e0b45a; background: rgba(8,14,20,.84); border: 1px solid rgba(224,180,90,.55); border-radius: 4px; } #qrbox button[hidden] { display: none; }
 #ask button:hover { background: rgb(var(--ui)); color: #0a1220; } #ask button[data-a=y] { color: #ff8a70; border-color: #ff8a70; } #ask button[data-a=y]:hover { background: #ff8a70; color: #0a1220; }
 /* a phone: the scene runs under the status bar and round the camera cutout (viewport-fit=cover), the interface keeps clear of them */
 #hud { top: env(safe-area-inset-top, 0px); right: env(safe-area-inset-right, 0px); bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px); }

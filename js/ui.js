@@ -48,8 +48,8 @@ const SAVEIO = {
   async copy() { const s = GAME.exportCode(); let ok = false;
     try { await navigator.clipboard.writeText(s); ok = true; } catch (e) { try { const t = document.createElement('textarea'); t.value = s; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e2) { ok = false; } }
     RADIO.say(ok ? `Save code copied: ${fmt(s.length)} characters.` : 'The save code could not be copied here.'); return ok; },
-  pick() { if (!this.input) { const i = this.input = document.createElement('input'); i.type = 'file'; i.accept = '.txt,text/plain'; i.id = 'saveFile'; i.style.display = 'none'; i.onchange = () => { const f = i.files && i.files[0]; if (f) f.text().then(t => this.offer(t), () => RADIO.say('That file could not be read.')); }; document.body.appendChild(i); } this.input.value = ''; this.input.click(); },
-  async paste() { let t = null; try { t = await navigator.clipboard.readText(); } catch (e) { RADIO.say('The clipboard cannot be read here: import a file instead.'); return null; } return this.offer(t); },
+  pick() { if (!this.input) { const i = this.input = document.createElement('input'); i.type = 'file'; i.accept = '.txt,text/plain'; i.id = 'saveFile'; i.style.display = 'none'; i.onchange = () => { const f = i.files && i.files[0]; if (f) f.text().then(t => this.offerAny(t), () => RADIO.say('That file could not be read.')); }; document.body.appendChild(i); } this.input.value = ''; this.input.click(); },
+  async paste() { let t = null; try { t = await navigator.clipboard.readText(); } catch (e) { RADIO.say('The clipboard cannot be read here: import a file instead.'); return null; } return this.offerAny(t); },
   /* a code looked at; a good one is asked about before it replaces the game */
   offer(code) {
     const r = SAVE.importCode(code, s => SIM.valid(s)); if (!r.state) { RADIO.say(this.why(r.error)); return r; }
@@ -61,7 +61,48 @@ const SAVEIO = {
   prop(v) { this.pend = String(v == null ? '' : v); },
   take() { const code = (this.pend || '').replace(/\s+/g, ''); this.pend = null; if (!code || !GAME.leader) return;   // a screen that only follows leaves it to the one that runs the game (every screen is sent the property)
     const key = code.length + ':' + code.slice(-8); let was = null; try { was = localStorage.getItem('mb.prop.savecode'); } catch (e) { /* asked again */ }
-    if (was === key) return; try { localStorage.setItem('mb.prop.savecode', key); } catch (e) { /* asked again next time */ } this.offer(code); }
+    if (was === key) return; try { localStorage.setItem('mb.prop.savecode', key); } catch (e) { /* asked again next time */ } this.offerAny(code); },
+  /* ---- by QR code (the user, 2026-12-03: handy for a phone; in Wallpaper Engine a picture can be handed in) ----
+     The code in a QR is the short one: MB2.<base64url of the deflated JSON>.<the same checksum> — a QR holds 2953
+     bytes at most — behind the game's address, so a phone's camera opens the page with the save in its #fragment
+     (never sent to a server) and the page offers it (fromLink). Read back from a picture of our own code (QR.read:
+     a saved image or a screenshot, square-on) — or by the browser's BarcodeDetector where it has one. */
+  URL: 'https://wladbelsky.github.io/MotherBase/', link: null, box: null,
+  async pipe(data, cs) { return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(cs)).arrayBuffer()); },
+  async short() { const json = JSON.stringify(GAME.S), z = await this.pipe(json, new CompressionStream('deflate-raw')); let b = ''; for (const c of z) b += String.fromCharCode(c); return 'MB2.' + btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '.' + SAVE.sum(json); },
+  /* a short code as the long one (MB1): null — not a short code, '' — damaged */
+  async expand(code) { const m = /^MB2\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/.exec(code); if (!m) return null;
+    try { const json = new TextDecoder().decode(await this.pipe(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), new DecompressionStream('deflate-raw'))); return SAVE.sum(json) === m[2] ? 'MB1.' + SAVE.b64(json) + '.' + m[2] : ''; } catch (e) { return ''; } },
+  /* any text a save may come as: a long code, a short one, a link with one in it */
+  async offerAny(text) { let t = String(text == null ? '' : text); const i = t.indexOf('#save='); if (i >= 0) t = t.slice(i + 6); t = t.replace(/\s+/g, '');
+    if (t.startsWith('MB2.')) { const c = await this.expand(t); if (!c) { RADIO.say(this.why(c === null ? 'format' : 'checksum')); return { error: c === null ? 'format' : 'checksum' }; } t = c; }
+    return this.offer(t); },
+  /* the page opened by a scanned code: the save is in the address, taken out of it at once */
+  fromLink() { const m = /#save=([^&]+)/.exec(location.hash || ''); if (!m) return; this.link = m[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* stays in the address */ } },
+  paint(q, cv) { const px = clamp(Math.floor(1000 / (q.n + 8)), 3, 12), c = cv.getContext('2d'); cv.width = cv.height = (q.n + 8) * px; c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#000';
+    for (let y = 0; y < q.n; y++) for (let x = 0; x < q.n; x++) if (q.m[y * q.n + x]) c.fillRect((x + 4) * px, (y + 4) * px, px, px); },
+  async qr() {
+    let code; try { code = await this.short(); } catch (e) { RADIO.say('A save cannot be packed for a QR code here.'); return null; }
+    const q = QR.make(this.URL + '#save=' + code); if (!q) { RADIO.say(`This base is too big for one QR code (${fmt(code.length)} characters of ${fmt(QR.MAX)}): export a file instead.`); return null; }
+    if (!this.box) { const b = this.box = document.createElement('div'); b.id = 'qrbox'; b.innerHTML = '<canvas></canvas><div class="t"></div><div><button data-a="img">SAVE THE IMAGE</button><button data-a="x">CLOSE</button></div>'; document.body.appendChild(b);
+      b.querySelector('[data-a=x]').onclick = () => { b.hidden = true; }; b.querySelector('[data-a=img]').onclick = () => { const a = document.createElement('a'); a.href = b.querySelector('canvas').toDataURL('image/png'); a.download = this.name().replace('.txt', '.png'); a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }; }
+    this.paint(q, this.box.querySelector('canvas')); this.box.querySelector('[data-a=img]').hidden = !!CFG.we;
+    this.box.querySelector('.t').textContent = 'Point a phone\u2019s camera at it: the game opens there with this save, and asks before taking it.'; this.box.hidden = false; return q;
+  },
+  /* a picture of a code → the save in it, offered */
+  async fromImage(src) {
+    let text = null;
+    try { const cv = document.createElement('canvas'), w = src.naturalWidth || src.width, h = src.naturalHeight || src.height; cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(src, 0, 0);
+      if (typeof BarcodeDetector !== 'undefined') try { const r = await new BarcodeDetector({ formats: ['qr_code'] }).detect(cv); if (r && r[0]) text = r[0].rawValue; } catch (e) { /* our own reader then */ }
+      if (!text) text = QR.read(c.getImageData(0, 0, w, h).data, w, h);
+    } catch (e) { text = null; }
+    if (!text) { RADIO.say('No save was found in that picture: it wants the QR image as it was saved, or a screenshot of it.'); return { error: 'format' }; }
+    return this.offerAny(text);
+  },
+  pickImage() { if (!this.imgIn) { const i = this.imgIn = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.id = 'saveQr'; i.style.display = 'none'; i.onchange = () => { const f = i.files && i.files[0]; if (f) createImageBitmap(f).then(b => this.fromImage(b), () => RADIO.say('That picture could not be opened.')); }; document.body.appendChild(i); } this.imgIn.value = ''; this.imgIn.click(); },
+  /* Wallpaper Engine's "Save QR image" property: a picture picked there is read once (the leading screen only) */
+  qrProp(path) { path = String(path || ''); if (!path || !GAME.leader) return; let was = null; try { was = localStorage.getItem('mb.prop.saveqr'); } catch (e) { /* read again */ } if (was === path) return; try { localStorage.setItem('mb.prop.saveqr', path); } catch (e) { /* read again next time */ }
+    const im = new Image(); im.onload = () => this.fromImage(im); im.onerror = () => RADIO.say('The QR picture could not be opened.'); im.src = /^(file|https?|data|blob):/.test(path) ? path : 'file:///' + path.replace(/\\/g, '/'); }
 };
 const SELL_WAIT = 10;   // s after the last click before a new "kept in stock" is put to the game (stepping 50 → 25 goes through 0: nothing is sold on the way — the user, 2026-12-03)
 const TOUCH_SLOP = 12;   // px a finger may wander and still be a tap
@@ -174,6 +215,8 @@ const UI = {
   update(dt) {
     if (!this.on) return;
     if (SAVEIO.pend != null) SAVEIO.take();
+    if (SAVEIO.link) { const t = SAVEIO.link; SAVEIO.link = null; SAVEIO.offerAny(t); }
+    if (SAVEIO.qrPend) { const p = SAVEIO.qrPend; SAVEIO.qrPend = null; SAVEIO.qrProp(p); }
     for (const k in this.sellPend) { const p = this.sellPend[k]; if (p.game !== GAME.S.created) delete this.sellPend[k];   // another game since (an import, a reset): not its mark
       else if ((p.t -= dt) <= 0) { GAME.cmd('setSell', k, p.v); delete this.sellPend[k]; if (this.card && this.card.type === 'res') this.draw(); } }
     if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) this.el.away.hidden = true;   // counted from the first mouse movement: somebody is there to read it
@@ -192,7 +235,7 @@ const UI = {
       cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} building` : '')) +
       cell('crew', 'CREW', `${S.people.n}`, `/ ${SIM.staffCap(S)}` + (S.people.reserve ? ` · ${S.people.reserve} waiting` : '')) +
       cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready` + (SIM.allBays(S) > S.helis.length ? ` · ${SIM.allBays(S) - S.helis.length} free` : '')) +
-      (S.raid.alert ? '<div class="res alert"><b>RAID</b></div>' : '');
+      (S.raid.alert || RAID.phase === 'wave' ? '<div class="res alert"><b>RAID</b></div>' : '');   // for as long as the raid is on the screen, not only while the sirens sound
     this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops'); this.el.crew.classList.toggle('on', !!this.card && this.card.type === 'crew'); this.el.paint.classList.toggle('on', !!this.card && this.card.type === 'paint');
     this.el.build.classList.toggle('on', this.mode === 'build'); this.roam(); document.body.classList.toggle('web', !CFG.we);   // the settings button: in a browser only
     // something affordable to build: a mark on the button
@@ -322,8 +365,8 @@ const UI = {
       h += '</div><div class="note">A click steps a setting on. In Wallpaper Engine these are the wallpaper\'s properties; music there is whatever the PC plays.</div>';
     } else if (c.type === 'save') {   // the save out and in: files and the clipboard in a browser, the clipboard and a property in Wallpaper Engine
       const row = (act, a, b) => `<button class="row" data-act="${act}"><b>${a}</b><span class="cost">${b}</span></button>`;
-      h = head('SAVE', 'export / import') + '<div class="list">' + (CFG.we ? '' : row('savefile', 'EXPORT TO A FILE', 'DOWNLOAD') + row('loadfile', 'IMPORT FROM A FILE', 'CHOOSE…')) + row('savecopy', 'COPY THE SAVE CODE', 'COPY') + (CFG.we ? '' : row('loadpaste', 'IMPORT A COPIED CODE', 'PASTE')) + '</div>' +
-        `<div class="note">${CFG.we ? 'To import here: paste a save code into the wallpaper\'s “Save code” property, then confirm on the wallpaper.' : 'A save moves between browsers, the installed app and Wallpaper Engine as a file or as a code.'} Importing keeps the game on now as a snapshot.</div>`;
+      h = head('SAVE', 'export / import') + '<div class="list">' + (CFG.we ? '' : row('savefile', 'EXPORT TO A FILE', 'DOWNLOAD') + row('loadfile', 'IMPORT FROM A FILE', 'CHOOSE…')) + row('savecopy', 'COPY THE SAVE CODE', 'COPY') + (CFG.we ? '' : row('loadpaste', 'IMPORT A COPIED CODE', 'PASTE')) + row('saveqr', 'SHOW AS A QR CODE', 'SHOW') + (CFG.we ? '' : row('loadqr', 'IMPORT FROM A QR IMAGE', 'CHOOSE…')) + '</div>' +
+        `<div class="note">${CFG.we ? 'To import here: paste a save code into the wallpaper\'s “Save code” property, or pick a saved QR image in “Save QR image”, then confirm on the wallpaper.' : 'A save moves between browsers, the installed app and Wallpaper Engine as a file or as a code.'} Importing keeps the game on now as a snapshot.</div>`;
     } else if (c.type === 'res') {   // oil / fuel: where it comes from, what is sold and for how much, the stock kept
       const F = SIM.flow(S), oil = c.res === 'oil', f = F[c.res], cap = SIM.cap(S)[c.res], n1 = v => v >= 100 ? fmt(v) : String(+v.toFixed(1)), row = (a, b, k) => `<div class="row heli"><b>${a}</b><span class="what">${b || ''}</span><span class="cost">${k}</span></div>`;
       h = head(oil ? 'OIL' : 'FUEL', `${fmt(S.res[c.res])} / ${fmt(cap)}`) + `<div class="sub">${oil ? 'DRAWN' : 'REFINED'}<span class="pg">+${n1(oil ? f.drawn : f.made)} / min</span></div><div class="list">`;
@@ -433,7 +476,7 @@ const UI = {
     else if (d.act === 'music') { MUSIC.toggle(); this.draw(); }
     else if (d.act === 'musicpick') { MUSIC.pick(); }
     else if (d.act === 'savecard') { this.open({ type: 'save' }, innerWidth, 0); }
-    else if (d.act === 'savefile') SAVEIO.download(); else if (d.act === 'loadfile') SAVEIO.pick(); else if (d.act === 'savecopy') SAVEIO.copy(); else if (d.act === 'loadpaste') SAVEIO.paste();
+    else if (d.act === 'savefile') SAVEIO.download(); else if (d.act === 'loadfile') SAVEIO.pick(); else if (d.act === 'savecopy') SAVEIO.copy(); else if (d.act === 'loadpaste') SAVEIO.paste(); else if (d.act === 'saveqr') SAVEIO.qr(); else if (d.act === 'loadqr') SAVEIO.pickImage();
     else if (d.act === 'install') { const a = APP.ask; if (a) { APP.ask = null; a.prompt(); if (a.userChoice) a.userChoice.then(() => this.draw(), () => {}); } }
     else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }
     else if (d.act === 'keepstock') { const p = this.sellPend[c.res], cur = p ? p.v : GAME.S.sell[c.res], k = SELL_STEPS.findIndex(v => v > cur + 1e-9), v = SELL_STEPS[k < 0 ? 0 : k];   // stepped here, put to the game SELL_WAIT s after the last click (UI.update)

@@ -202,8 +202,8 @@ test('the base\'s own patrol: a boat for the command platform, boats and drones 
   for (let k = 0; k < 40 && !(await wp.run(() => window.__gf)); k++) await wp.sim(2);
   expect(await wp.run(() => window.__gf), 'fired with the turrets').toBeGreaterThan(0);
   // and home again when their round is over (not while a raid is on)
-  await wp.run(() => { RAID.end(); window.__home = new Set(); for (const u of GUARDS.list) u.out = 0; });
-  for (let k = 0; k < 130; k++) { await wp.sim(1); await wp.run(() => { for (const u of GUARDS.list) if (u.st === 'home') window.__home.add(u.id); }); }
+  await wp.run(() => { AUD.demo = 0; RAID.end(); window.__home = new Set(); for (const u of GUARDS.list) u.out = 0; });   // the music off: with it on the raid would be taken up again
+  for (let k = 0; k < 240; k++) { await wp.sim(1); await wp.run(() => { for (const u of GUARDS.list) if (u.st === 'home') window.__home.add(u.id); }); }
   expect(await wp.run(() => [window.__home.size, GUARDS.list.filter(u => u.home).length, GUARDS.list.find(u => !u.home).st]), 'each was back on its cradle or pad; the boat of the command platform stays out').toEqual([4, 4, 'patrol']);
   // a platform knocked out or gone takes its patrol with it; nothing is left behind
   await wp.run(() => { const S = GAME.S; S.cells = S.cells.filter(c => c.key !== 'boatyard' && c.key !== 'dronebay'); GAME.sync(); }); await wp.sim(1);
@@ -399,7 +399,7 @@ for (const kind of ['orbit', 'bridges', 'spiral']) test('a sortie flown out and 
 test('a save goes out and comes in: a file and the clipboard in a browser, asked about first, a bad code refused', async ({ wp, page }) => {
   await wp.boot({ we: false });
   await page.click('#view [data-v="set"]'); await page.click('#card [data-act="savecard"]');
-  expect(await wp.run(() => [...document.querySelectorAll('#card [data-act]')].map(b => b.dataset.act).filter(a => a !== 'close'))).toEqual(['savefile', 'loadfile', 'savecopy', 'loadpaste']);
+  expect(await wp.run(() => [...document.querySelectorAll('#card [data-act]')].map(b => b.dataset.act).filter(a => a !== 'close'))).toEqual(['savefile', 'loadfile', 'savecopy', 'loadpaste', 'saveqr', 'loadqr']);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#card [data-act="savefile"]')]);
   expect(dl.suggestedFilename()).toMatch(/^motherbase-save-\d{8}-\d{4}\.txt$/);
   const code = require('fs').readFileSync(await dl.path(), 'utf8'); expect(code).toMatch(/^MB1\./); expect(await wp.run(() => GAME.exportCode())).toBe(code);
@@ -424,7 +424,7 @@ test('in Wallpaper Engine a code pasted into the "Save code" property is offered
   const m0 = await wp.run(() => GAME.S.res.money); await page.click('#ask [data-a="y"]'); expect(await wp.run(() => GAME.S.res.money)).toBeLessThan(m0 - 4000);
   await wp.run(code => window.wallpaperPropertyListener.applyUserProperties({ savecode: { value: code } }), code); await wp.sim(0.2);
   expect(await wp.run(() => document.getElementById('ask').hidden), 'the same code at the next start: not asked again').toBe(true);
-  expect(await wp.run(() => { UI.open({ type: 'save' }, 0, 0); return [...document.querySelectorAll('#card [data-act]')].map(b => b.dataset.act).filter(a => a !== 'close'); })).toEqual(['savecopy']);
+  expect(await wp.run(() => { UI.open({ type: 'save' }, 0, 0); return [...document.querySelectorAll('#card [data-act]')].map(b => b.dataset.act).filter(a => a !== 'close'); })).toEqual(['savecopy', 'saveqr']);
   expect(await wp.run(() => { UI.close(); UI.open({ type: 'platform', i: 0, j: 0 }, 300, 300); return !!document.querySelector('#card [data-act="savecard"]'); })).toBe(true);
 });
 
@@ -472,4 +472,29 @@ test('a helicopter under repair has its repair equipment round it, gone when it 
   const a = await wp.run(() => { const V = HELIS.list[0]; return { fix: !!V.fix && V.fix.visible, at: V.fix ? V.fix.position.distanceTo(V.g.position) : -1, n: V.fix ? V.fix.children.length : 0 }; });
   expect(a.fix).toBe(true); expect(a.at).toBeLessThan(0.01); expect(a.n).toBeGreaterThan(0);
   await wp.sim(35); expect(await wp.run(() => [GAME.S.helis[0].st, HELIS.list[0].fix.visible])).toEqual(['ready', false]);
+});
+
+test('a save by QR code: shown as the game\'s address with the short code, read back from its picture and from the address, asked about first', async ({ wp, page }) => {
+  await wp.boot({ we: false }); await wp.sim(0.3);
+  const made = await wp.run(async () => { UI.open({ type: 'save' }, 0, 0); const acts = [...document.querySelectorAll('#card [data-act]')].map(b => b.dataset.act); const short = await SAVEIO.short(), long = await SAVEIO.expand(short), q = await SAVEIO.qr(), b = document.getElementById('qrbox');
+    return { acts, short: short.length, long: long === GAME.exportCode(), n: q && q.n, shown: b && !b.hidden, cv: b.querySelector('canvas').width, url: b.querySelector('canvas').toDataURL('image/png') }; });
+  expect(made.acts).toEqual(expect.arrayContaining(['saveqr', 'loadqr'])); expect(made.long, 'the short code is the same save').toBe(true); expect(made.short).toBeLessThan(2900); expect(made.n).toBeGreaterThan(40); expect(made.shown).toBe(true);
+  // the game moves on; the picture brings the old one back
+  const before = await wp.run(() => { document.querySelector('#qrbox [data-a=x]').click(); GAME.S.res.money += 31000; return [GAME.S.res.money, document.getElementById('qrbox').hidden]; }); expect(before[1]).toBe(true);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#card [data-act="loadqr"]')]);
+  await fc.setFiles({ name: 'save.png', mimeType: 'image/png', buffer: Buffer.from(made.url.split(',')[1], 'base64') }); await page.waitForFunction(() => !document.getElementById('ask').hidden);
+  await page.click('#ask [data-a="y"]'); expect(await wp.run(() => GAME.S.res.money)).toBeLessThan(before[0] - 30000);
+  // the same picture scaled down and through JPEG: still read
+  const jpg = await wp.run(async url => { const im = new Image(); im.src = url; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = Math.round(im.width * 0.62); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const j = new Image(); j.src = c.toDataURL('image/jpeg', 0.8); await j.decode(); const r = await SAVEIO.fromImage(j); document.getElementById('ask').hidden = true; return !!(r && r.state); }, made.url);
+  expect(jpg).toBe(true);
+  // a damaged short code and a picture with no code in it
+  expect(await wp.run(async () => { const s = await SAVEIO.short(), a = await SAVEIO.offerAny(s.slice(0, 20) + (s[20] === 'A' ? 'B' : 'A') + s.slice(21)), c = document.createElement('canvas'); c.width = c.height = 64; const b = await SAVEIO.fromImage(c); return [a.error, b.error, document.getElementById('ask').hidden]; })).toEqual(['checksum', 'format', true]);
+});
+test('the page opened by a scanned code takes the save out of its address and offers it', async ({ wp, page }) => {
+  await wp.boot({ we: false }); await wp.sim(0.3);
+  const short = await wp.run(async () => { GAME.S.res.money = 4242; const s = await SAVEIO.short(); GAME.S.res.money = 99; GAME.save(Date.now(), true); return s; });
+  await wp.run(s => { location.hash = '#save=' + s; SAVEIO.fromLink(); return location.hash; }, short); await wp.sim(0.2);
+  await page.waitForFunction(() => !document.getElementById('ask').hidden);
+  expect(await wp.run(() => [location.hash, document.getElementById('ask').innerText.includes('IMPORT THIS SAVE')])).toEqual(['', true]);
+  await page.click('#ask [data-a="y"]'); expect(await wp.run(() => GAME.S.res.money)).toBe(4242);
 });

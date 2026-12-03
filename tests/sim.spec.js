@@ -959,3 +959,24 @@ test('a helicopter at home and idle can be based elsewhere: a free bay that take
   // review 4: a save with a dispatcher priority the game does not know is not valid
   const bad = JSON.parse(JSON.stringify(S)); bad.ops.prio = '<b>x</b>'; expect(SIM.valid(bad)).toBe(false);
 });
+
+test('QR: the maker keeps to the standard\'s known values; whatever it makes, at any size, our reader reads back', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'qr.js'), 'utf8'), QR = vm.runInNewContext(src + '\n;QR', { unescape, encodeURIComponent, decodeURIComponent, escape });
+  // the standard's tables: data codewords at level L, the format words, capacities
+  expect([1, 2, 5, 7, 10, 20, 27, 40].map(v => QR.dataLen(v))).toEqual([19, 34, 108, 156, 274, 861, 1468, 2956]);
+  expect([0, 1, 2, 3, 4, 5, 6, 7].map(k => QR.format(k).toString(2).padStart(15, '0'))).toEqual(['111011111000100', '111001011110011', '111110110101010', '111100010011101', '110011000101111', '110001100011000', '110110001000001', '110100101110110']);
+  expect(QR.mul(0x80, 2), 'GF(256) of the code: x^8 = x^4 + x^3 + x^2 + 1').toBe(0x1d); expect(QR.ecc([0], 7)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  expect(QR.ecc([1], 7), 'the generator of the standard for seven error correction codewords').toEqual([127, 122, 154, 164, 11, 68, 117]);
+  // "HELLO WORLD"-sized and up: sizes, the fixed patterns, a round trip through pixels at several scales
+  const q1 = QR.make('MOTHERBASE'); expect([q1.v, q1.n, q1.m.length]).toEqual([1, 21, 441]);
+  const finder = (q, x0, y0) => { let s = ''; for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) s += q.m[(y0 + y) * q.n + x0 + x]; return s; }, F = '1111111' + '1000001' + '1011101' + '1011101' + '1011101' + '1000001' + '1111111';
+  expect([finder(q1, 0, 0), finder(q1, 14, 0), finder(q1, 0, 14)]).toEqual([F, F, F]); expect(q1.m[13 * 21 + 8], 'the dark module').toBe(1);
+  const img = (q, px, pad) => { const w = (q.n + pad * 2) * px, a = new Uint8Array(w * w * 4).fill(255); for (let y = 0; y < q.n; y++) for (let x = 0; x < q.n; x++) if (q.m[y * q.n + x]) for (let dy = 0; dy < px; dy++) for (let dx = 0; dx < px; dx++) { const i = (((y + pad) * px + dy) * w + (x + pad) * px + dx) * 4; a[i] = a[i + 1] = a[i + 2] = 0; } return [a, w]; };
+  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296, text = n => { let s = 'https://wladbelsky.github.io/MotherBase/#save=MB2.'; while (s.length < n) s += 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[Math.floor(rnd() * 64)]; return s.slice(0, n); };
+  const seen = new Set();
+  for (const n of [51, 60, 120, 300, 700, 1200, 1900, 2500, 2953]) { const t = text(n), q = QR.make(t); expect(q, 'fits: ' + n).toBeTruthy(); seen.add(q.v);
+    for (const px of n > 1500 ? [3] : [2, 5]) { const [a, w] = img(q, px, 4); expect(QR.read(a, w, w), `read back: ${n} bytes, version ${q.v}, ${px} px`).toBe(t); } }
+  expect(seen.size).toBeGreaterThanOrEqual(8); expect(Math.max(...seen)).toBe(40); expect(QR.make(text(2954)), 'one byte too many').toBe(null);
+  expect(QR.make('Привет, 基地')).toBeTruthy(); { const q = QR.make('Привет, 基地'), [a, w] = img(q, 4, 4); expect(QR.read(a, w, w)).toBe('Привет, 基地'); }
+  expect(QR.read(new Uint8Array(40 * 40 * 4).fill(255), 40, 40), 'a blank picture').toBe(null);
+});

@@ -262,3 +262,12 @@ test('repair kit', async ({ wp }) => {
   await wp.run(() => { const S = GAME.S, h = S.helis[0]; S.ops.auto = false; h.st = 'repair'; h.t = 300; CFG.zoom = 420; updateCamera(); }); await wp.sim(1);
   await wp.snap('test-results/repair-kit.jpg');
 });
+
+// a save as a QR code: the picture itself, for a real scanner to try
+test('qr sample', async ({ wp }) => {
+  await wp.boot({ we: false, query: '?hour=13' }); await wp.sim(0.3);
+  const r = await wp.run(async () => { const q = await SAVEIO.qr(), b = document.getElementById('qrbox'); return { n: q.n, v: q.v, len: (await SAVEIO.short()).length, url: b.querySelector('canvas').toDataURL('image/png') }; });
+  console.log('qr', r.n, r.v, r.len);
+  require('fs').writeFileSync('test-results/qr-sample.png', Buffer.from(r.url.split(',')[1], 'base64'));
+  await wp.snap('test-results/qr-shown.jpg');
+});

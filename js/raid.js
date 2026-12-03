@@ -198,12 +198,19 @@ const RAID = {
     this.decide(r); RADIO.say(`Raid alert — ${this.size} contacts inbound.` + (GAME.S.raid.mode === 'losses' ? ' Flights go out hot.' : ''));
     for (let k = 0; k < this.size; k++) this.spawn(k === 0 && !r.repelled);
   },
+  /* the music back after a quiet passage, the next wave not yet due (the user, 2026-12-03: half a song in, the raid
+     was over and nobody came): the fight is taken up again at once, with nothing decided and no sirens */
+  resume() {
+    this.phase = 'wave'; this.quiet = 0; this.list.length = 0; this.base = rand(0, TAU); this.k = 0; this.reT = 4;
+    this.plan = { ok: true, repelled: true, n: this.lastN, told: true }; this.pend = null; this.t = RAID_LEN; this.fired = false; this.calmed = true; this.next = this.cool; this.size = Math.min(this.pool.length, this.lastN * RAID_MANY);
+    for (let k = 0; k < this.size; k++) this.spawn(false);
+  },
   /* a wave decided by the game: its plan, the loss it may bring (veiled until it is seen to land), the clock from here */
   decide(r) {
     GAME.cmd('raidAlert', true);
     this.plan = r; this.pend = r.loss || null; if (this.pend) GAME.sync();
     this.t = 0; this.fired = false; this.calmed = false; this.tB = rand(16, 26); this.next = rand(RAID_NEXT[0], RAID_NEXT[1]); this.stats.waves++;
-    this.size = Math.min(this.pool.length, r.n * RAID_MANY);
+    this.size = Math.min(this.pool.length, r.n * RAID_MANY); this.lastN = r.n;
   },
   /* the next wave of a raid still going on: decided like the first; the one that gets through is a raider just come */
   rewave() {
@@ -241,7 +248,7 @@ const RAID = {
     this.cool = Math.max(0, this.cool - dt);
     if (this.phase === 'calm') {
       if (!armed) this.wait = -1;
-      else { if (this.wait < 0) this.wait = rand(RAID_FIRST[0], RAID_FIRST[1]); if ((this.wait -= dt) <= 0 && this.cool <= 0) this.start(); }
+      else { if (this.wait < 0) this.wait = this.cool > 0 && this.lastN ? rand(2, 5) : rand(RAID_FIRST[0], RAID_FIRST[1]); if ((this.wait -= dt) <= 0) { if (this.cool <= 0) this.start(); else if (this.lastN) this.resume(); } }
     } else this.wave(dt, armed);
     this.fly(dt);
   },
@@ -285,7 +292,7 @@ const RAID = {
   end() {
     for (const e of this.list) if (e.st !== 'off') this.drop(e);
     if (this.plan && (this.plan.repelled || !this.fired)) this.tell();
-    this.list.length = 0; this.reveal(); this.plan = null; this.phase = 'calm'; this.wait = -1; this.cool = Math.max(30, this.next || 0);   // the next decided wave no sooner than it was due, however the music stops and starts
+    this.list.length = 0; this.reveal(); this.plan = null; this.phase = 'calm'; this.wait = -1; this.cool = Math.max(0, this.next || 0);   // the next decided wave no sooner than it was due, however the music stops and starts
     GAME.cmd('raidAlert', false);
   },
   /* how the wave went, once that has been seen */

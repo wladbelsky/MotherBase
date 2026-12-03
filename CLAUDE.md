@@ -196,8 +196,9 @@ resize re-clamps the zoom; a stock mark still waiting belongs to its game and is
   opens the page, which takes the save out of the address and offers it (`fromLink`). A base whose short code is
   over `QR.MAX` 2953 bytes is told to use a file. Back in: IMPORT FROM A QR IMAGE (a saved image or a screenshot;
   `QR.read`, or `BarcodeDetector` where the browser has it), and in Wallpaper Engine the file property `saveqr`
-  (`qrProp`: **not known to work there** — a local picture may not be readable by the page). **No real scanner
-  has read these codes yet**: the tests hold the maker to the standard's known values and to our own reader;
+  (`qrProp`: **not known to work there** — a local picture may not be readable by the page). **The first codes no phone read** (the user, 2026-12-03): the alignment patterns stood in the wrong places from
+  version 7 up (`QR.align`: fixed, held to the standard's table by the tests) — our own reader shared the mistake
+  and read them. **Whether a phone reads them now is not yet known**;
 - everything about Wallpaper Engine itself is unverified: shared storage between monitors, mouse drags, a real GPU
   with a large base, real music;
 - balance is by eye throughout (prices, thresholds, the ship, the rating, the Iron Frame);
@@ -930,7 +931,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=68`.
+  (WE's CEF caches aggressively). Current: `v=69`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

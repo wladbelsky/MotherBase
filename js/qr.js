@@ -31,12 +31,16 @@ const QR = {
     for (let i = 0; i <= shortLen; i++) for (let j = 0; j < nb; j++) if (i !== shortLen - ec || j >= nShort) out.push([j, i]);
     return { out, nb, ec, nShort, shortLen };
   },
+  /* where the alignment patterns' middles lie, along either axis: 6, …, n − 7, evenly but for the first gap (the standard's table E.1,
+     as a formula). It was wrong from version 7 up — (4v + 2a + 1) for (4v + 4) — and no phone read a code our own reader, sharing
+     the layout, read happily (the user, 2026-12-03); the tests hold it to the table now. */
+  align(v) { if (v < 2) return []; const n = v * 4 + 17, na = Math.floor(v / 7) + 2, step = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (na * 2 - 2)) * 2, pos = [6]; for (let p = n - 7; pos.length < na; p -= step) pos.splice(1, 0, p); return pos; },
   /* the patterns every code of a version has: fn[i] 1 where a module is not data, m with them drawn (the format bits left for later) */
   layout(v) {
     const n = v * 4 + 17, m = new Uint8Array(n * n), fn = new Uint8Array(n * n), set = (x, y, d) => { if (x < 0 || y < 0 || x >= n || y >= n) return; m[y * n + x] = d ? 1 : 0; fn[y * n + x] = 1; };
     for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }                                              // timing
     for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)); set(cx + dx, cy + dy, d !== 2 && d !== 4); }   // finders and their margins
-    if (v >= 2) { const na = Math.floor(v / 7) + 2, step = v === 32 ? 26 : Math.ceil((v * 4 + na * 2 + 1) / (na * 2 - 2)) * 2, pos = [6]; for (let p = n - 7; pos.length < na; p -= step) pos.splice(1, 0, p);   // alignment
+    if (v >= 2) { const pos = this.align(v), na = pos.length;   // alignment
       for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) { if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
         for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(pos[i] + dx, pos[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); } }
     for (let i = 0; i < 9; i++) { if (i !== 6) { set(8, i, 0); set(i, 8, 0); } } for (let i = 0; i < 8; i++) { set(n - 1 - i, 8, 0); set(8, n - 1 - i, 0); } set(8, n - 8, 1);   // the format bits' places, the dark module

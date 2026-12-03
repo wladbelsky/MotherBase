@@ -19,3 +19,9 @@ test('the vendored three.js is the version in package.json', () => {
   const v = JSON.parse(read('package.json')).devDependencies.three;
   expect(read('js/three.min.js').slice(0, 200)).toContain('(' + v + ')');
 });
+
+test('every dropdown option of a property fits Wallpaper Engine list: 18 characters at most', () => {
+  const P = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'project.json'), 'utf8')).general.properties, long = [];
+  for (const k in P) for (const o of P[k].options || []) if (o.label.length > 18) long.push(k + ': ' + o.label);
+  expect(long).toEqual([]);
+});

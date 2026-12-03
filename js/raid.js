@@ -254,7 +254,11 @@ const RAID = {
     } else this.wave(dt, armed);
     this.fly(dt);
   },
+  /* the wallpaper stood still for gap s of real time (GAME.back): if the music is found gone on coming back, that
+     time counts as quiet — the raiders turn away at once, or are simply gone after a long while */
+  stood(gap) { if (this.phase === 'wave' && gap > 0) this.lull = { gap, t: 3 }; },
   wave(dt, armed) {
+    if (this.lull) { if (!armed) { this.quiet = (this.quiet || 0) + this.lull.gap; this.lull = null; } else if ((this.lull.t -= dt) <= 0) this.lull = null; }
     this.quiet = armed ? 0 : (this.quiet || 0) + dt;   // the music paused: they do not turn away at once — only after RAID_QUIET s of it (the user, 2026-12-03: a pause ended the raid)
     this.t += dt; const over = this.quiet > RAID_QUIET, hot = this.t < RAID_LEN, guns = this.guns().length > 0 || GUARDS.list.length > 0 || HELIS.list.some(V => V.ph === 'cap' || V.cap);
     for (const e of this.list) {

@@ -856,6 +856,11 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - Settings: the command platform's card (RAIDS: the mode; it shows how often the base holds; with losses on it
   says flights go out quicker), the WE properties `raids`, `audiosensitivity` (applied when changed, as the
   autopilot's), `?raids=`, `?demo=124`.
+- **The wallpaper standing still** (paused under a full-screen window, asleep): the scene's clock stops with it, so
+  on coming back `GAME.back` calls `AUD.stood()` (nothing is known to be playing: the latch lets go in a second
+  unless sound is fed again) and `RAID.stood(gap)` (if the music is then found gone, the real time stood counts as
+  quiet: the raiders turn away at once, or the raid is over after `RAID_QUIET` + 45 s of it). The user, 2026-12-03:
+  music switched off during a pause, the raid went on for a long time. With the music still on the raid carries on.
 - Left out for now: the tempo speeding the sea.
 
 ### Time away, the autopilot (stage 7)
@@ -965,8 +970,10 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - `repo.spec.js` checks the cache-buster, the load order line above and the three.js version.
 
 ## Rules / conventions
+- **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
+  it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=80`.
+  (WE's CEF caches aggressively). Current: `v=81`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

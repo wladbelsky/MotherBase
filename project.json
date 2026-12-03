@@ -240,7 +240,7 @@
 						"value": "assist"
 					},
 					{
-						"label": "Full: flights and building",
+						"label": "Full: and builds",
 						"value": "full"
 					}
 				]
@@ -271,20 +271,20 @@
 			},
 			"raids": {
 				"order": 10,
-				"text": "Music: raids on the base",
+				"text": "Music: raids (for show: nothing is lost)",
 				"type": "combo",
 				"value": "losses",
 				"options": [
 					{
-						"label": "Off (music only stirs the flare)",
+						"label": "Off",
 						"value": "off"
 					},
 					{
-						"label": "For show: nothing is lost",
+						"label": "For show",
 						"value": "cosmetic"
 					},
 					{
-						"label": "With losses (within the daily limit)",
+						"label": "With losses",
 						"value": "losses"
 					}
 				]
@@ -300,7 +300,7 @@
 			},
 			"interface": {
 				"order": 29,
-				"text": "Interface",
+				"text": "Interface (with None set Autopilot to Full)",
 				"type": "combo",
 				"value": "full",
 				"options": [
@@ -313,7 +313,7 @@
 						"value": "radio"
 					},
 					{
-						"label": "None (set Autopilot to Full)",
+						"label": "None",
 						"value": "none"
 					}
 				]

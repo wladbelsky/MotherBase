@@ -47,6 +47,11 @@ const AUD = {
     else if (this.active) this.hold = 0;
     else if ((this.hold += dt) >= HOLD) { this.armed = false; this.hold = 0; }
   },
+  /* The wallpaper stood still (paused under a full-screen window, the PC asleep): the scene's clock stopped with
+     it, so the last sound still counted as just heard and the latch held for seconds after — the user, 2026-12-03:
+     music switched off during the pause, the raid went on. Nothing is known to be playing; music still on is fed
+     again within a moment and keeps the latch, otherwise it lets go in a second. */
+  stood() { this.heard = -99; this.since = -1; if (this.armed) this.hold = HOLD - 1; },
   /* a synthetic beat: kick, snare on the off beats, hats */
   demoFrame(t) {
     const arr = new Array(128).fill(0), beat = 60 / this.demo, ph = t % beat, bi = Math.floor(t / beat);

@@ -54,7 +54,9 @@ const GAME = {
   },
   /* back after standing still: the gap is credited as time away is at a start, with its summary */
   back(now) {
-    const a = SIM.resume(this.S, now); this.away = a;
+    const gap = (now - this.S.lastSeen) / 1000, a = SIM.resume(this.S, now); this.away = a;
+    if (typeof AUD !== 'undefined') AUD.stood();                       // the scene's clock stood too: what was heard before is not music now
+    if (typeof RAID !== 'undefined') RAID.stood(gap);
     const ev = a.events.filter(e => e.type === 'frame').concat(a.credited < AWAY_MIN ? a.events.filter(e => e.type !== 'frame').slice(-AWAY_SAY) : []); if (ev.length) this.note(ev);   // a short gap has no summary: what happened in it goes to the radio as ever; the Iron Frame's coming home is always seen
     if (typeof RAID !== 'undefined' && RAID.phase === 'wave') SIM.raidAlert(this.S, true);   // resume drops the alert (no alert outlives its page); a wave still on the screen keeps it
     this.sync(); this.save(now, true);

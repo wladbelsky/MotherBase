@@ -602,3 +602,20 @@ test('perfReport measures the running wallpaper: frames, their times, what was d
   expect(r.frames).toBeGreaterThan(5); expect(r.frameMs).toBeGreaterThan(0); expect(r.simMs).not.toBeNull(); expect(r.drawCalls).toBeGreaterThan(0); expect(r.platforms).toBe(1);
   expect(await wp.run(() => [PERF.recs.length, typeof perfFlags({})]), 'the record is dropped when done').toEqual([0, 'string']);
 });
+
+test('music switched off while the wallpaper stood still: back from the pause the raid is not carried on', async ({ wp }) => {
+  await wp.boot({ query: '?demo=124&raids=cosmetic' });
+  for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
+  await wp.run(() => { RAID.hurt = () => {}; }); await wp.sim(6);
+  expect(await wp.run(() => [RAID.phase, RAID.list.some(e => e.st === 'in' || e.st === 'orbit')])).toEqual(['wave', true]);
+  /* half a minute under a full-screen window, the music stopped meanwhile: they turn away at once, not 25 s later */
+  await wp.run(() => { AUD.demo = 0; GAME.step(0.05, Date.now() + 30e3); }); await wp.sim(2.5);
+  expect(await wp.run(() => [AUD.armed, RAID.list.filter(e => e.st === 'in' || e.st === 'orbit').length]), 'no music known, nobody coming in').toEqual([false, 0]);
+  await wp.sim(40); expect(await wp.run(() => [RAID.phase, GAME.S.raid.alert])).toEqual(['calm', false]);
+});
+test('a long pause with the music gone: the raid is simply over on coming back', async ({ wp }) => {
+  await wp.boot({ query: '?demo=124&raids=cosmetic' });
+  for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
+  await wp.run(() => { AUD.demo = 0; GAME.step(0.05, Date.now() + 3600e3 * 2); }); await wp.sim(2.5);
+  expect(await wp.run(() => [RAID.phase, GAME.S.raid.alert, RAID.list.length])).toEqual(['calm', false, 0]);
+});

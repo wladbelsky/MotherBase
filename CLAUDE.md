@@ -121,8 +121,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   moment is credited, but says nothing.
 - **A raid outlives a pause** (the user, 2026-12-03): the raiders turn away only after `RAID_QUIET` 20 s without
   the base being armed (on top of the 5 s hold), and `GAME.back` keeps the alert of a wave still on the screen.
-- **A derrick's hoist works** (the user, 2026-12-03): the travelling block and top drive ride down slowly with the
-  pipe and come back up fast (`derrick`: dynamic nodes `hoist` → `hline` / `hblock`; `P.hoists`, `DRILL` in
+- **A derrick's hoist works** (the user, 2026-12-03): the travelling block and top drive are hauled up slowly and
+  come down as if falling, gathering speed (`derrick`: dynamic nodes `hoist` → `hline` / `hblock`; `P.hoists`, `DRILL` in
   `js/main.js`) — on the rigs and on the command platform's small well; still while the platform is being built or
   knocked out.
 - **The stacks on a storage deck follow the store** (`stockYard`: dynamic nodes `stock`; `updatePlatform` shows as
@@ -964,7 +964,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=77`.
+  (WE's CEF caches aggressively). Current: `v=78`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

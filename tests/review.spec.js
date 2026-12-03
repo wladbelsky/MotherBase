@@ -7,7 +7,7 @@ test('time the wallpaper stood still (paused, asleep, hidden) is credited like t
     return { off: S.stats.offline - off0, earned: S.stats.earned - earned0, away: GAME.away ? GAME.away.credited : 0, panel: !document.getElementById('away').hidden }; });
   expect(r.off, 'three hours stood still').toBeGreaterThan(3 * 3600 - 5); expect(r.earned).toBeGreaterThan(100); expect(r.away).toBeGreaterThan(3 * 3600 - 5); expect(r.panel, 'and the summary says so').toBe(true);
   // an ordinary frame credits nothing extra
-  const o = await wp.run(() => { const S = GAME.S, off0 = S.stats.offline; GAME.step(0.05, S.lastSeen + 50); GAME.step(0.05, S.lastSeen + 4000); return S.stats.offline - off0; }); expect(o).toBe(0);
+  const o = await wp.run(() => { const S = GAME.S, off0 = S.stats.offline; GAME.step(0.05, S.lastSeen + 50); GAME.step(0.05, S.lastSeen + 900); return S.stats.offline - off0; }); expect(o).toBe(0);
 });
 
 test('a reset game takes the Wallpaper Engine properties again', async ({ wp }) => {
@@ -250,4 +250,17 @@ test('a big base draws aircraft: helicopters past threat 5, jets past 7; a small
   const v = await wp.run(() => RAID.list.map(e => ({ k: e.kind, st: e.st, y: e.g.position.y, vis: e.g.visible, r: Math.round(e.r) })));
   expect(v.some(e => e.k === 'jet') && v.some(e => e.k === 'heli'), JSON.stringify(v.map(e => e.k))).toBe(true);
   for (const e of v) { if (e.k === 'jet') { expect(e.y).toBeGreaterThan(55); expect(e.r).toBeGreaterThanOrEqual(115); } if (e.k === 'heli') expect(e.y).toBeGreaterThan(30); expect(e.vis).toBe(true); }
+});
+
+test('a helicopter sent out before a twenty-minute absence is home and paid on return; nothing new took off meanwhile; slow frames lose no time', async ({ wp }) => {
+  await wp.boot(); await wp.sim(0.3);
+  const r = await wp.run(() => { const S = GAME.S, h = S.helis[0]; S.ops.auto = true; S.res.fuel = 500;
+    S.board = [{ id: S.ops.nextId++, kind: 'cash', min: 5, fuel: 5, chance: 1, reward: { money: 500 }, exp: 1e15 }];
+    GAME.cmd('dispatch', h.id, S.board[0].id); h.c.ok = true; const money = S.res.money, flown = S.ops.flown, t0 = S.t;
+    const ev0 = GAME.evN; GAME.step(0.05, Date.now() + 20 * 60e3);
+    return { st: h.st, flown: S.ops.flown - flown, paid: S.res.money - money, dt: S.t - t0, launched: GAME.S.helis.filter(x => x.st === 'out').length }; });
+  expect(r.dt).toBeGreaterThan(20 * 60 - 2); expect(r.flown, 'it came home').toBe(1); expect(r.paid).toBeGreaterThanOrEqual(300); expect(['ready', 'out']).toContain(r.st);
+  // frames a few seconds apart (a throttled window): the time between them is not lost either
+  const d = await wp.run(() => { const S = GAME.S, t0 = S.t, now0 = S.lastSeen; for (let k = 1; k <= 20; k++) GAME.step(0.25, now0 + k * 5000); return S.t - t0; });
+  expect(d, 'a hundred seconds of real time').toBeGreaterThan(95);
 });

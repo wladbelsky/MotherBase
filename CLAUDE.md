@@ -59,7 +59,7 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 **The first code review** (2026-12-03, the whole code; `tests/review.spec.js` and the `review:` tests in
 `tests/sim.spec.js` hold each finding, every one of them failing before its fix):
 - time the wallpaper stood still (WE paused, the PC asleep, a hidden tab) is credited as time away: `GAME.step` sees
-  `now − lastSeen` over `STALL` 10 s and calls `GAME.back` (`SIM.resume`, the summary);
+  `now − lastSeen` over `STALL` 1.5 s (a throttled window's frames, seconds apart, lost the time between them) and calls `GAME.back` (`SIM.resume`, the summary);
 - a game just made (a first start, a reset) takes every WE property (`GAME.applyProps(true)`), whatever `mb.prop.*`
   remembers; RESET on a follower is sent to the leader (`@reset` in `mb.cmd`) and says so;
 - **clicks are taken on the container** (`UI.press`: the same `data-*` under the pointer at mouse down and at mouse
@@ -815,7 +815,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=43`.
+  (WE's CEF caches aggressively). Current: `v=44`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

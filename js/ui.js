@@ -36,7 +36,7 @@ const WEB_SET = [
   ['demo', 'TEST MUSIC (A BEAT)', [0, 124], () => AUD.demo ? 124 : 0, onOff]
 ];
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
-const AWAY_MIN = 60, AWAY_SHOW = 40, AWAY_IDLE = 300;   // time away worth a summary (s); how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
+const AWAY_MIN = 600, AWAY_SHOW = 40, AWAY_IDLE = 300;   // time away worth a summary (s); how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
 const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
 /* the raids' line on the command platform's card: the mode, the day's limit, how the base stands */
 const RAID_NOTE = { off: 'Music brings no raids; it only stirs the flare.', cosmetic: 'Raids for show: nothing is ever lost.', losses: 'Raids can knock out a module or a helicopter. Under a raid flights go out a quarter quicker.' };

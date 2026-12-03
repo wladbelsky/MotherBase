@@ -7,7 +7,7 @@ test('silence brings nothing; five seconds of music arm the base and a wave come
   await wp.boot({ query: '?raids=cosmetic' });
   await wp.sim(40);
   expect(await state(wp)).toMatchObject({ armed: false, phase: 'calm', n: 0, alert: false, waves: 0 });
-  expect(await wp.run(() => RAID.pool.length), 'the raiders are built once').toBe(12);
+  expect(await wp.run(() => RAID.pool.length), 'the raiders are built once').toBe(16);
   await wp.run(() => { AUD.demo = 124; }); await wp.sim(4);
   expect((await state(wp)).armed, 'a short sound does not arm').toBe(false);
   await wp.sim(1.5); expect((await state(wp)).armed).toBe(true);

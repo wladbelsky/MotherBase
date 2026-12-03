@@ -13,8 +13,11 @@ const RAID_FIRST = [8, 15], RAID_NEXT = [240, 480], RAID_LEN = 52, RAID_QUIET = 
 const RAIDERS = {
   boat:  { speed: 17, y: 0,  hp: 5, ring: [66, 96],  n: 6 },
   drone: { speed: 30, y: 44, hp: 2, ring: [52, 80],  n: 4 },
-  heli:  { speed: 22, y: 36, hp: 6, ring: [78, 108], n: 2 }
+  heli:  { speed: 22, y: 36, hp: 6, ring: [78, 108], n: 3 },
+  jet:   { speed: 46, y: 62, hp: 4, ring: [115, 150], n: 3 }   // a strike aircraft: fast, high, wide round the base (a big base draws them)
 };
+/* which raider the k-th of a wave is, at threat th: boats always; drones past 3, helicopters past 5, jets past 7 */
+const raiderKind = (k, th) => th > 7 && k % 4 === 1 ? 'jet' : th > 5 && k % 4 === 3 ? 'heli' : th > 3 && k % 3 === 2 ? 'drone' : 'boat';
 function raidBoat(P) {
   P = P || RAID_PAINT; const g = new THREE.Group(), b = node(g, 'hull');
   prism(b, [[-5.5, -1.6], [3, -1.6], [6.2, 0], [3, 1.6], [-5.5, 1.6]], 0.15, 1.3, P.C); box(b, 8.4, 0.16, 3.3, P.T, -1.2, 1.38, 0);
@@ -26,6 +29,14 @@ function raidDrone(P) {
   P = P || RAID_PAINT; const g = new THREE.Group(), b = node(g, 'body');
   prism(b, [[2.4, 0], [-1.7, -2.9], [-1.0, 0], [-1.7, 2.9]], -0.1, 0.2, P.C); taper(b, 3.4, 0.5, 0.6, P.C2, 0.2, 0.2, 0, 0.8, 0.6);
   hSlab(b, [[-0.9, 0.3], [-1.7, 0.3], [-1.9, 1.1], [-1.5, 1.1]], 0.08, P.T); cyl(b, 0.22, 0.22, 0.1, 8, PAL.black, -1.75, 0.25, 0).rotation.z = Math.PI / 2;
+  return modelDone(g);
+}
+function raidJet(P) {
+  P = P || RAID_PAINT; const g = new THREE.Group(), b = node(g, 'body');
+  taper(b, 11, 1.3, 1.5, P.C, 0, 0.9, 0, 0.55, 0.5, 1.2); box(b, 2.2, 0.5, 0.9, PAL.glass, 2.2, 1.75, 0);                                  // the fuselage, the canopy
+  prism(b, [[1.5, 0], [-3.4, -5.6], [-4.6, -5.6], [-2.6, 0], [-4.6, 5.6], [-3.4, 5.6]], 0.75, 0.22, P.C2);                               // swept wings
+  prism(b, [[-4.2, 0], [-6.0, -2.4], [-6.6, -2.4], [-5.6, 0], [-6.6, 2.4], [-6.0, 2.4]], 0.95, 0.16, P.C2);                             // the tailplane
+  hSlab(b, [[-3.9, 1.3], [-5.6, 1.3], [-6.2, 3.6], [-5.4, 3.6]], 0.14, P.T); cyl(b, 0.5, 0.42, 0.5, 10, PAL.black, -5.7, 0.9, 0).rotation.z = Math.PI / 2;   // the fin, the nozzle
   return modelDone(g);
 }
 const _rp = new V3(), _rq = new V3(), _rv = new V3();
@@ -126,7 +137,7 @@ const RAID = {
   init() {
     if (!GAME.on) return;
     for (const kind in RAIDERS) for (let k = 0; k < RAIDERS[kind].n; k++) {
-      const g = kind === 'boat' ? raidBoat() : kind === 'drone' ? raidDrone() : buildHeli('attack', RAID_PAINT); g.visible = false; scene.add(g);
+      const g = kind === 'boat' ? raidBoat() : kind === 'drone' ? raidDrone() : kind === 'jet' ? raidJet() : buildHeli('attack', RAID_PAINT); g.visible = false; scene.add(g);
       const e = { kind, g, st: 'off', rot: [], disc: [] };
       if (kind === 'heli') g.traverse(o => { if (/^rotor/.test(o.name)) e.rot.push(o); else if (/^disc/.test(o.name)) o.visible = true; else if (/^blades/.test(o.name)) o.visible = false; });
       this.pool.push(e);
@@ -149,7 +160,7 @@ const RAID = {
     this.plan = r; this.pend = r.loss || null; if (this.pend) GAME.sync();   // veiled until it is seen to land
     this.phase = 'wave'; this.t = 0; this.quiet = 0; this.fired = false; this.tB = rand(16, 26); this.stats.waves++;
     const near = PLATFORMS.filter(P => P.stage == null).sort((a, b) => a.group.position.distanceToSquared(CAM_TGT) - b.group.position.distanceToSquared(CAM_TGT)).slice(0, 4);
-    const th = SIM.threat(GAME.S), want = k => k % 4 === 3 && th > 5 ? 'heli' : k % 3 === 2 && th > 3 ? 'drone' : 'boat', base = rand(0, TAU);
+    const th = SIM.threat(GAME.S), want = k => raiderKind(k, th), base = rand(0, TAU);
     this.list.length = 0;
     for (let k = 0; k < r.n; k++) {
       const e = this.pool.find(e => e.st === 'off' && e.kind === want(k)) || this.pool.find(e => e.st === 'off'); if (!e) break;
@@ -170,6 +181,7 @@ const RAID = {
     const x = c.x + Math.cos(e.a) * e.r, z = c.z + Math.sin(e.a) * e.r, y = S.y ? S.y + 3 * Math.sin(e.t * 0.9 + e.a) : waveH(x, z) * 0.8;
     g.position.set(x, y, z);
     if (dt > 0) { const dx = x - _rq.x, dz = z - _rq.z; if (dx * dx + dz * dz > 1e-6) g.rotation.y += angleWrap(Math.atan2(-dz, dx) - g.rotation.y) * Math.min(1, dt * 5); }
+    if (e.kind === 'jet') g.rotation.x = e.dir * (e.st === 'orbit' ? 0.55 : 0.15);   // banked into its turn
   },
   update(dt) {
     if (!this.on) return;

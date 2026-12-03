@@ -237,3 +237,17 @@ test('the stacks on a storage deck follow the store; a working refinery smokes',
   await wp.run(() => { PLATFORMS.find(p => p.key === 'refinery').down = true; SIM.at(GAME.S, 0, 1).down = true; FX.smoke.items.forEach(it => { it.on = false; }); }); await wp.sim(1);
   expect(await wp.run(() => { const P = PLATFORMS.find(p => p.key === 'refinery'), c = P.chimneys[0]; return FX.smoke.items.filter(it => it.on && it.s0 === 1.8).length; }), 'no stack smoke from one knocked out').toBe(0);
 });
+
+test('a big base draws aircraft: helicopters past threat 5, jets past 7; a small one sees boats only', async ({ wp }) => {
+  await wp.boot({ query: '?demo=124&raids=cosmetic' });
+  expect(await wp.run(() => [0, 1, 2, 3, 4, 5, 6, 7].map(k => raiderKind(k, 2)))).toEqual(Array(8).fill('boat'));
+  expect(await wp.run(() => [...new Set([0, 1, 2, 3, 4, 5, 6, 7].map(k => raiderKind(k, 4)))].sort())).toEqual(['boat', 'drone']);
+  expect(await wp.run(() => [...new Set([0, 1, 2, 3, 4, 5, 6, 7].map(k => raiderKind(k, 8)))].sort())).toEqual(['boat', 'drone', 'heli', 'jet']);
+  await wp.run(() => { GAME.S.stats.spent = 2e6; RAID.hurt = () => {}; RAID.cool = 0; RAID.wait = 0.1; });
+  for (let k = 0; k < 30 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
+  expect(await wp.run(() => SIM.threat(GAME.S))).toBeGreaterThan(7);
+  await wp.sim(25);
+  const v = await wp.run(() => RAID.list.map(e => ({ k: e.kind, st: e.st, y: e.g.position.y, vis: e.g.visible, r: Math.round(e.r) })));
+  expect(v.some(e => e.k === 'jet') && v.some(e => e.k === 'heli'), JSON.stringify(v.map(e => e.k))).toBe(true);
+  for (const e of v) { if (e.k === 'jet') { expect(e.y).toBeGreaterThan(55); expect(e.r).toBeGreaterThanOrEqual(115); } if (e.k === 'heli') expect(e.y).toBeGreaterThan(30); expect(e.vis).toBe(true); }
+});

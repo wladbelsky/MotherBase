@@ -7,7 +7,8 @@
    Looks only: nothing here changes a number of the game. The view is js/paint.js.
    A scheme: `pal` — values for the paint roles of the kit's PAL (leg, white, sand, olive, orange, green…); a
    helicopter scheme: C / C2 / T for every type ('stock' keeps each type's own). A camouflage: a `style` (blotch,
-   splinter, stripes, dazzle, digital, weather), three colours, a scale; `sw` are the swatch's colours in the card. */
+   splinter, stripes, dazzle, digital, weather, wave, spots, mist, bands, leopard), two tones, a scale — no colours
+   of its own; `sw` are a scheme's swatch colours in the card (a camouflage's are worked out: camoTones). */
 const LOOK_SLOTS = ['base', 'heli', 'camo', 'camoH', 'frame'];
 const LOOKS = {
   base: {
@@ -38,16 +39,20 @@ const LOOKS = {
     sky:    { name: 'Sky blue', price: 8000, C: 0x7fa6c4, C2: 0x6890ae, T: 0xf2f2ee, sw: [0x7fa6c4, 0x6890ae, 0xf2f2ee] },
     parade: { name: 'Parade', need: { rating: 500 }, C: 0x1f3a5c, C2: 0xf2f2ee, T: 0xc9a23a, sw: [0x1f3a5c, 0xf2f2ee, 0xc9a23a] },
     salvor: { name: 'Salvor', special: true, C: 0x2a8f7a, C2: 0xe8dccb, T: 0xff5a1f, sw: [0x2a8f7a, 0xe8dccb, 0xff5a1f] },
+    pink:   { name: 'Flamingo', price: 25000, C: 0xf08db8, C2: 0xd9689a, T: 0xf7f2ee, sw: [0xf08db8, 0xd9689a, 0xf7f2ee] },
     ivory:  { name: 'Ivory', price: 40000, C: 0xe8dccb, C2: 0x6b2a2a, T: 0xc9a23a, sw: [0xe8dccb, 0x6b2a2a, 0xc9a23a] }
   },
+  /* a camouflage is a pattern only (the user, 2026-12-03): its colours are the paint's own under it — `tone` [how
+     dark the second tone is against the paint (a factor), how far the third goes towards white]. So every scheme has
+     every camouflage in its own colours. Keys are kept in saves: never renamed, only restyled. */
   camo: {
     none:      { name: 'Plain', free: true, sw: [] },
-    sea:       { name: 'Sea blotch', need: { platforms: 8 }, style: 'blotch', cols: [0x4f6272, 0x6f8292, 0x35465a], scale: 0.11, sw: [0x4f6272, 0x6f8292, 0x35465a] },
-    weathered: { name: 'Weathered', need: { days: 3 }, style: 'weather', cols: [0x80503a, 0x3b4046, 0x80503a], scale: 0.2, sw: [0xb9ae8c, 0x80503a, 0x3b4046] },
-    splinter:  { name: 'Splinter', need: { flown: 100 }, style: 'splinter', cols: [0x7b8288, 0x4a5158, 0xb0b6ba], scale: 0.1, sw: [0x7b8288, 0x4a5158, 0xb0b6ba] },
-    dazzle:    { name: 'Dazzle', need: { repelled: 10 }, style: 'dazzle', cols: [0x1b1d20, 0xe6e8e4, 0x6f8292], scale: 0.09, sw: [0x1b1d20, 0xe6e8e4, 0x6f8292] },
-    ironwork:  { name: 'Ironwork', special: true, style: 'digital', cols: [0x5a5550, 0x2f2c2a, 0x8a5a3a], scale: 0.42, sw: [0x5a5550, 0x2f2c2a, 0x8a5a3a] },
-    tiger:     { name: 'Tiger', price: 30000, style: 'stripes', cols: [0xb9a171, 0x4c3f2a, 0x8a7a52], scale: 0.14, sw: [0xb9a171, 0x4c3f2a, 0x8a7a52] }
+    sea:       { name: 'Blotch', need: { platforms: 8 }, style: 'blotch', tone: [0.62, 0.3], scale: 0.11, sw: [] },
+    weathered: { name: 'Weathered', need: { days: 3 }, style: 'weather', tone: [0.7, 0], scale: 0.2, sw: [] },
+    splinter:  { name: 'Splinter', need: { flown: 100 }, style: 'splinter', tone: [0.6, 0.4], scale: 0.1, sw: [] },
+    dazzle:    { name: 'Dazzle', need: { repelled: 10 }, style: 'dazzle', tone: [0.22, 0.75], scale: 0.09, sw: [] },
+    ironwork:  { name: 'Ironwork', special: true, style: 'digital', tone: [0.5, 0.25], scale: 0.42, sw: [] },
+    tiger:     { name: 'Tiger', price: 30000, style: 'stripes', tone: [0.4, 0.2], scale: 0.14, sw: [] }
   },
   /* the Iron Frame's skins (hull, shade, frame, glow over FRAME_PAL). They are not shown, and cannot be chosen, until
      the machine is at the base (the user, 2026-12-03: no spoilers in the menu) */
@@ -61,18 +66,24 @@ const LOOKS = {
   },
   camoH: {
     none:     { name: 'Plain', free: true, sw: [] },
-    blotch:   { name: 'Woodland', need: { flown: 20 }, style: 'blotch', cols: [0x55604a, 0x3a4334, 0x7a7f5c], scale: 0.55, sw: [0x55604a, 0x3a4334, 0x7a7f5c] },
-    splinter: { name: 'Splinter', price: 12000, style: 'splinter', cols: [0x6a737b, 0x3f474e, 0x9aa3ab], scale: 0.5, sw: [0x6a737b, 0x3f474e, 0x9aa3ab] },
-    dazzle:   { name: 'Dazzle', need: { repelled: 15 }, style: 'dazzle', cols: [0x1b1d20, 0xe6e8e4, 0x5f6b78], scale: 0.45, sw: [0x1b1d20, 0xe6e8e4, 0x5f6b78] },
-    tiger:    { name: 'Tiger', need: { flown: 60 }, style: 'stripes', cols: [0xc79a3a, 0x1b1d20, 0x8a6a22], scale: 0.7, sw: [0xc79a3a, 0x1b1d20, 0x8a6a22] },
-    weathered: { name: 'Weathered', need: { flown: 40 }, style: 'weather', cols: [0x80503a, 0x3b4046, 0x80503a], scale: 1.1, sw: [0xb9ae8c, 0x80503a, 0x3b4046] },
-    sea:      { name: 'Sea blotch', need: { repelled: 8 }, style: 'blotch', cols: [0x4f6272, 0x35465a, 0x7f93a3], scale: 0.55, sw: [0x4f6272, 0x35465a, 0x7f93a3] },
-    desert:   { name: 'Desert', need: { platforms: 14 }, style: 'blotch', cols: [0xc4a878, 0x8a6a42, 0xd9cba6], scale: 0.5, sw: [0xc4a878, 0x8a6a42, 0xd9cba6] },
-    digital:  { name: 'Digital', need: { days: 4 }, style: 'digital', cols: [0x6f7a66, 0x3d463a, 0xa3a88c], scale: 2.2, sw: [0x6f7a66, 0x3d463a, 0xa3a88c] },
-    ghost:    { name: 'Ghost', special: true, style: 'blotch', cols: [0xdfe4e6, 0xb9c3c9, 0xf4f6f6], scale: 0.7, sw: [0xdfe4e6, 0xb9c3c9, 0xf4f6f6] },
-    zebra:    { name: 'Zebra', price: 18000, style: 'stripes', cols: [0xe6e8e4, 0x1b1d20, 0xe6e8e4], scale: 0.8, sw: [0xe6e8e4, 0x1b1d20, 0xe6e8e4] }
+    blotch:   { name: 'Blotch', need: { flown: 20 }, style: 'blotch', tone: [0.62, 0.3], scale: 0.55, sw: [] },
+    splinter: { name: 'Splinter', price: 12000, style: 'splinter', tone: [0.6, 0.4], scale: 0.5, sw: [] },
+    dazzle:   { name: 'Dazzle', need: { repelled: 15 }, style: 'dazzle', tone: [0.22, 0.75], scale: 0.45, sw: [] },
+    tiger:    { name: 'Tiger', need: { flown: 60 }, style: 'stripes', tone: [0.35, 0.2], scale: 0.7, sw: [] },
+    weathered: { name: 'Weathered', need: { flown: 40 }, style: 'weather', tone: [0.7, 0], scale: 1.1, sw: [] },
+    sea:      { name: 'Waves', need: { repelled: 8 }, style: 'wave', tone: [0.65, 0.4], scale: 0.6, sw: [] },          // was a second blotch in sea colours
+    desert:   { name: 'Pebble', need: { platforms: 14 }, style: 'spots', tone: [0.55, 0.35], scale: 1.5, sw: [] },      // was a third blotch
+    digital:  { name: 'Digital', need: { days: 4 }, style: 'digital', tone: [0.55, 0.3], scale: 2.2, sw: [] },
+    ghost:    { name: 'Ghost', special: true, style: 'mist', tone: [0.8, 0.6], scale: 0.5, sw: [] },                    // was a pale blotch: now a soft mist over any paint
+    zebra:    { name: 'Bands', price: 18000, style: 'bands', tone: [0.3, 0.7], scale: 0.42, sw: [] },                   // was Tiger's stripes in black and white
+    leopard:  { name: 'Leopard', price: 25000, style: 'leopard', tone: [0.3, 0.45], scale: 0.9, sw: [] }
   }
 };
+/* a camouflage's three tones over a paint colour (hex): what the card's swatch shows, as the shader mixes them */
+function camoTones(L, hex) {
+  const t = L.tone || [0.6, 0.35], ch = k => (hex >> k) & 255, mk = f => (f(ch(16)) << 16) | (f(ch(8)) << 8) | f(ch(0));
+  return [hex, L.style === 'weather' ? 0x80503a : mk(v => Math.round(v * t[0])), L.style === 'weather' ? mk(v => Math.round(v * t[0])) : mk(v => Math.round(v + (255 - v) * t[1]))];
+}
 const LOOK_NEED = { platforms: n => `${n} platforms standing`, flown: n => `${n} contracts flown`, repelled: n => `${n} raids held off`, days: n => `${n} ${n === 1 ? 'day' : 'days'} of running`, rating: n => `base rating ${n}` };
 
 Object.assign(SIM, {

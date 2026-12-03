@@ -677,6 +677,15 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   rotors and the raiders are not paint. Styles: `blotch`, `splinter`, `stripes`, `dazzle`, `digital`, `weather` (the paint
   faded and streaked with rust, the only one that keeps the scheme's colours). `CAMO.set` rebuilds the node:
   those few materials compile again, once.
+- **A camouflage has no colours of its own** (the user, 2026-12-03): it is a pattern over the paint under it — the
+  vertex colour, a darker and a paler tone of it (`tone` in `LOOKS`, `CAMO.node`), so every scheme wears every
+  camouflage in its own colours; the card's swatch is `camoTones` over the scheme in use. What had differed only
+  in colour became patterns of their own (the keys are kept for the saves): helicopters' `sea` → Waves (`wave`),
+  `desert` → Pebble (`spots`), `ghost` → a soft mist (`mist`), `zebra` → Bands (`bands`); new for money: the
+  **Flamingo** scheme (pink) and **Leopard** (`leopard`). Weathered keeps its rust.
+- **On a phone** the PAINT card shows the schemes or the camouflage, one list at a time, two swatches a row
+  (`c.part`), and the CREW card's roster loses rows until the card fits between the bar and the buttons (`c.cut`,
+  `UI.room`).
 - **A new scheme or camouflage is an entry in `LOOKS`** (a new style: a branch in `CAMO.node`'s `pattern`).
 - The PAINT card (the PAINT button): BASE / HELICOPTERS, swatches four to a row on a wider card (`#card.wide`), a locked one says what it asks
   for and how far along it is, one with a price is bought with a click.
@@ -841,7 +850,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=52`.
+  (WE's CEF caches aggressively). Current: `v=53`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

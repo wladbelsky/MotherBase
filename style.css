@@ -151,5 +151,5 @@ body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
   #btns { left: 6px; right: 6px; gap: 6px; }
   #btns button { flex: 1 1 0; min-width: 0; padding-left: .3em; padding-right: .3em; letter-spacing: .06em; }
   #view { right: 6px; bottom: 112px; } body.web #view { bottom: 54px; }
-  #card { max-width: calc(100vw - 12px); }
+  #card { max-width: calc(100vw - 12px); } #card.wide { width: calc(100vw - 12px); } #card.wide .sws { grid-template-columns: 1fr 1fr; }
 }

@@ -315,3 +315,20 @@ test('fingers: a pinch is the game zoom, one finger drags nothing on a small bas
   const b = await wp.run(() => { const q = id => document.getElementById(id).getBoundingClientRect(); return { h: innerHeight, btns: q('btns'), view: q('view'), radio: q('radio') }; });
   expect(b.h - b.btns.bottom).toBeLessThan(14); expect(b.h - b.view.bottom).toBeLessThan(14); expect(b.radio.height).toBeGreaterThan(5); expect(b.radio.bottom, 'the radio clears the buttons').toBeLessThanOrEqual(b.btns.top);
 });
+
+test('camouflage is a pattern in the paint own colours: every style compiles over any scheme; pink and a paid camouflage for the helicopters; the cards fit a phone', async ({ wp, page }) => {
+  await wp.boot({ we: false });
+  expect(await wp.run(() => { const S = GAME.S; S.res.money = 1e6; const a = GAME.cmd('buyLook', 'heli', 'pink'), b = GAME.cmd('buyLook', 'camoH', 'leopard'); __t.sim(0.3); __t.render(); return [a.ok, b.ok, S.look.heli, S.look.camoH, CAMO.heli.style, PAINT.heliPaint('medium').C, 1e6 - S.res.money]; })).toEqual([true, true, 'pink', 'leopard', 'leopard', 0xf08db8, 50000]);
+  const styles = await wp.run(() => { const out = []; for (const id in LOOKS.camoH) { if (id === 'none') continue; GAME.S.look.got.push('camoH.' + id); GAME.cmd('setLook', 'camoH', id); __t.sim(0.2); __t.render(); out.push(CAMO.heli.style); } return out; });
+  expect(new Set(styles).size, 'no two alike: ' + styles).toBe(styles.length);
+  expect(await wp.run(() => camoTones(LOOKS.camoH.leopard, 0xf08db8).map(x => x.toString(16)))).toEqual(['f08db8', '482a37', 'f7c0d8']);
+  await page.setViewportSize({ width: 390, height: 800 }); await wp.run(() => { resize(); UI.refresh(); });
+  for (const b of ['#paintBtn', '#crewBtn']) {
+    await page.click(b);
+    const r = await wp.run(() => { const q = e => e.getBoundingClientRect(), c = q(document.getElementById('card')), v = q(document.getElementById('view')), bar = q(document.getElementById('bar')); return { l: c.left, r: c.right, top: c.top, bot: c.bottom, w: innerWidth, view: v.top, bar: bar.bottom, sw: [...document.querySelectorAll('#card .sw')].every(s => q(s).right <= innerWidth + 1) }; });
+    expect(r.l, b).toBeGreaterThanOrEqual(0); expect(r.r, b).toBeLessThanOrEqual(r.w); expect(r.top, b + ' under the bar').toBeGreaterThanOrEqual(r.bar); expect(r.bot, b + ' over the view buttons').toBeLessThanOrEqual(r.view + 1); expect(r.sw).toBe(true);
+    if (b === '#paintBtn') { expect(await wp.run(() => [...new Set([...document.querySelectorAll('#card .sw')].map(s => s.dataset.slot))])).toEqual(['base']); await page.click('#card [data-act="ppart"]'); expect(await wp.run(() => [...new Set([...document.querySelectorAll('#card .sw')].map(s => s.dataset.slot))])).toEqual(['camo']); }
+    else expect(await wp.run(() => document.querySelectorAll('#card [data-act="man"]').length)).toBeGreaterThanOrEqual(3);
+    await page.click(b);
+  }
+});

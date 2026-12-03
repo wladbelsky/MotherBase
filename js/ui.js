@@ -217,12 +217,14 @@ const UI = {
   wake() { for (const d of this.dims || []) { d.t = 0; d.el.classList.remove('dim'); } },
   open(card, x, y) { this.wake(); this.card = card; this.el.card.hidden = false; this.refresh(); this.place(x, y); },
   close() { this.card = null; this.el.card.hidden = true; },
+  /* the room a docked card has: under the bar (three or four rows of it on a phone), over the buttons (two rows of them there); low: the taskbar's room, Wallpaper Engine only */
+  room() { const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, b = this.el.bar; return { top: narrow ? Math.max(100, b.offsetTop + b.offsetHeight + 4) : 44, up: (narrow ? 118 : 64) + low }; },
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
-    const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, up = (narrow ? 118 : 64) + low;   // a phone: the view buttons sit a row higher, the bar is three rows; low: the taskbar's room (Wallpaper Engine only)
-    if (this.card.type === 'settings') { e.style.left = Math.max(6, innerWidth - w - (narrow ? 6 : 18)) + 'px'; e.style.top = Math.max(narrow ? 100 : 44, innerHeight - h - up) + 'px'; return; }   // over its button, at the right
-    if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = (narrow ? 6 : 18) + 'px'; e.style.top = Math.max(narrow ? 100 : 44, innerHeight - h - up) + 'px'; return; }   // docked over its button, never on top of it
-    e.style.left = clamp(x + 18, 6, Math.max(6, innerWidth - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, narrow ? 100 : 44, Math.max(narrow ? 100 : 44, innerHeight - h - low - 8)) + 'px';
+    const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, { top, up } = this.room();
+    if (this.card.type === 'settings') { e.style.left = Math.max(6, innerWidth - w - (narrow ? 6 : 18)) + 'px'; e.style.top = Math.max(top, innerHeight - h - up) + 'px'; return; }   // over its button, at the right
+    if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = (narrow ? 6 : 18) + 'px'; e.style.top = Math.max(top, innerHeight - h - up) + 'px'; return; }   // docked over its button, never on top of it
+    e.style.left = clamp(x + 18, 6, Math.max(6, innerWidth - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, top, Math.max(top, innerHeight - h - low - 8)) + 'px';
   },
   draw() {
     const S = GAME.S, c = this.card, e = this.el.card; let h = '';
@@ -319,7 +321,7 @@ const UI = {
       });
       if (c.dept != null) { const o = SIM.deptOpens(S, c.dept), on = o.filter(x => x.open), nx = o.find(x => !x.open);   // the contracts its level opens: those open, and the next one only
         if (o.length) h += `</div><div class="note">Contracts: ${on.length ? on.map(x => x.name).join(', ') : 'none yet'}${nx ? ` — next at level ${nx.need}` : ''}</div><div class="list">`; }
-      const all = S.staff.filter(p => c.dept == null || p.d === c.dept).sort((a, b) => a.d - b.d || b.g - a.g || a.id - b.id), per = clamp(Math.floor((innerHeight - 500) / 24), 5, 14), pages = Math.max(1, Math.ceil(all.length / per));
+      const all = S.staff.filter(p => c.dept == null || p.d === c.dept).sort((a, b) => a.d - b.d || b.g - a.g || a.id - b.id), per = Math.max(3, clamp(Math.floor((innerHeight - 500) / 24), 5, 14) - (c.cut || 0)), pages = Math.max(1, Math.ceil(all.length / per));
       c.page = clamp(c.page, 0, pages - 1);
       h += `</div><div class="sub">ROSTER — ${c.dept == null ? 'ALL' : DEPTS[c.dept].name.toUpperCase()}<button class="mini" data-act="page" data-p="-1">◀</button><span class="pg">${c.page + 1} / ${pages}</span><button class="mini" data-act="page" data-p="1">▶</button></div><div class="list">`;
       for (const p of all.slice(c.page * per, (c.page + 1) * per)) {
@@ -332,19 +334,23 @@ const UI = {
     else if (c.type === 'paint') {
       const home = !!(S.frame && S.frame.home); if (c.tab === 'frame' && !home) c.tab = 'base';               // the Iron Frame's tab: only once it is here
       const base = c.tab === 'base', fr = c.tab === 'frame', slots = base ? [['base', 'COLOUR SCHEME'], ['camo', 'CAMOUFLAGE']] : fr ? [['frame', 'ARMOUR']] : [['heli', 'COLOUR SCHEME'], ['camoH', 'CAMOUFLAGE']];
+      const narrowP = innerWidth <= 760 && slots.length > 1; if (narrowP) slots.splice(c.part ? 0 : 1, 1);   // a phone: the schemes or the camouflage, one list at a time (no scrolling)
+      const mainHex = slot => { const L = LOOKS[slot === 'camo' ? 'base' : 'heli'][S.look[slot === 'camo' ? 'base' : 'heli']]; return (L && L.sw[0]) || 0x8a9399; };   // a camouflage's swatch: its tones over the scheme in use
       h = head('PAINT SHOP', 'looks only') + `<div class="sub">${base ? 'THE BASE' : fr ? 'THE IRON FRAME' : 'THE HELICOPTERS'}<button class="mini${base ? ' on' : ''}" data-act="ptab" data-tab="base">BASE</button><button class="mini${base || fr ? '' : ' on'}" data-act="ptab" data-tab="heli">HELICOPTERS</button>${home ? `<button class="mini${fr ? ' on' : ''}" data-act="ptab" data-tab="frame">IRON FRAME</button>` : ''}</div>`;
       for (const [slot, title] of slots) {
-        h += `<div class="sub">${title}</div><div class="sws">`;
+        h += `<div class="sub">${title}${narrowP ? `<button class="mini" data-act="ppart">${c.part ? '◀ COLOUR SCHEME' : 'CAMOUFLAGE ▶'}</button>` : ''}</div><div class="sws">`;
         for (const id in LOOKS[slot]) {
           const L = LOOKS[slot][id], st = SIM.lookState(S, slot, id), on = S.look[slot] === id, buy = !st.open && st.why === 'price', can = buy && S.res.money >= st.price;
           h += `<button class="sw${on ? ' on' : ''}${st.open ? '' : buy ? (can ? ' buy' : ' poor locked') : ' locked'}" data-act="look" data-slot="${slot}" data-id="${id}"${st.open || can ? '' : ' disabled'}>` +
-            `<span class="chips">${L.sw.map(x => `<i style="background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span><b>${L.name}</b>` +
+            `<span class="chips">${(L.tone ? camoTones(L, mainHex(slot)) : L.sw).map(x => `<i style="background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span><b>${L.name}</b>` +
             `<span class="what">${on ? 'in use' : st.open ? '' : buy ? '$' + fmt(st.price) : st.why === 'special' ? 'a special contract' : `${LOOK_NEED[st.what](st.need)} (${st.have})`}</span></button>`;
         }
         h += '</div>';
       }
     }
     e.classList.toggle('wide', c.type === 'paint');
+    if (c.type === 'crew' && e.innerHTML !== h) {   // the roster is as long as the card has room for: a row fewer until it fits between the bar and the buttons (a phone)
+      e.innerHTML = h; const R = this.room(); if (e.offsetHeight > innerHeight - R.top - R.up && (c.cut || 0) < 11) { c.cut = (c.cut || 0) + 1; return this.draw(); } e.innerHTML = ''; }
     if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h; if ((c.type === 'ops' || c.type === 'crew' || c.type === 'paint') && e.offsetHeight !== was) this.place(0, 0); }   // its buttons are pressed through the card itself (UI.press)
   },
   act(d) {
@@ -357,6 +363,7 @@ const UI = {
     else if (d.act === 'auto') { GAME.cmd('setAuto', !GAME.S.ops.auto); this.draw(); }
     else if (d.act === 'dept') { c.dept = c.dept === +d.d ? null : +d.d; c.page = 0; this.draw(); }
     else if (d.act === 'page') { c.page += +d.p; this.draw(); }
+    else if (d.act === 'ppart') { c.part = !c.part; this.draw(); }
     else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }
     else if (d.act === 'prio') { GAME.cmd('setPrio', PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length]); this.draw(); }
     else if (d.act === 'ptab') { c.tab = d.tab; this.draw(); }

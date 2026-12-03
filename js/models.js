@@ -38,7 +38,7 @@ function vcMaterial(kind, mt) {
 /* Paint and camouflage. PAINT_OF: colour (hex) → 1 platform paint, 2 helicopter paint (js/paint.js fills it); a
    merged vertex-colour mesh carries it per vertex as `aPaint`. CAMO: the colour node every vertex-colour material
    shares — the vertex colour, with a pattern in model space over the vertices flagged as paint when a camouflage is
-   set ({ style, cols: [3 hex], scale }; one for the platforms, one for the helicopters). Setting one rebuilds that
+   set ({ style, tone: [dark, pale], scale }; one for the platforms, one for the helicopters). Setting one rebuilds that
    node: a handful of materials compile again, once. */
 const PAINT_OF = new Map();
 const CAMO = {
@@ -54,13 +54,19 @@ const CAMO = {
       return mix(mix(mix(h(0, 0, 0), h(1, 0, 0), u.x), mix(h(0, 1, 0), h(1, 1, 0), u.x), u.y), mix(mix(h(0, 0, 1), h(1, 0, 1), u.x), mix(h(0, 1, 1), h(1, 1, 1), u.x), u.y), u.z); };
     const pick3 = (t, a, b, c, e1, e2) => mix(mix(a, b, step(e1, t)), c, step(e2, t));
     const pattern = K => {
-      const q = pos.mul(K.scale), [a, b, c] = K.cols.map(c3);
+      const q = pos.mul(K.scale), t = K.tone || [0.6, 0.35], a = vc, b = vc.mul(t[0]), c = mix(vc, vec3(1, 1, 1), t[1]);   // the paint itself, a darker and a paler tone of it: the camouflage brings no colour of its own
+      const n1 = () => noise(q);
+      if (K.style === 'wave') return pick3(fract(q.y.add(sin(q.x.mul(1.7).add(q.z.mul(1.1))).mul(0.3))), a, b, c, 0.5, 0.8);
+      if (K.style === 'spots') return pick3(n1(), c, a, b, 0.3, 0.66);                                   // pale patches, dark pebbles
+      if (K.style === 'leopard') return pick3(n1(), a, b, c, 0.6, 0.69);                                // rosettes: a dark ring round a pale heart
+      if (K.style === 'bands') return pick3(fract(dot(q, vec3(1, 0.2, 0.1))), a, b, c, 0.5, 0.9);      // regular hard bands across the body
+      if (K.style === 'mist') return mix(mix(a, c, smoothstep(0.3, 0.7, n1())), b, smoothstep(0.55, 0.85, noise(q.mul(2.1).add(3.3))).mul(0.6));   // soft, no edges
       if (K.style === 'blotch') return pick3(noise(q).add(noise(q.mul(2.3).add(7.1)).mul(0.5)).div(1.5), a, b, c, 0.45, 0.6);
       if (K.style === 'splinter') return pick3(step(0.5, fract(dot(q, vec3(0.9, 0.35, 0.5)))).add(step(0.5, fract(dot(q, vec3(-0.4, 0.6, 0.85)).add(hash(floor(q.mul(0.6))).mul(0.5))))), a, b, c, 0.5, 1.5);
       if (K.style === 'stripes') return pick3(fract(dot(q, vec3(0.75, 0.45, 0.6)).add(noise(q.mul(0.7)).mul(0.9))), a, b, c, 0.42, 0.72);
       if (K.style === 'digital') return pick3(hash(floor(q)).mul(0.45).add(hash(floor(q.mul(0.34))).mul(0.55)), a, b, c, 0.42, 0.7);   // square patches, small over large
       if (K.style === 'dazzle') { const h = hash(floor(q.mul(0.45))), d = mix(vec3(1, 0.3, 0.2), vec3(0.2, 0.4, 1), step(0.5, h)); return mix(mix(a, b, step(0.5, fract(dot(q, d).mul(h.add(0.8))))), c, step(0.82, h)); }
-      return mix(vc.mul(noise(q.mul(0.8)).mul(0.3).add(0.72)), a, smoothstep(0.62, 0.8, noise(vec3(q.x.mul(2), q.y.mul(0.35), q.z.mul(2)))).mul(0.75));   // weather: faded, streaked with rust
+      return mix(vc.mul(noise(q.mul(0.8)).mul(0.3).add(0.72)), c3(0x80503a), smoothstep(0.62, 0.8, noise(vec3(q.x.mul(2), q.y.mul(0.35), q.z.mul(2)))).mul(0.75));   // weather: faded, streaked with rust
     };
     let col = vc;
     if (this.base) col = mix(col, pattern(this.base), step(0.5, ap).mul(step(ap, 1.5)));

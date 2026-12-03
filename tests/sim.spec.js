@@ -724,7 +724,7 @@ test('looks: free ones at once, the rest at milestones or for money; choosing on
   const { SIM, LOOKS, LOOK_SLOTS } = load(), S = quiet(SIM, 8);
   expect(S.look).toEqual({ base: 'stock', heli: 'stock', camo: 'none', camoH: 'none', frame: 'stock', got: [] }); expect(LOOK_SLOTS).toEqual(['base', 'heli', 'camo', 'camoH', 'frame']);
   for (const slot of LOOK_SLOTS) { expect(Object.values(LOOKS[slot]).filter(L => L.free).length, slot + ': something free').toBeGreaterThanOrEqual(1);
-    for (const id in LOOKS[slot]) { const L = LOOKS[slot][id]; expect(!!L.free + !!L.need + !!L.price + !!L.special, `${slot}.${id}: one way in`).toBe(1); expect(L.name.length).toBeGreaterThan(2); expect(L.sw.every(Number.isInteger)).toBe(true); if (slot.startsWith('camo') && id !== 'none') expect(L.cols.length).toBe(3); } }
+    for (const id in LOOKS[slot]) { const L = LOOKS[slot][id]; expect(!!L.free + !!L.need + !!L.price + !!L.special, `${slot}.${id}: one way in`).toBe(1); expect(L.name.length).toBeGreaterThan(2); expect(L.sw.every(Number.isInteger)).toBe(true); if (slot.startsWith('camo') && id !== 'none') { expect(L.tone.length).toBe(2); expect(L.cols, 'a pattern only: no colours of its own').toBeUndefined(); } } }
   expect(SIM.lookState(S, 'base', 'slate')).toEqual({ open: true }); expect(SIM.setLook(S, 'base', 'slate').ok).toBe(true); expect(S.look.base).toBe('slate');
   expect(SIM.lookState(S, 'base', 'coral')).toEqual({ open: false, why: 'need', what: 'platforms', need: 12, have: 1 });
   expect(SIM.setLook(S, 'base', 'coral')).toEqual({ ok: false, why: 'locked' }); expect(SIM.setLook(S, 'base', 'nonsense').why).toBe('unknown'); expect(SIM.setLook(S, 'nonsense', 'stock').why).toBe('unknown');

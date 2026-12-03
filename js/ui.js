@@ -62,6 +62,7 @@ const SAVEIO = {
   take() { const code = (this.pend || '').replace(/\s+/g, ''); this.pend = null; if (!code) return; const key = code.length + ':' + code.slice(-8); let was = null; try { was = localStorage.getItem('mb.prop.savecode'); } catch (e) { /* asked again */ }
     if (was === key) return; try { localStorage.setItem('mb.prop.savecode', key); } catch (e) { /* asked again next time */ } this.offer(code); }
 };
+const SELL_WAIT = 10;   // s after the last click before a new "kept in stock" is put to the game (stepping 50 → 25 goes through 0: nothing is sold on the way — the user, 2026-12-03)
 const TOUCH_SLOP = 12;   // px a finger may wander and still be a tap
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
 const AWAY_SHOW = 40, AWAY_IDLE = 300;   // (AWAY_MIN, js/game.js: time away worth a summary;) how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
@@ -89,7 +90,7 @@ function fleetHtml(S, cell, sure) {
   return h + '</div>';
 }
 const UI = {
-  on: false, drag: null, dragged: false, awayT: 0, awaySeen: false, mode: null, card: null, sel: null, ghosts: [], ghostMat: null, t: 0, idle: 0, hidden: false, el: {},
+  sellPend: {}, on: false, drag: null, dragged: false, awayT: 0, awaySeen: false, mode: null, card: null, sel: null, ghosts: [], ghostMat: null, t: 0, idle: 0, hidden: false, el: {},
   init() {
     if (!GAME.on || QS.get('hud') === '0') return;
     const $ = id => document.getElementById(id);
@@ -165,6 +166,7 @@ const UI = {
   update(dt) {
     if (!this.on) return;
     if (SAVEIO.pend != null) SAVEIO.take();
+    for (const k in this.sellPend) if ((this.sellPend[k].t -= dt) <= 0) { GAME.cmd('setSell', k, this.sellPend[k].v); delete this.sellPend[k]; if (this.card && this.card.type === 'res') this.draw(); }
     if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) this.el.away.hidden = true;   // counted from the first mouse movement: somebody is there to read it
     else if (this.awayT > 0 && !this.awaySeen && (this.awayIdle = (this.awayIdle || 0) + dt) > AWAY_IDLE) { this.awayT = 0; this.el.away.hidden = true; }   // nobody came: it does not stay on the wallpaper for ever
     this.idle += dt; if (!this.hidden && CFG.we && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
@@ -323,8 +325,8 @@ const UI = {
       if (!oil && F.oil.drawn < F.fuel.by.reduce((s, o) => s + o.v, 0) && S.res.oil <= 1) h += '</div><div class="note">The refineries could take more oil than is drawn.</div><div class="list">';
       h += `</div><div class="sub">SOLD<span class="pg">$${PRICE[c.res]} each</span></div><div class="list">` +
         row('Now', f.full ? 'the stock is at its mark' : 'filling the stock first', f.full ? `${n1(f.sell)} / min · $${fmt(f.sell * f.price)}` : '—') + row('In all', '', fmt(f.sold)) +
-        `</div><div class="sub">KEPT IN STOCK<button class="mini on" data-act="keepstock">${Math.round(S.sell[c.res] * 100)} %</button></div>` +
-        `<div class="note">${fmt(f.keep)} of ${fmt(cap)} is kept; what comes over it is sold at once.` + (oil ? ' The supply ship pays more for what it takes.' : ' Helicopters fly on what is kept.') + '</div>';
+        `</div><div class="sub">KEPT IN STOCK<button class="mini on" data-act="keepstock">${Math.round((this.sellPend[c.res] ? this.sellPend[c.res].v : S.sell[c.res]) * 100)} %</button></div>` +
+        `<div class="note">` + (this.sellPend[c.res] ? `Now ${Math.round(S.sell[c.res] * 100)} %. The new mark is set ${SELL_WAIT} s after the last click — nothing is sold until then. ` : '') + `${fmt(f.keep)} of ${fmt(cap)} is kept; what comes over it is sold at once.` + (oil ? ' The supply ship pays more for what it takes.' : ' Helicopters fly on what is kept.') + '</div>';
     } else if (c.type === 'market') {
       const room = Math.max(0, Math.floor(SIM.cap(S).mat - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat));
       h = head('MATERIALS', `$${PRICE.mat} each`) + `<div class="note">The dock and the helicopters bring them far cheaper.</div><div class="btns">` +
@@ -340,7 +342,7 @@ const UI = {
         const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)), x = hs[0], s = x && SIM.sortie(S, x, k), ok = x && S.res.fuel >= s.fuel, can = S.helis.some(x => SIM.fits(x, k));
         const rw = r => Object.keys(r).map(q => q === 'saga' ? (SAGA[r[q]].frame ? 'the Iron Frame' : SAGA[r[q]].look ? LOOKS[SAGA[r[q]].look[0]][SAGA[r[q]].look[1]].name + ' paint' : 'a lead') : q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
         h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}><b${k.kind === 'special' ? ' class="gold"' : ''}>${k.kind === 'special' ? '★ ' + SAGA[k.leg].name : contractName(k)}</b>` +
-          `<span class="what">${x ? `${HELI[x.type].name} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` + (SIM.teamNeed(k) ? ` · takes ${SIM.teamNeed(k).n} of ${DEPTS[SIM.teamNeed(k).d].name}` : '') : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli : k.var && VARIANTS[k.var] && VARIANTS[k.var].heli || ['attack']).map(t => HELI[t].name).join(' or ')}</span>` +
+          `<span class="what">${x ? `${HELI[x.type].name} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` + (SIM.teamNeed(k) ? ` · +${SIM.teamNeed(k).n} ${DEPTS[SIM.teamNeed(k).d].key.toUpperCase()}` : '') : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli : k.var && VARIANTS[k.var] && VARIANTS[k.var].heli || ['attack']).map(t => HELI[t].name).join(' or ')}</span>` +
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
       }
       h += '</div>';
@@ -422,7 +424,8 @@ const UI = {
     else if (d.act === 'savefile') SAVEIO.download(); else if (d.act === 'loadfile') SAVEIO.pick(); else if (d.act === 'savecopy') SAVEIO.copy(); else if (d.act === 'loadpaste') SAVEIO.paste();
     else if (d.act === 'install') { const a = APP.ask; if (a) { APP.ask = null; a.prompt(); if (a.userChoice) a.userChoice.then(() => this.draw(), () => {}); } }
     else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }
-    else if (d.act === 'keepstock') { const k = SELL_STEPS.findIndex(v => v > GAME.S.sell[c.res] + 1e-9); GAME.cmd('setSell', c.res, SELL_STEPS[k < 0 ? 0 : k]); this.draw(); }
+    else if (d.act === 'keepstock') { const p = this.sellPend[c.res], cur = p ? p.v : GAME.S.sell[c.res], k = SELL_STEPS.findIndex(v => v > cur + 1e-9), v = SELL_STEPS[k < 0 ? 0 : k];   // stepped here, put to the game SELL_WAIT s after the last click (UI.update)
+      if (Math.abs(v - GAME.S.sell[c.res]) < 1e-9) delete this.sellPend[c.res]; else this.sellPend[c.res] = { v, t: SELL_WAIT }; this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }
     else if (d.act === 'raids') { GAME.cmd('setRaids', RAID_MODES[(RAID_MODES.indexOf(GAME.S.raid.mode) + 1) % RAID_MODES.length]); this.draw(); }
     else if (d.act === 'pilot') { GAME.cmd('setPilot', PILOTS[(PILOTS.indexOf(GAME.S.auto.mode) + 1) % PILOTS.length]); this.draw(); }

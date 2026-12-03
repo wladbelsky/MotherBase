@@ -87,7 +87,9 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 - **The oil and the fuel in the bar open a card** (`type: 'res'`, from `SIM.flow(S)`): what draws / refines it by
   module, Extraction's bonus, what goes to the refineries, what is sold a minute and for how much, sold in all, and
   the stock kept — a button steps `S.sell[res]` through `SELL_STEPS` (0 / 10 / 25 / 50 / 75 / 100 % of the
-  capacity; what comes over it is sold at once — fuel always was, at $9, over half the store).
+  capacity; what comes over it is sold at once — fuel always was, at $9, over half the store). **The new mark is put
+  to the game `SELL_WAIT` 10 s after the last click** (`UI.sellPend`: stepping 50 → 25 passes 0, and that sold
+  everything — the user, 2026-12-03).
 - **A base defends itself from the start** (the user, 2026-12-03: without a defence platform it was helpless): the
   command platform has a gun on a tub off its +x edge (`gunTub`: a `turret` node, so it fires with the others) and
   a patrol boat — `guard0` 0.6 / 0.9 / 1.2 in `DEFS.command` (counted by `SIM.defence` only; `guard` is also read
@@ -108,7 +110,7 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   (a variant, a special contract) carries that department's best free people besides the Aviation crew — one, two
   when it asks for level 4, three from 5 (`SIM.teamNeed` / `teamFor`; a helicopter's `team`). They show as on a
   contract, are hurt with the crew if it fails, may be promoted if it goes well; too few free: fewer go, the
-  flight is never held. The FLIGHTS row says how many it takes, the radio names them.
+  flight is never held. The FLIGHTS row says how many it takes, short (`+2 EXT`: the roster's abbreviation), the radio names them.
 - **AUTO in FLIGHTS is the autopilot** (the user, 2026-12-03: two switches for one thing that said different
   things): `SIM.setAuto` goes through `setPilot` — off ↔ the autopilot off, on ↔ assist (full stays full); a save
   where they disagree is put right at a start (`pilotSync`: the dispatcher's switch wins).
@@ -877,7 +879,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=57`.
+  (WE's CEF caches aggressively). Current: `v=59`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

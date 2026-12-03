@@ -106,8 +106,13 @@ test('the oil and the fuel in the bar open a card: where it comes from, what is 
   expect(t).toMatch(/^OIL .*DRAWN \+40 \/ min Drilling rig \+30 Command \+10 To the refineries 2 oil make 1 fuel −24 SOLD \$3 each/); expect(t).toContain('KEPT IN STOCK 10 %');
   await wp.page.click('#bar [data-res="fuel"]'); t = await txt();
   expect(t).toMatch(/^FUEL .*REFINED \+12 \/ min Refinery takes up to 20 oil \/ min \+10 Command takes up to 4 oil \/ min \+2 SOLD \$9 each/); expect(t).toContain('KEPT IN STOCK 50 %');
-  await wp.page.click('#card [data-act="keepstock"]'); expect(await wp.run(() => GAME.S.sell.fuel)).toBe(0.75); expect(await txt()).toContain('KEPT IN STOCK 75 %');
-  await wp.page.click('#card [data-act="keepstock"]'); await wp.page.click('#card [data-act="keepstock"]'); expect(await wp.run(() => GAME.S.sell.fuel), 'round to nothing kept').toBe(0);
+  await wp.page.click('#card [data-act="keepstock"]'); expect(await wp.run(() => GAME.S.sell.fuel), 'not yet: ten seconds after the last click').toBe(0.5); expect(await txt()).toContain('KEPT IN STOCK 75 %'); expect(await txt()).toContain('Now 50 %');
+  await wp.sim(9); expect(await wp.run(() => GAME.S.sell.fuel)).toBe(0.5); await wp.sim(1.5); expect(await wp.run(() => GAME.S.sell.fuel)).toBe(0.75); expect(await txt()).not.toContain('The new mark');
+  // through 0 to 10 %: nothing is sold on the way
+  const f0 = await wp.run(() => { GAME.S.res.fuel = SIM.cap(GAME.S).fuel * 0.7; return GAME.S.res.fuel; });
+  await wp.page.click('#card [data-act="keepstock"]'); await wp.page.click('#card [data-act="keepstock"]'); expect(await txt()).toContain('KEPT IN STOCK 0 %'); await wp.sim(5); expect(await wp.run(() => GAME.S.res.fuel), 'still there').toBeGreaterThanOrEqual(f0 - 1);
+  await wp.page.click('#card [data-act="keepstock"]'); await wp.sim(11); expect(await wp.run(() => [GAME.S.sell.fuel, GAME.S.res.fuel <= SIM.cap(GAME.S).fuel * 0.1 + 1])).toEqual([0.1, true]);
+  await wp.page.click('#card [data-act="keepstock"]'); await wp.page.click('#card [data-act="keepstock"]'); await wp.page.click('#card [data-act="keepstock"]'); await wp.page.click('#card [data-act="keepstock"]'); await wp.page.click('#card [data-act="keepstock"]'); await wp.sim(11); expect(await wp.run(() => GAME.S.sell.fuel), 'round to nothing kept').toBe(0);
 });
 
 test('a dock turned by the player: the model, its gangways, its ship and the sites follow; the Iron Frame stands off the bay\'s new side', async ({ wp }) => {

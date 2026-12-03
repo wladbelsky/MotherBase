@@ -97,29 +97,20 @@ const SAVEIO = {
     this.box.querySelector('.t').textContent = 'Point a phone\u2019s camera at it: the game opens there with this save, and asks before taking it.'; this.box.hidden = false; return q;
   },
   /* a picture of a code → the save in it, offered */
-  async fromImage(src, cam) {
+  async fromImage(src) {
     let text = null;
-    try { const cv = document.createElement('canvas'), W = src.naturalWidth || src.width, H = src.naturalHeight || src.height, k = cam ? Math.min(1, CAM_MAX / Math.max(W, H)) : 1, w = Math.round(W * k), h = Math.round(H * k);   // a photograph is far bigger than a code needs
-      cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(src, 0, 0, w, h);
+    try { const cv = document.createElement('canvas'), w = src.naturalWidth || src.width, h = src.naturalHeight || src.height; cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(src, 0, 0);
       if (typeof BarcodeDetector !== 'undefined') try { const r = await new BarcodeDetector({ formats: ['qr_code'] }).detect(cv); if (r && r[0]) text = r[0].rawValue; } catch (e) { /* our own reader then */ }
       if (!text) text = QR.read(c.getImageData(0, 0, w, h).data, w, h);
     } catch (e) { text = null; }
-    if (!text) { RADIO.say(cam ? 'No save was found in that photo: hold the phone square to the code, close and sharp, or open the code with the phone’s own camera app.' : 'No save was found in that picture: it wants the QR image as it was saved, or a screenshot of it.'); return { error: 'format' }; }
+    if (!text) { RADIO.say('No save was found in that picture: it wants the QR image as it was saved, or a screenshot of it.'); return { error: 'format' }; }
     return this.offerAny(text);
   },
-  /* a picture chosen from the device — or, `cam`, a photo taken there and then: a phone's picker for images offers its gallery alone, so the camera has
-     its own input (capture; the user, 2026-12-04) */
-  pickImage(cam) { const key = cam ? 'camIn' : 'imgIn';
-    if (!this[key]) { const i = this[key] = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; if (cam) i.setAttribute('capture', 'environment'); i.id = cam ? 'saveCam' : 'saveQr'; i.style.display = 'none';
-      i.onchange = () => { const f = i.files && i.files[0]; if (f) createImageBitmap(f).then(b => this.fromImage(b, cam), () => RADIO.say('That picture could not be opened.')); }; document.body.appendChild(i); }
-    this[key].value = ''; this[key].click(); },
-  /* a device with a camera to point at a code: a phone or a tablet (a finger for a pointer), never Wallpaper Engine */
-  hasCam() { return !CFG.we && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; },
+  pickImage() { if (!this.imgIn) { const i = this.imgIn = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.id = 'saveQr'; i.style.display = 'none'; i.onchange = () => { const f = i.files && i.files[0]; if (f) createImageBitmap(f).then(b => this.fromImage(b), () => RADIO.say('That picture could not be opened.')); }; document.body.appendChild(i); } this.imgIn.value = ''; this.imgIn.click(); },
   /* Wallpaper Engine's "Save QR image" property: a picture picked there is read once (the leading screen only) */
   qrProp(path) { path = String(path || ''); if (!path) return; let was = null; try { was = localStorage.getItem('mb.prop.saveqr'); } catch (e) { /* read again */ } if (was === path) return; try { localStorage.setItem('mb.prop.saveqr', path); } catch (e) { /* read again next time */ }
     const im = new Image(); im.onload = () => this.fromImage(im); im.onerror = () => RADIO.say('The QR picture could not be opened.'); im.src = /^(file|https?|data|blob):/.test(path) ? path : 'file:///' + path.replace(/\\/g, '/'); }
 };
-const CAM_MAX = 2000;   // px: the longer side a photo of a code is read at
 const SELL_WAIT = 10;   // s after the last click before a new "kept in stock" is put to the game (stepping 50 → 25 goes through 0: nothing is sold on the way — the user, 2026-12-03)
 const TOUCH_SLOP = 12;   // px a finger may wander and still be a tap
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
@@ -418,7 +409,7 @@ const UI = {
       h += '</div><div class="note">A click steps a setting on. In Wallpaper Engine these are the wallpaper\'s properties; music there is whatever the PC plays.</div>';
     } else if (c.type === 'save') {   // the save out and in: files and the clipboard in a browser, the clipboard and a property in Wallpaper Engine
       const row = (act, a, b) => `<button class="row" data-act="${act}"><b>${a}</b><span class="cost">${b}</span></button>`;
-      h = head('SAVE', 'export / import') + '<div class="list">' + (CFG.we ? '' : row('savefile', 'EXPORT TO A FILE', 'DOWNLOAD') + row('loadfile', 'IMPORT FROM A FILE', 'CHOOSE…')) + row('savecopy', 'COPY THE SAVE CODE', 'COPY') + (CFG.we ? '' : row('loadpaste', 'IMPORT A COPIED CODE', 'PASTE')) + row('saveqr', 'SHOW AS A QR CODE', 'SHOW') + (CFG.we ? '' : row('loadqr', 'IMPORT FROM A QR IMAGE', 'CHOOSE…')) + (SAVEIO.hasCam() ? row('loadcam', 'SCAN A QR CODE', 'CAMERA') : '') + '</div>' +
+      h = head('SAVE', 'export / import') + '<div class="list">' + (CFG.we ? '' : row('savefile', 'EXPORT TO A FILE', 'DOWNLOAD') + row('loadfile', 'IMPORT FROM A FILE', 'CHOOSE…')) + row('savecopy', 'COPY THE SAVE CODE', 'COPY') + (CFG.we ? '' : row('loadpaste', 'IMPORT A COPIED CODE', 'PASTE')) + row('saveqr', 'SHOW AS A QR CODE', 'SHOW') + (CFG.we ? '' : row('loadqr', 'IMPORT FROM A QR IMAGE', 'CHOOSE…')) + '</div>' +
         `<div class="note">${CFG.we ? 'To import here: paste a save code into the wallpaper\'s “Save code” property, or pick a saved QR image in “Save QR image”, then confirm on the wallpaper.' : 'A save moves between browsers, the installed app and Wallpaper Engine as a file or as a code.'} Importing keeps the game on now as a snapshot.</div>`;
     } else if (c.type === 'res') {   // oil / fuel: where it comes from, what is sold and for how much, the stock kept
       const F = SIM.flow(S), oil = c.res === 'oil', f = F[c.res], cap = SIM.cap(S)[c.res], n1 = v => v >= 100 ? fmt(v) : String(+v.toFixed(1)), row = (a, b, k) => `<div class="row heli"><b>${a}</b><span class="what">${b || ''}</span><span class="cost">${k}</span></div>`;
@@ -532,7 +523,7 @@ const UI = {
     else if (d.act === 'music') { MUSIC.toggle(); this.draw(); }
     else if (d.act === 'musicpick') { MUSIC.pick(); }
     else if (d.act === 'savecard') { this.open({ type: 'save' }, innerWidth, 0); }
-    else if (d.act === 'savefile') SAVEIO.download(); else if (d.act === 'loadfile') SAVEIO.pick(); else if (d.act === 'savecopy') SAVEIO.copy(); else if (d.act === 'loadpaste') SAVEIO.paste(); else if (d.act === 'saveqr') SAVEIO.qr(); else if (d.act === 'loadqr') SAVEIO.pickImage(); else if (d.act === 'loadcam') SAVEIO.pickImage(true);
+    else if (d.act === 'savefile') SAVEIO.download(); else if (d.act === 'loadfile') SAVEIO.pick(); else if (d.act === 'savecopy') SAVEIO.copy(); else if (d.act === 'loadpaste') SAVEIO.paste(); else if (d.act === 'saveqr') SAVEIO.qr(); else if (d.act === 'loadqr') SAVEIO.pickImage();
     else if (d.act === 'install') { const a = APP.ask; if (a) { APP.ask = null; a.prompt(); if (a.userChoice) a.userChoice.then(() => this.draw(), () => {}); } }
     else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }
     else if (d.act === 'keepstock') { const p = this.sellPend[c.res], cur = p ? p.v : GAME.S.sell[c.res], k = SELL_STEPS.findIndex(v => v > cur + 1e-9), v = SELL_STEPS[k < 0 ? 0 : k];   // stepped here, put to the game SELL_WAIT s after the last click (UI.update)

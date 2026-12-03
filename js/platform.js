@@ -386,6 +386,15 @@ function boatCradle(p, x, y, z) {
   for (const s of [-3, 0, 3]) { box(p, 0.4, 0.75, 3.2, PAL.steel, x + s, y + 0.38, z); box(p, 0.5, 0.2, 0.8, PAL.yellow, x + s, y + 0.85, z + 1.5); box(p, 0.5, 0.2, 0.8, PAL.yellow, x + s, y + 0.85, z - 1.5); }
   box(p, 7, 0.16, 0.3, PAL.dark, x, y + 0.2, z);
 }
+/* a davit over a cradle: two posts and a beam running out past the +x edge — the boat travels under it on its fall
+   (GUARDS.hoist: DAVIT_Y the beam's height over the deck, DAVIT_OUT how far out the boat goes down) */
+const DAVIT_Y = 9.4, DAVIT_OUT = 27.5;
+function boatDavit(p, x, y, z) {
+  const x0 = x - 5, x1 = DAVIT_OUT + 2, top = y + DAVIT_Y;
+  for (const px of [x0 + 0.4, DECK_HALF - 1.2]) { box(p, 0.5, DAVIT_Y, 0.5, PAL.yellow, px, y + DAVIT_Y / 2, z); box(p, 1.2, 0.2, 1.2, PAL.dark, px, y + 0.1, z); }
+  box(p, x1 - x0, 0.55, 0.6, PAL.yellow, (x0 + x1) / 2, top, z); strut(p, [DECK_HALF - 1.2, y + DAVIT_Y * 0.45, z], [x1 - 2.5, top - 0.3, z], 0.14, PAL.yellow);
+  box(p, 0.9, 0.5, 0.9, PAL.dark, x1 - 0.3, top - 0.5, z); box(p, 1.1, 0.6, 0.9, PAL.dark, x, top - 0.55, z);   // the end stop, the trolley's housing
+}
 /* a landing pad for a quadcopter (the drone is GUARDS': it lifts off it and comes back down) */
 function dronePad(p, x, y, z) { box(p, 4.2, 0.14, 4.2, PAL.dark, x, y + 0.07, z); deckRing(p, x, z, 1.25, 1.5, PAL.yellow, y + 0.16, 20); crossMark(p, x, y + 0.16, z, 0.5, PAL.yellow); }
 /* a box launcher on a pedestal, canted up (static) */

@@ -52,10 +52,12 @@ const _rp = new V3(), _rq = new V3(), _rv = new V3();
 const GUARD_PAINT = { C: 0x8a9399, C2: 0xd6d9d2, T: 0xe2691c }, GUARD_R = { boat: 29, drone: 35 }, GUARD_OUT = [70, 140], GUARD_REST = [30, 70];
 const GUARD_HOME = { boatyard: { boat: k => [10.5, MAIN_Y + 0.95, -15.5 + k * 5.2] }, dronebay: { drone: k => [11, MAIN_Y + 0.15, k < 3 ? -15.5 + k * 5.4 : 15.5] } };
 const BOAT_UP = [3, 5, 6], DRONE_UP = [4, 4];   // s: a boat's lift / swing out / lowering; a drone's climb / run to its circle
+/* a spinning rotor: a faint disc, not a solid plate (one shared material; transparent, so it is never merged) */
+const QUAD_DISC = new THREE.MeshBasicMaterial({ color: 0x1c2228, transparent: true, opacity: 0.2, depthWrite: false }); QUAD_DISC.userData.shared = true;
 function guardQuad(P) {
   const g = new THREE.Group(), b = node(g, 'body');
   box(b, 1.5, 0.45, 1.0, P.C, 0, 0.6, 0); box(b, 0.7, 0.26, 0.8, P.T, 0.4, 0.94, 0); box(b, 0.45, 0.4, 0.45, PAL.black, 0.55, 0.28, 0);
-  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { strut(b, [0, 0.65, 0], [sx * 1.45, 0.78, sz * 1.45], 0.07, P.C2); cyl(b, 0.95, 0.95, 0.05, 14, PAL.dark, sx * 1.45, 0.9, sz * 1.45); cyl(b, 0.05, 0.05, 0.6, 6, PAL.dark, sx * 0.6, 0.3, sz * 0.45); }
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { strut(b, [0, 0.65, 0], [sx * 1.45, 0.78, sz * 1.45], 0.07, P.C2); cyl(b, 0.14, 0.14, 0.22, 8, PAL.dark, sx * 1.45, 0.86, sz * 1.45); cyl(b, 0.95, 0.95, 0.03, 16, QUAD_DISC, sx * 1.45, 0.98, sz * 1.45).castShadow = false; cyl(b, 0.05, 0.05, 0.6, 6, PAL.dark, sx * 0.6, 0.3, sz * 0.45); }
   modelDone(g); g.scale.setScalar(1.7); return g;
 }
 const GUARDS = {
@@ -72,27 +74,29 @@ const GUARDS = {
       if (!u) {
         const g = w.kind === 'boat' ? raidBoat(GUARD_PAINT) : guardQuad(GUARD_PAINT); scene.add(g);
         u = { id, kind: w.kind, g, a: (w.P.i * 2.1 + w.P.j * 1.3 + w.k * TAU / w.n) % TAU, dir: (w.P.i + w.P.j + w.k) % 2 ? 1 : -1, foamT: 0, t: 0, bob: w.k * 1.7, st: h ? 'home' : 'patrol', rest: rand(4, 25), out: rand(GUARD_OUT[0], GUARD_OUT[1]), line: null, from: new V3() };
-        if (w.kind === 'boat' && h) { u.line = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 12, 5).translate(0, 8.4, 0), M(PAL.black)); u.line.visible = false; g.add(u.line); }   // the davit's fall while it hangs
+        if (w.kind === 'boat' && h) { u.line = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 5).translate(0, 0.5, 0), M(PAL.black)); u.line.position.y = 2.6; u.line.visible = false; g.add(u.line); }   // the davit's fall: from the boat up to the beam, as long as that is
         this.list.push(u);
       }
-      u.x = o.x; u.z = o.z; u.k = w.k; u.home = h ? new V3(o.x + h[0], h[1], o.z + h[2]) : null;
+      u.x = o.x; u.z = o.z; u.k = w.k; u.home = h ? new V3(o.x + h[0], h[1], o.z + h[2]) : null; if (u.r === undefined) u.r = GUARD_R[w.kind] + (w.kind === 'boat' ? 0 : w.k * 2);
     }
   },
   /* where a boat leaves its hoist: the point of its circle abreast of its cradle, off the +x edge */
-  edge(u, out) { const a = Math.atan2(u.home.z - u.z, 27); u.a0 = a; return out.set(u.x + Math.cos(a) * GUARD_R.boat, 0, u.z + Math.sin(a) * GUARD_R.boat); },
+  edge(u, out) { const dz = u.home.z - u.z; u.a0 = Math.atan2(dz, DAVIT_OUT); u.r0 = Math.hypot(dz, DAVIT_OUT); return out.set(u.x + DAVIT_OUT, 0, u.home.z); },   // under the davit's end; a0 / r0: that point on its round
   /* a boat on its hoist at s seconds from the cradle: up, out over the edge, down to the sea */
   hoist(u, s) {
-    const [a, b, c] = BOAT_UP, h = u.home, e = this.edge(u, _rq), top = h.y + 4.5, g = u.g;
+    const [a, b, c] = BOAT_UP, h = u.home, e = this.edge(u, _rq), top = h.y + 3, g = u.g;
     if (s < a) g.position.set(h.x, lerp(h.y, top, smoothstep(0, 1, s / a)), h.z);
     else if (s < a + b) { const k = smoothstep(0, 1, (s - a) / b); g.position.set(lerp(h.x, e.x, k), top, lerp(h.z, e.z, k)); }
     else { const k = smoothstep(0, 1, (s - a - b) / c); g.position.set(e.x, lerp(top, waveH(e.x, e.z) * 0.8, k), e.z); }
-    g.rotation.set(0, 0, 0); u.line.visible = s > 0.3 && g.position.y > 1.5;
+    g.rotation.set(0, 0, 0); u.line.visible = true; u.line.scale.y = Math.max(0.1, MAIN_Y + DAVIT_Y - 0.3 - (g.position.y + 2.6));   // it hangs from the beam all the way
   },
   update(dt) {
     if ((this.syncT = (this.syncT || 0) - dt) <= 0) { this.syncT = 0.5; this.sync(); }
     const alert = RAID.phase === 'wave';
     for (const u of this.list) {
-      const boat = u.kind === 'boat', r = GUARD_R[u.kind] + (boat ? 0 : u.k * 2), v = boat ? 7 : 16, g = u.g, alt = 44 + u.k * 3; u.t += dt; u.bob += dt;
+      const boat = u.kind === 'boat', rT = boat && u.home && u.out <= 0 && !alert ? u.r0 || GUARD_R.boat : GUARD_R[u.kind] + (boat ? 0 : u.k * 2), v = boat ? 7 : 16, g = u.g, alt = 44 + u.k * 3; u.t += dt; u.bob += dt;
+      if (u.st === 'patrol') u.r += clamp(rT - u.r, -dt * 1.2, dt * 1.2);   // a boat eases onto the line under its davit before it comes in, and off it after it went out
+      const r = u.r;
       if (u.st === 'home') { g.position.copy(u.home); g.rotation.set(0, 0, 0); if (u.line) u.line.visible = false; if (alert || (u.rest -= dt) <= 0) { u.st = 'up'; u.t = 0; } continue; }
       if (u.st === 'up' || u.st === 'down') {
         const T = boat ? BOAT_UP[0] + BOAT_UP[1] + BOAT_UP[2] : DRONE_UP[0] + DRONE_UP[1], s = u.st === 'up' ? u.t : T - u.t;
@@ -106,7 +110,7 @@ const GUARDS = {
           else g.position.set(u.home.x, lerp(alt, u.home.y, smoothstep(0, 1, (u.t - DRONE_UP[1]) / DRONE_UP[0])), u.home.z);
           g.rotation.z = 0;
         }
-        if (u.t >= T) { if (u.st === 'up') { u.st = 'patrol'; u.out = rand(GUARD_OUT[0], GUARD_OUT[1]); if (boat) u.a = u.a0; } else { u.st = 'home'; u.rest = rand(GUARD_REST[0], GUARD_REST[1]); } if (u.line) u.line.visible = false; }
+        if (u.t >= T) { if (u.st === 'up') { u.st = 'patrol'; u.out = rand(GUARD_OUT[0], GUARD_OUT[1]); if (boat) { u.a = u.a0; u.r = u.r0; } } else { u.st = 'home'; u.rest = rand(GUARD_REST[0], GUARD_REST[1]); } if (u.line) u.line.visible = false; }
         continue;
       }
       // on patrol: round its platform
@@ -117,7 +121,7 @@ const GUARDS = {
       if (boat && (u.foamT -= dt) <= 0) { u.foamT = 0.09; FX.foam.emit(x + rand(-1, 1), z + rand(-1, 1), rand(-0.3, 0.3), rand(-0.3, 0.3), rand(2, 4)); }
       if (u.home && !alert && u.out <= 0) {   // time to come in: a boat when it is abreast of its hoist, a drone from where it is
         if (!boat) { u.from.copy(g.position); u.st = 'down'; u.t = 0; }
-        else { this.edge(u, _rq); if (Math.abs(angleWrap(u.a - u.a0)) < 0.05) { u.st = 'down'; u.t = 0; } }
+        else { this.edge(u, _rq); if (Math.abs(angleWrap(u.a - u.a0)) < 0.05 && Math.abs(u.r - u.r0) < 0.3) { u.st = 'down'; u.t = 0; } }
       }
     }
   },

@@ -15,8 +15,9 @@ const PAINT = {
   /* which colours are paint just now (read by mergeStatic as models are built) */
   roles() {
     PAINT_OF.clear();
-    for (const r of PAINT_ROLES) PAINT_OF.set(PAL[r], 1);
-    for (const t in HELI_PAINT) { const P = this.heliPaint(t); PAINT_OF.set(P.C, 2); PAINT_OF.set(P.C2, 2); }
+    const add = (c, bit) => PAINT_OF.set(c, (PAINT_OF.get(c) || 0) | bit);   // bits: a colour may be both the base's paint and the helicopters'
+    for (const r of PAINT_ROLES) add(PAL[r], 1);
+    for (const t in HELI_PAINT) { const P = this.heliPaint(t); add(P.C, 2); add(P.C2, 2); }
   },
   sync(look) {
     look = look || {}; const pick = (slot, d) => (LOOKS[slot][look[slot]] ? look[slot] : d), on = this.on;

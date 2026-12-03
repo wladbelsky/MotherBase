@@ -234,10 +234,11 @@ const HELI_BUILD = { light: heliLight, medium: heliMedium, heavy: heliHeavy, att
 /* A helicopter facing +x, standing on y = 0. Dynamic nodes: 'rotor' (→ 'blades', 'disc'; the heavy one a second set
    with the suffix 2), 'trotor' (not the heavy one). userData: R (the circle it takes up), half, belly */
 function buildHeli(type, paint) {
+  PAINT_KIND = 2;   // its paint is the helicopters' (js/models.js): back to 1 once it is merged
   const g = new THREE.Group(), u = HELI_BUILD[type](g, paint || HELI_PAINT[type]);
   navLights(g, [[u.nav[0], u.nav[1], -u.nav[2], 0xff3020], [u.nav[0], u.nav[1], u.nav[2], 0x40ff60]], null, 1.3);
   navLights(g, [[u.tail[0], u.tail[1], 0, 0xffffff]], { period: 1.1, duty: 0.12 }, 1.8);
-  modelDone(g);
+  modelDone(g); PAINT_KIND = 1;
   Object.assign(g.userData, u);
   g.rotation.order = 'YZX';
   return g;

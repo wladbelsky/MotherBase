@@ -269,12 +269,14 @@ function buildWater() {
    within its extent) — **only while the base does not fit the frame** (viewRoam) —, the + / − buttons zoom (VIEW.k, from VIEW_MIN m of height out to the whole base or VIEW_FAR), ◎ comes home. The
    view is kept in localStorage (mb.view). The water plane, the sun and its shadows follow the look-at point. */
 const CAM_D = 900, CAM_TGT = new V3(0, 22, 0), SUN_DIR = new V3(0, 1, 0);
-const VIEW = { px: 0, pz: 0, k: 1 }, VIEW_FIT = 400, VIEW_MIN = 90, VIEW_FAR = 760, VIEW_EDGE = 50;
+const VIEW = { px: 0, pz: 0, k: 1 }, VIEW_FIT = 400, VIEW_MIN = 90, VIEW_NEAR_W = 60, VIEW_FAR = 760, VIEW_EDGE = 50;
 try { const v = JSON.parse(localStorage.getItem('mb.view')); if (v && [v.px, v.pz, v.k].every(Number.isFinite)) Object.assign(VIEW, { px: v.px, pz: v.pz, k: v.k }); } catch (e) { /* no storage, or nothing kept */ }
 const viewFit = () => Math.min(BOUNDS.viewH, VIEW_FIT);
 const viewRoam = () => BOUNDS.viewH > viewFit() * VIEW.k + 1;   // the base does not fit the frame: only then is there anywhere to go
 function viewPlace() {
-  const f = viewFit(); VIEW.k = clamp(VIEW.k, VIEW_MIN / f, Math.min(Math.max(BOUNDS.viewH, f), VIEW_FAR) / f);
+  const f = viewFit(), asp = innerWidth / Math.max(1, innerHeight), tall = Math.max(1, 1.5 / asp);   // tall: an upright screen's frame is that much higher (updateCamera), so the base fits its width
+  const near = Math.max(VIEW_MIN, VIEW_NEAR_W / asp) / tall;                                         // a phone held upright comes as close as a frame VIEW_NEAR_W m wide (the user, 2026-12-03: it could not come near)
+  VIEW.k = clamp(VIEW.k, Math.min(1, near / f), Math.min(Math.max(BOUNDS.viewH, f), VIEW_FAR) / f);
   if (!viewRoam()) VIEW.px = VIEW.pz = 0;
   const m = Math.max(VIEW_EDGE, f * VIEW.k * 0.5);                       // as far as the base's edge in the middle of the frame
   VIEW.px = clamp(VIEW.px, -BOUNDS.hx - m, BOUNDS.hx + m); VIEW.pz = clamp(VIEW.pz, -BOUNDS.hz - m, BOUNDS.hz + m);

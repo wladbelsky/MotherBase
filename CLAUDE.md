@@ -137,6 +137,7 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   `?v=N` works as ever; a copy kept for no connection). `APP.ask` is Chromium's install question: the SETTINGS
   card's INSTALL AS AN APP row. `index.html` has a viewport meta now, so a phone really gets the narrow layout; with `viewport-fit=cover`
   the scene runs under the status bar and the camera cutout, and `#hud` keeps inside the safe area (`env(safe-area-inset-*)`).
+- **An upright screen zooms in as far as a frame `VIEW_NEAR_W` 60 m wide** (`viewPlace`; a wide one: `VIEW_MIN` 90 m high as before).
 - **Fingers** (a phone's browser): one drags the view, two pinch the game's own zoom (`VIEW.k`; the touch handlers
   in `UI.init`); the page itself never zooms (`touch-action: none`, the viewport meta) — its zoom blurred the scene.
 - **In a browser the buttons sit at the bottom edge** (`body.web`: no taskbar to keep clear of — `CFG.hudBottom` is
@@ -695,6 +696,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **On a phone** the PAINT card shows the schemes or the camouflage, one list at a time, two swatches a row
   (`c.part`), and the CREW card's roster loses rows until the card fits between the bar and the buttons (`c.cut`,
   `UI.room`).
+- **Paint flags are bits** (`PAINT_OF`: 1 the base's, 2 the helicopters'; `PAINT_KIND` is what is being built —
+  `buildHeli` sets 2): a colour that is both (Yard yellow) no longer puts the helicopters' camouflage on the legs.
 - **A new scheme or camouflage is an entry in `LOOKS`** (a new style: a branch in `CAMO.node`'s `pattern`).
 - The PAINT card (the PAINT button): BASE / HELICOPTERS, swatches four to a row on a wider card (`#card.wide`), a locked one says what it asks
   for and how far along it is, one with a price is bought with a click.
@@ -859,7 +862,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=54`.
+  (WE's CEF caches aggressively). Current: `v=55`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

@@ -353,3 +353,14 @@ test('review 3: a short phone pages the PAINT list; a cut roster comes back; car
   const n = await wp.run(() => { const keep = SIM.resume; SIM.resume = () => ({ away: 500, credited: 500, capped: false, gain: { money: 0, oil: 0, fuel: 0, mat: 0 }, events: Array.from({ length: 30 }, (_, k) => ({ type: k === 3 ? 'frame' : 'shipin', i: 0, j: 0 })) }); const n0 = GAME.evN; GAME.back(Date.now()); SIM.resume = keep; return [GAME.evN - n0, GAME.events.slice(-(GAME.evN - n0)).filter(e => e.type === 'frame').length]; });
   expect(n).toEqual([4 + 1, 1]);
 });
+
+test('the legs wear the base camouflage, not the helicopters, when both are Yard yellow; an upright screen zooms in close', async ({ wp, page }) => {
+  await wp.boot({ we: false });
+  const r = await wp.run(() => { const S = GAME.S; S.look.got.push('heli.yard', 'camoH.leopard'); GAME.cmd('setLook', 'heli', 'yard'); GAME.cmd('setLook', 'camoH', 'leopard'); __t.sim(0.3);
+    const flags = g => { const s = new Set(); g.traverse(o => { const a = o.geometry && o.geometry.attributes.aPaint; if (a) for (let i = 0; i < a.count; i += 3) s.add(a.getX(i)); }); return [...s].sort(); };
+    return { leg: PAL.leg, heli: PAINT.heliPaint('medium').C, base: flags(PLATFORMS[0].group), h: flags(HELIS.list[0].g), kind: PAINT_KIND }; });
+  expect(r.leg).toBe(r.heli); expect(r.base, 'a platform: its own paint only').toEqual([0, 1]); expect(r.h, 'a helicopter: its own').toEqual([0, 2]); expect(r.kind).toBe(1);
+  const wide = await wp.run(() => { VIEW.k = 0.01; viewPlace(); updateCamera(); return (camera.right - camera.left) / camera.zoom; });
+  await page.setViewportSize({ width: 390, height: 800 }); const tall = await wp.run(() => { resize(); VIEW.k = 0.01; viewPlace(); updateCamera(); return (camera.right - camera.left) / camera.zoom; });
+  expect(tall, 'upright: a frame about 60 m wide').toBeLessThan(75); expect(tall).toBeGreaterThan(50); expect(wide, 'a wide screen as before: 90 m high').toBeGreaterThan(120);
+});

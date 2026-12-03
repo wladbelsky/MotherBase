@@ -41,6 +41,10 @@ function vcMaterial(kind, mt) {
    set ({ style, tone: [dark, pale], scale }; one for the platforms, one for the helicopters). Setting one rebuilds that
    node: a handful of materials compile again, once. */
 const PAINT_OF = new Map();
+/* what is being built: 1 a platform (anything of the base), 2 a helicopter (buildHeli sets it). PAINT_OF holds bits —
+   a colour may be paint for both (the helicopters' Yard yellow is the legs' own yellow: the user, 2026-12-03, saw the
+   legs wear the helicopters' camouflage) — and a model takes only its own kind's. */
+let PAINT_KIND = 1;
 const CAMO = {
   base: null, heli: null,
   set(base, heli) { this.base = base || null; this.heli = heli || null; for (const k in VC_MATS) { VC_MATS[k].colorNode = this.node(); VC_MATS[k].needsUpdate = true; } },
@@ -96,7 +100,7 @@ function mergeStatic(root, dynamic) {
       const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
       g.applyMatrix4(_mRel.multiplyMatrices(_mInv, m.matrixWorld));
       pos.push(g.attributes.position.array); nor.push(g.attributes.normal.array);
-      if (kind) { const c = m.material.color, n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } col.push(a); pnt.push(new Float32Array(n).fill(PAINT_OF.get(c.getHex()) || 0)); }
+      if (kind) { const c = m.material.color, n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } col.push(a); pnt.push(new Float32Array(n).fill((PAINT_OF.get(c.getHex()) || 0) & PAINT_KIND ? PAINT_KIND : 0)); }
       g.dispose(); m.geometry.dispose(); m.removeFromParent();
     }
     const geo = new THREE.BufferGeometry();

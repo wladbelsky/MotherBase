@@ -63,6 +63,6 @@ const RADIO = {
     while (this.lines.length && this.lines[0].t > this.HOLD) this.lines.shift();
     if ((this.gap -= dt) <= 0 && this.q.length) { const d = new Date(); this.lines.push({ s: this.q.shift(), t: 0, at: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }); if (this.lines.length > this.MAX) this.lines.shift(); this.gap = this.GAP; }
     const h = this.lines.map((l, i) => `<div class="${i === this.lines.length - 1 ? 'new' : ''}${l.t > this.HOLD - 1 ? ' out' : ''}"><i>${l.at}</i>${l.s}</div>`).join('');
-    if (h !== this.html) { this.html = h; this.el.innerHTML = h; this.el.style.bottom = (CFG.hudBottom + 14) + 'px'; }
+    if (h !== this.html) { this.html = h; this.el.innerHTML = h; /* in a browser: just over the buttons (two rows of them on a phone) */ this.el.style.bottom = (CFG.we ? CFG.hudBottom + 14 : innerWidth <= 760 ? 98 : 56) + 'px'; }
   }
 };

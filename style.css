@@ -1,4 +1,4 @@
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0a1220; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0a1220; touch-action: none; }   /* touch-action: fingers never zoom or scroll the page — a pinch is the game's own zoom (js/ui.js) */
 #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* start-up splash (hidden by main.js once the shaders are warm; the 20 s fallback hides it even if scripts fail) */
@@ -120,6 +120,8 @@ body.hud-radio #hud > :not(#radio):not(#ask), body.hud-none #hud > :not(#ask) { 
 #view { position: absolute; right: 18px; bottom: 58px; display: flex; gap: 6px; }
 #view button { font: inherit; font-size: 1.25em; line-height: 1; width: 2.1em; height: 2.1em; color: inherit; cursor: pointer; background: rgba(8,14,20,.84); border: 1px solid rgba(var(--ui), .55); border-radius: 4px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
 #view button:hover { background: rgb(var(--ui)); color: #0a1220; }
+/* in a browser there is no taskbar to keep clear of: the buttons sit at the bottom edge, the radio feed above them */
+body.web #btns, body.web #view { bottom: 10px; }
 #view .web { display: none; } body.web #view .web { display: block; margin-left: 8px; }
 #view .pan { display: none; } body.roam #view .pan { display: block; } #view .pan + :not(.pan) { margin-left: 8px; }
 body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
@@ -148,6 +150,6 @@ body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
   #bar .res { flex: 1 1 auto; justify-content: center; padding: .35em .5em; }
   #btns { left: 6px; right: 6px; gap: 6px; }
   #btns button { flex: 1 1 0; min-width: 0; padding-left: .3em; padding-right: .3em; letter-spacing: .06em; }
-  #view { right: 6px; bottom: 112px; }
+  #view { right: 6px; bottom: 112px; } body.web #view { bottom: 54px; }
   #card { max-width: calc(100vw - 12px); }
 }

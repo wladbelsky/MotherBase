@@ -137,6 +137,10 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   `?v=N` works as ever; a copy kept for no connection). `APP.ask` is Chromium's install question: the SETTINGS
   card's INSTALL AS AN APP row. `index.html` has a viewport meta now, so a phone really gets the narrow layout; with `viewport-fit=cover`
   the scene runs under the status bar and the camera cutout, and `#hud` keeps inside the safe area (`env(safe-area-inset-*)`).
+- **Fingers** (a phone's browser): one drags the view, two pinch the game's own zoom (`VIEW.k`; the touch handlers
+  in `UI.init`); the page itself never zooms (`touch-action: none`, the viewport meta) — its zoom blurred the scene.
+- **In a browser the buttons sit at the bottom edge** (`body.web`: no taskbar to keep clear of — `CFG.hudBottom` is
+  for Wallpaper Engine only), the radio feed just over them (`js/radio.js`), docked cards over those (`UI.place`).
 - **A narrow screen** (`@media (max-width: 760px)` in `style.css`, `narrow` in `UI.place`): the bar wraps, the
   view buttons sit a row above the main ones, cards keep inside the screen.
 - **The arrow buttons glide**: `viewStep` adds to `VIEW_GO`, `viewEase` eases it off each step.
@@ -837,7 +841,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=51`.
+  (WE's CEF caches aggressively). Current: `v=52`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

@@ -303,3 +303,15 @@ test('no manifest and no service worker inside Wallpaper Engine', async ({ wp })
   await wp.boot({ query: '?app=1' });
   expect(await wp.run(() => [APP.on, !!document.querySelector('link[rel="manifest"]')])).toEqual([false, false]);
 });
+
+test('fingers: a pinch is the game zoom, one finger drags nothing on a small base and opens no card; in a browser the buttons sit at the bottom edge with the radio over them', async ({ wp, page }) => {
+  await wp.boot({ we: false });
+  const r = await wp.run(() => { const cv = document.getElementById('c'), T = (id, x, y) => new Touch({ identifier: id, target: cv, clientX: x, clientY: y }), ev = (type, ts) => cv.dispatchEvent(new TouchEvent(type, { touches: ts, changedTouches: ts, bubbles: true, cancelable: true }));
+    const k0 = VIEW.k, card0 = !!UI.card; ev('touchstart', [T(1, 300, 300), T(2, 400, 300)]); ev('touchmove', [T(1, 250, 300), T(2, 450, 300)]); const k1 = VIEW.k; ev('touchmove', [T(1, 320, 300), T(2, 380, 300)]); const k2 = VIEW.k; ev('touchend', []);
+    return { k0, k1, k2, dragged: UI.dragged, card: !!UI.card || card0, ta: getComputedStyle(document.body).touchAction, vp: document.querySelector('meta[name="viewport"]').content }; });
+  expect(r.k1, 'fingers apart: closer').toBeLessThan(r.k0); expect(r.k2, 'fingers together: farther').toBeGreaterThan(r.k1);
+  expect([r.dragged, r.card, r.ta]).toEqual([false, false, 'none']); expect(r.vp).toContain('user-scalable=no');
+  await wp.run(() => { UI.refresh(); RADIO.say('Test line.'); }); await wp.sim(2);
+  const b = await wp.run(() => { const q = id => document.getElementById(id).getBoundingClientRect(); return { h: innerHeight, btns: q('btns'), view: q('view'), radio: q('radio') }; });
+  expect(b.h - b.btns.bottom).toBeLessThan(14); expect(b.h - b.view.bottom).toBeLessThan(14); expect(b.radio.height).toBeGreaterThan(5); expect(b.radio.bottom, 'the radio clears the buttons').toBeLessThanOrEqual(b.btns.top);
+});

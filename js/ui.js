@@ -79,6 +79,15 @@ const UI = {
     addEventListener('mousemove', e => { const d = this.drag; if (!d) return; if (!(e.buttons & 1)) { this.drag = null; return; }
       d.far += Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y); if (d.far > 6) { if (!this.dragged) { this.dragged = true; this.close(); } viewPan(e.clientX - d.x, e.clientY - d.y); } d.x = e.clientX; d.y = e.clientY; });
     addEventListener('mouseup', () => { if (this.drag && this.dragged) viewKeep(); this.drag = null; });
+    // fingers (a phone's browser; the user, 2026-12-03: the page's own zoom blurred everything): one drags the view, two pinch
+    // the game's zoom (VIEW.k). The page itself never zooms (touch-action, the viewport meta). A tap still comes as a click.
+    const span = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), grab = t => { this.touch = t.length >= 2 ? { d: Math.max(1, span(t)), k: VIEW.k } : t.length ? { x: t[0].clientX, y: t[0].clientY, far: 0 } : null; };
+    cv.addEventListener('touchstart', e => { this.idle = 0; this.awaySeen = true; this.dragged = false; grab(e.touches); }, { passive: true });
+    cv.addEventListener('touchmove', e => { const T = this.touch, t = e.touches; if (!T || !t.length) return; e.preventDefault();
+      if (T.d && t.length >= 2) { if (!this.dragged) { this.dragged = true; this.close(); } VIEW.k = T.k * T.d / Math.max(1, span(t)); viewPlace(); updateCamera(); this.roam(); }
+      else if (!T.d) { const dx = t[0].clientX - T.x, dy = t[0].clientY - T.y; T.far += Math.abs(dx) + Math.abs(dy); if (T.far > 6) { if (!this.dragged) { this.dragged = true; this.close(); } viewPan(dx, dy); } T.x = t[0].clientX; T.y = t[0].clientY; } }, { passive: false });
+    const lift = e => { if (this.dragged) viewKeep(); grab(e.touches); if (this.touch && !this.touch.d) this.touch.far = 7; if (!e.touches.length) this.dragged = false; };   // a finger left of a pinch goes on as a drag; no click follows a touch that moved
+    cv.addEventListener('touchend', lift); cv.addEventListener('touchcancel', lift);
     for (const b of document.querySelectorAll('#view button')) b.onclick = e => { e.stopPropagation(); const v = b.dataset.v, P = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[v]; if (P) viewStep(P[0], P[1]); else if (v === 'set') { if (this.card && this.card.type === 'settings') this.close(); else { this.setMode(null); this.open({ type: 'settings' }, innerWidth, 0); } } else if (v === 'home') viewHome(); else viewZoom(v === 'in' ? 1 : -1); this.roam(); };
     addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
     this.el.paint.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'paint') this.close(); else { this.setMode(null); this.open({ type: 'paint', tab: 'base' }, 0, 0); } };
@@ -210,10 +219,10 @@ const UI = {
   close() { this.card = null; this.el.card.hidden = true; },
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
-    const narrow = innerWidth <= 760, up = narrow ? 166 : 112;   // a phone: the view buttons sit a row higher, the bar is three rows
+    const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, up = (narrow ? 118 : 64) + low;   // a phone: the view buttons sit a row higher, the bar is three rows; low: the taskbar's room (Wallpaper Engine only)
     if (this.card.type === 'settings') { e.style.left = Math.max(6, innerWidth - w - (narrow ? 6 : 18)) + 'px'; e.style.top = Math.max(narrow ? 100 : 44, innerHeight - h - up) + 'px'; return; }   // over its button, at the right
     if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = (narrow ? 6 : 18) + 'px'; e.style.top = Math.max(narrow ? 100 : 44, innerHeight - h - up) + 'px'; return; }   // docked over its button, never on top of it
-    e.style.left = clamp(x + 18, 6, Math.max(6, innerWidth - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, narrow ? 100 : 44, Math.max(narrow ? 100 : 44, innerHeight - h - CFG.hudBottom - 8)) + 'px';
+    e.style.left = clamp(x + 18, 6, Math.max(6, innerWidth - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, narrow ? 100 : 44, Math.max(narrow ? 100 : 44, innerHeight - h - low - 8)) + 'px';
   },
   draw() {
     const S = GAME.S, c = this.card, e = this.el.card; let h = '';

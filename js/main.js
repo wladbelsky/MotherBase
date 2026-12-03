@@ -295,7 +295,7 @@ function viewPan(dx, dy) {
 }
 /* a third of the frame towards a side of the screen (sx, sy: −1 / 0 / 1): the arrow buttons, for where a drag is not to be had.
    The view glides there (the user, 2026-12-03): the way to go is kept in VIEW_GO and eased off by viewEase each step. */
-const VIEW_GO = { x: 0, z: 0, on: false };
+const VIEW_GO = { x: 0, z: 0, lk: 0, on: false };   // lk: the zoom still to go, as a logarithm (the + / − buttons glide too: the user, 2026-12-03)
 function viewStep(sx, sy) {
   if (!viewRoam()) return;
   groundAt(0, 0, 22, _va); groundAt(sx * 0.6, sy * 0.6, 22, _vb);
@@ -306,10 +306,11 @@ function viewEase(dt) {
   const k = 1 - Math.exp(-dt * 6), dx = VIEW_GO.x * k, dz = VIEW_GO.z * k, x0 = VIEW.px, z0 = VIEW.pz;
   VIEW.px += dx; VIEW.pz += dz; viewPlace(); updateCameraPose();
   VIEW_GO.x = Math.abs(VIEW.px - x0 - dx) > 1e-6 ? 0 : VIEW_GO.x - dx; VIEW_GO.z = Math.abs(VIEW.pz - z0 - dz) > 1e-6 ? 0 : VIEW_GO.z - dz;   // stopped at the base's edge: no further that way
-  if (Math.hypot(VIEW_GO.x, VIEW_GO.z) < 0.05) { VIEW_GO.x = VIEW_GO.z = 0; VIEW_GO.on = false; viewKeep(); }
+  if (VIEW_GO.lk) { const dl = VIEW_GO.lk * k, k0 = VIEW.k; VIEW.k *= Math.exp(dl); viewPlace(); updateCamera(); VIEW_GO.lk = Math.abs(Math.log(VIEW.k / k0) - dl) > 1e-6 ? 0 : Math.abs(VIEW_GO.lk - dl) < 0.003 ? 0 : VIEW_GO.lk - dl; }   // at a limit of the zoom: no further
+  if (Math.hypot(VIEW_GO.x, VIEW_GO.z) < 0.05 && !VIEW_GO.lk) { VIEW_GO.x = VIEW_GO.z = 0; VIEW_GO.on = false; viewKeep(); }
 }
-function viewZoom(dir) { VIEW.k *= dir > 0 ? 0.8 : 1.25; viewPlace(); updateCamera(); viewKeep(); }
-function viewHome() { VIEW_GO.x = VIEW_GO.z = 0; VIEW_GO.on = false; VIEW.px = VIEW.pz = 0; VIEW.k = 1; viewPlace(); updateCamera(); viewKeep(); }
+function viewZoom(dir) { VIEW_GO.lk += Math.log(dir > 0 ? 0.8 : 1.25); VIEW_GO.on = true; }   // glides there (viewEase), as the arrows do
+function viewHome() { VIEW_GO.x = VIEW_GO.z = VIEW_GO.lk = 0; VIEW_GO.on = false; VIEW.px = VIEW.pz = 0; VIEW.k = 1; viewPlace(); updateCamera(); viewKeep(); }
 let camAz = CFG.camAngle * DEG, camT = 0;
 function resize() { renderer.setSize(window.innerWidth, window.innerHeight, false); viewPlace(); updateCamera(); }   // viewPlace: the zoom's limits follow the window's shape
 /* the frame follows the base's extent (BOUNDS.viewH at zoom 100; narrow windows get more height), the haze the frame */

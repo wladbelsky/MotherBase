@@ -199,16 +199,16 @@ test('the view: a drag pans within the base, + and − zoom, ◎ comes home; a b
   expect(await wp.run(() => document.getElementById('card').innerText)).toContain('COMMAND');
   await wp.page.click('#card [data-act="close"]');
   // zoomed in, the platform is wider than the frame: now it pans, within its extent and a margin
-  await wp.page.click('#view [data-v="in"]'); let t = await tgt(); expect(t[2]).toBe(100); expect(await shown()).toEqual(['block', true]);
+  await wp.page.click('#view [data-v="in"]'); let t = await tgt(); expect(t[2], 'the zoom glides: nothing at the click itself').toBe(125); await wp.sim(0.2); const zmid = (await tgt())[2]; expect(zmid).toBeLessThan(120); expect(zmid, 'on its way').toBeGreaterThan(102); await wp.sim(2); t = await tgt(); expect(t[2]).toBe(100); expect(await shown()).toEqual(['block', true]);
   await drag(640, 300, 340, 420);
   t = await tgt(); expect(Math.hypot(t[0], t[1])).toBeGreaterThan(30); expect(Math.abs(t[0])).toBeLessThanOrEqual(50); expect(Math.abs(t[1])).toBeLessThanOrEqual(50);
   expect(JSON.parse(await wp.run(() => localStorage.getItem('mb.view'))).px).toBe(t[0]);
   // the sun, its shadows and the water come along
   expect(await wp.run(() => [Math.round(sunLight.target.position.x - CAM_TGT.x), Math.abs(water.position.x - CAM_TGT.x) <= 4, waterUniforms.uOff.value.x === water.position.x])).toEqual([0, true, true]);
-  await wp.page.click('#view [data-v="in"]'); await wp.page.click('#view [data-v="in"]');
+  await wp.page.click('#view [data-v="in"]'); await wp.page.click('#view [data-v="in"]'); await wp.sim(2.5);
   expect((await tgt())[2], 'no closer than this').toBe(90);
   await wp.page.click('#view [data-v="home"]'); expect(await tgt()).toEqual([0, 0, 125, 1]); expect(await shown()).toEqual(['none', false]);
-  await wp.page.click('#view [data-v="out"]'); expect((await tgt())[2], 'a small base: nothing wider than itself').toBe(125);
+  await wp.page.click('#view [data-v="out"]'); await wp.sim(2); expect((await tgt())[2], 'a small base: nothing wider than itself').toBe(125);
   // a wide base: the frame stops at VIEW_FIT, the rest is reached by panning or zooming out
   await wp.run(() => { for (let i = 1; i <= 9; i++) GAME.S.cells.push({ i, j: 0, key: 'rig', lvl: 1, job: null }, { i: -i, j: 0, key: 'storage', lvl: 1, job: null }); GAME.sync(); __t.render(); });
   t = await tgt(); expect(t[2]).toBe(400); expect(await wp.run(() => Math.round(BOUNDS.viewH))).toBeGreaterThan(900);
@@ -219,7 +219,7 @@ test('the view: a drag pans within the base, + and − zoom, ◎ comes home; a b
   expect(mid[0], 'it glides: nothing at the click itself').toBe(s0[0]); expect(s0[0] - part[0], 'part of the way a moment later').toBeGreaterThan(20); expect(part[0] - s1[0]).toBeGreaterThan(20);
   expect(s0[0] - s1[0], 'the view went right: the base slid left').toBeGreaterThan(200); expect(s2[1] - s1[1], 'the view went up').toBeGreaterThan(40);
   const s3 = await scr(); await wp.page.click('#view [data-v="l"]'); await wp.sim(2); expect((await scr())[0] - s3[0], 'and back left').toBeGreaterThan(200);
-  for (let k = 0; k < 6; k++) await wp.page.click('#view [data-v="out"]');
+  for (let k = 0; k < 6; k++) await wp.page.click('#view [data-v="out"]'); await wp.sim(3);
   expect((await tgt())[2]).toBe(760);
   await wp.page.click('#view [data-v="home"]');
   for (let k = 0; k < 8; k++) { await wp.page.mouse.move(900, 360); await wp.page.mouse.down(); await wp.page.mouse.move(200, 360, { steps: 4 }); await wp.page.mouse.up(); }

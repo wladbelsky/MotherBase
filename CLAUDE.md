@@ -154,7 +154,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   dealt out by height, a ◀ n / m ▶ row, `c.cp`). In a browser every card ends over the bottom buttons (`UI.tall`, `UI.place`: `R.up`), not at the window's foot. The lists that shorten themselves (`shrink`) still do so first.
 - **A narrow screen** (`@media (max-width: 760px)` in `style.css`, `narrow` in `UI.place`): the bar wraps, the
   view buttons sit a row above the main ones, cards keep inside the screen.
-- **The arrow buttons glide**: `viewStep` adds to `VIEW_GO`, `viewEase` eases it off each step.
+- **The arrow buttons glide, and so do + and −**: `viewStep` / `viewZoom` add to `VIEW_GO` (`x`, `z`; `lk` the zoom
+  to go, as a logarithm), `viewEase` eases it off each step.
 - The summary of the time away goes by itself: `AWAY_SHOW` 40 s after the mouse first moves, or `AWAY_IDLE` 5 min
   with nobody there at all.
 
@@ -964,7 +965,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=78`.
+  (WE's CEF caches aggressively). Current: `v=79`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

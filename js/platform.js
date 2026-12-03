@@ -367,6 +367,25 @@ function turret(root, x, y, z) {
   const g = node(t, 'gun', 1.3, 1.1, 0, true); hcyl(g, 0.16, 5.2, PAL.dark, 2.6, 0, 0, 0, 8); hcyl(g, 0.3, 1.2, PAL.olive, 0.5, 0, 0, 0, 8);
   g.rotation.z = 0.2; t.rotation.y = krand(0, TAU);
 }
+/* a gun tub: a small ledge off the deck's +x edge (zc its middle along the edge) with a turret on it — the command
+   platform's own gun, clear of everything on its crowded deck */
+function gunTub(root, p, zc) {
+  const x0 = DECK_HALF, w = 6.4, x = x0 + w / 2, Y = MAIN_Y;
+  deckSlab(p, w, 6.4, Y, PAL.deck, x, zc); railing(p, [[x0 + 0.3, zc - 3.2], [x0 + w, zc - 3.2], [x0 + w, zc + 3.2], [x0 + 0.3, zc + 3.2]], Y);
+  for (const s of [-1, 1]) strut(p, [x0 + w - 0.4, Y - 0.4, zc + s * 2.8], [x0 - 0.3, CELLAR_Y + 0.5, zc + s * 2.8], 0.16, PAL.leg);
+  turret(root, x + 0.2, Y, zc);
+}
+/* a small craft on a cradle on deck (static): a patrol boat ashore */
+function boatOnDeck(p, x, y, z, c) {
+  for (const s of [-2.2, 1.6]) box(p, 0.4, 0.9, 2.6, PAL.steel, x + s, y + 0.45, z);
+  prism(p, [[x - 4.4, z - 1.3], [x + 2.4, z - 1.3], [x + 4.8, z], [x + 2.4, z + 1.3], [x - 4.4, z + 1.3]], y + 0.9, 1.1, c || PAL.pipe);
+  box(p, 2.4, 1.2, 1.8, PAL.white, x - 1.1, y + 2.6, z); box(p, 0.1, 0.5, 1.6, PAL.glass, x + 0.14, y + 2.8, z); box(p, 6.6, 0.14, 2.7, PAL.orange, x - 1, y + 2.03, z);
+}
+/* a launch rail with a drone on it (static): canted up along +x */
+function droneRail(p, x, y, z) {
+  const r = box(p, 7, 0.3, 0.9, PAL.steel, x, y + 1.5, z); r.rotation.z = 0.22; cyl(p, 0.25, 0.3, 2.3, 8, PAL.dark, x + 2.2, y + 1.15, z); cyl(p, 0.25, 0.3, 0.8, 8, PAL.dark, x - 2.6, y + 0.4, z);
+  const d = prism(p, [[2.4, 0], [-1.7, -2.6], [-1.0, 0], [-1.7, 2.6]], 0, 0.22, PAL.white); d.position.set(x - 0.4, y + 1.75, z); d.rotation.z = 0.22;
+}
 /* a box launcher on a pedestal, canted up (static) */
 function launcher(p, x, y, z, rot) {
   cyl(p, 0.9, 1.1, 1.8, 10, PAL.steel, x, y + 0.9, z);

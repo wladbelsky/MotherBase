@@ -191,7 +191,7 @@ function layoutBase(spec, lvl) {
   else if (kind === 'build' && MODULES[key]) { const n = stageCount(key), w = Math.ceil(n / 2); for (let k = 0; k < n; k++) addPlatform(key, 1, (k % w) - (w >> 1), Math.floor(k / w) * 2, { upto: k }); }   // every building stage, in two rows
   else if (kind === 'works' && MODULES[key]) addPlatform(key, lvl, 0, 0, { works: true });
   else if (kind === 'demo') {
-    const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1], hangar: [-2, 0], beacon: [-2, -1], framebay: [-1, 2] };
+    const cells = { command: [0, 0], helipad: [-1, 0], quarters: [0, -1], rig: [1, 0], refinery: [2, 0], storage: [1, -1], workshop: [-1, -1], comms: [-1, 1], medbay: [0, 1], defence: [2, -1], dock: [1, 1], hangar: [-2, 0], beacon: [-2, -1], framebay: [-1, 2], boatyard: [2, 1], dronebay: [-2, 1] };
     for (const k of MODULE_KEYS) addPlatform(k, lvl, cells[k][0], cells[k][1], {});
   } else addPlatform('command', 1, 0, 0, {});
   linkBase();
@@ -467,7 +467,7 @@ function step(dt) {
   WAVE.amp = Math.min(CFG.waves / 100 * WEATHER.waveMul, WAVE_MAX);
   waveAdvance(dt);
   waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
-  if (!warming) { AUD.update(dt); GAME.step(dt, Date.now()); HELIS.update(dt); SHIPS.update(dt); IRON.update(dt); RAID.update(dt); UI.update(dt); RADIO.update(dt); }
+  if (!warming) { AUD.update(dt); GAME.step(dt, Date.now()); HELIS.update(dt); SHIPS.update(dt); IRON.update(dt); RAID.update(dt); GUARDS.update(dt); UI.update(dt); RADIO.update(dt); }
   moveCamera(dt); viewEase(dt);
   updatePlatform(dt);
   FX.flame.update(dt);

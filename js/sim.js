@@ -40,7 +40,7 @@ const DEFS = {
   command:  { name: 'Command', unique: true,
     money: [0, 5000, 90000], mat: [0, 200, 1400], time: [0, 1500, 14400],
     oil: [10, 14, 20], refine: [4, 6, 10], staff: [6, 10, 16], cap: [{ oil: 400, fuel: 100, mat: 150 }, { oil: 900, fuel: 250, mat: 400 }, { oil: 2000, fuel: 600, mat: 1000 }],
-    limit: [8, 24, 80], slots: [3, 4, 6], bays: [1, 1, 1],
+    limit: [8, 24, 80], slots: [3, 4, 6], bays: [1, 1, 1], guard0: [0.6, 0.9, 1.2], boats: [1, 1, 1],   // its own gun and a patrol boat: a new base is not defenceless (guard0: counted in the defence only, not as a defence platform's `guard` is elsewhere)
     need: [null, { platforms: 6 }, { platforms: 18 }] },
   rig:      { name: 'Drilling rig', money: [250, 2400, 16000], mat: [20, 100, 380], time: [150, 1350, 9000], oil: [30, 80, 200] },
   refinery: { name: 'Refinery', money: [900, 7000, 45000], mat: [60, 260, 880], time: [300, 2200, 13500], refine: [20, 60, 160], need: [{ rig: 1 }, null, null] },
@@ -53,6 +53,10 @@ const DEFS = {
   comms:    { name: 'Comms', money: [1000, 8200, 55000], mat: [60, 280, 1000], time: [300, 2700, 13500], offline: [24, 48, 72], tier: [1, 2, 3], need: [{ command: 2 }, null, null] },
   medbay:   { name: 'Medbay', money: [800, 6400, 42000], mat: [50, 230, 820], time: [300, 2200, 12000], heal: [1.5, 2.5, 4], need: [{ quarters: 1 }, null, null] },
   defence:  { name: 'Defence', money: [1500, 12000, 75000], mat: [120, 520, 1600], time: [420, 3100, 16000], guard: [1, 2.5, 5], need: [{ command: 2 }, null, null] },
+  /* two more platforms of defence (the user, 2026-12-03): patrol boats from Command 2, drones from Command 3 —
+     `boats` / `drones`: how many are out round the platform (js/raid.js GUARDS shows them; they count in `guard`) */
+  boatyard: { name: 'Patrol boats', money: [2200, 15000, 90000], mat: [140, 560, 1700], time: [480, 3300, 17000], guard: [1.5, 3, 6], boats: [1, 2, 3], need: [{ command: 2 }, null, null] },
+  dronebay: { name: 'Drone station', money: [9000, 60000, 320000], mat: [300, 900, 2400], time: [900, 5400, 22000], guard: [2.5, 5, 9], drones: [2, 3, 4], need: [{ command: 3 }, null, null] },
   dock:     { name: 'Dock', money: [1100, 8800, 58000], mat: [70, 310, 1050], time: [360, 2700, 14400], pier: true, mat_in: [4, 10, 24], hold: [150, 400, 1000], need: [{ storage: 1 }, null, null] },
   /* the lighthouse: a monument, one only, it gives nothing but rating (glory, js/glory.js). A late thing, kept out of
      sight until then (`secret`, the user 2026-12-03: nobody should sink an early game into it): a full command

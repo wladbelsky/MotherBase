@@ -175,3 +175,24 @@ test('music from a file in a browser: the settings row opens the file dialog, th
   expect(sp.length).toBe(128); expect(sp.slice(0, 64)).toEqual(sp.slice(64)); expect(Math.max(...sp.slice(0, 8))).toBeCloseTo(1, 5); expect(Math.max(...sp.slice(12, 64))).toBe(0);
   expect(await wp.run(() => { MUSIC.toggle(); MUSIC.toggle(); return true; }), 'play and pause do not throw').toBe(true);
 });
+
+test('the base\'s own patrol: a boat for the command platform, boats and drones for their platforms; a gun on the command platform; they fire in a raid', async ({ wp }) => {
+  await wp.boot({ query: '?demo=124&raids=cosmetic' });
+  await wp.sim(1);
+  expect(await wp.run(() => [GUARDS.list.map(u => u.kind), PLATFORMS[0].turrets.length])).toEqual([['boat'], 1]);
+  const g0 = await wp.run(() => { __t.render(); return renderer.info.memory.geometries; });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'boatyard', lvl: 2, job: null }, { i: -1, j: 0, key: 'dronebay', lvl: 1, job: null }); GAME.sync(); }); await wp.sim(1);
+  const u = await wp.run(() => GUARDS.list.map(u => ({ k: u.kind, y: u.g.position.y, r: Math.round(Math.hypot(u.g.position.x - u.x, u.g.position.z - u.z)), vis: u.g.visible })));
+  expect(u.map(x => x.k).sort()).toEqual(['boat', 'boat', 'boat', 'drone', 'drone']); expect(u.every(x => x.vis)).toBe(true);
+  for (const x of u) { if (x.k === 'boat') { expect(Math.abs(x.y)).toBeLessThan(4); expect(x.r).toBe(29); } else { expect(x.y).toBeGreaterThan(38); expect(x.r).toBeGreaterThanOrEqual(35); } }
+  // they move, and in a raid they fire
+  const pos = () => wp.run(() => GUARDS.list.map(u => [u.g.position.x, u.g.position.z])); const p0 = await pos(); await wp.sim(3); const p1 = await pos(); expect(p1.every((q, k) => Math.hypot(q[0] - p0[k][0], q[1] - p0[k][1]) > 5)).toBe(true);
+  await wp.run(() => { window.__gf = 0; const f = GUARDS.fire; GUARDS.fire = function (live) { if (live.length) window.__gf++; return f.call(this, live); }; });
+  for (let k = 0; k < 40 && !(await wp.run(() => window.__gf)); k++) await wp.sim(2);
+  expect(await wp.run(() => window.__gf), 'fired with the turrets').toBeGreaterThan(0);
+  // a platform knocked out or gone takes its patrol with it; nothing is left behind
+  await wp.run(() => { const S = GAME.S; S.cells = S.cells.filter(c => c.key !== 'boatyard' && c.key !== 'dronebay'); GAME.sync(); }); await wp.sim(1);
+  expect(await wp.run(() => GUARDS.list.map(u => u.kind))).toEqual(['boat']);
+  await wp.run(() => { RAID.end(); }); await wp.sim(1);
+  expect(await wp.run(() => { __t.render(); return renderer.info.memory.geometries; })).toBeLessThanOrEqual(g0 + 2);
+});

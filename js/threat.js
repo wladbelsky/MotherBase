@@ -26,7 +26,7 @@ Object.assign(SIM, {
   raidAlert(S, on) { S.raid.alert = !!on && S.raid.mode !== 'off'; return { ok: true }; },
   /* how strong they come, and what stands against them */
   threat(S) { return 1 + Math.log2(1 + this.worth(S) / 4000); },
-  defence(S) { return this.sum(S, 'guard') + 0.5 * this.deptLevel(S, 'sec') + S.helis.filter(h => HELI[h.type].combat && h.st === 'ready').length + this.frameGuard(S); },
+  defence(S) { return this.sum(S, 'guard') + this.sum(S, 'guard0') + 0.5 * this.deptLevel(S, 'sec') + S.helis.filter(h => HELI[h.type].combat && h.st === 'ready').length + this.frameGuard(S); },
   repelChance(S) { const d = this.defence(S); return Math.min(0.97, 0.25 + 0.72 * d / (d + this.threat(S))); },
   /* what a knocked-out module costs to put right: a share of what its levels cost (the platform's base not counted) */
   repairCost(S, c) {

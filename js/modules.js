@@ -39,6 +39,7 @@ const MODULES = {
     });
     stg(() => crane(g, 14.5, Y, 14.5, 22 + lvl), true);
     stg(() => cargoDeck(d, o.well !== false ? 6.5 : 8.5), true);   // where a slung load is set down when the base has no store
+    stg(() => gunTub(g, d, 10.5), true);                       // the base's first gun: a new base is not defenceless (its patrol boat: GUARDS)
     stg(() => {
       for (let i = 0; i < 2; i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
       container(d, 6.5, Y, 15, 0, 0x2f5f8a); container(d, 6.5, Y + 2.6, 15, 0, 0xa8482e); container(d, 6.6, Y, 11.6, 0.04, 0x4c7a4a);
@@ -281,6 +282,28 @@ const MODULES = {
       for (let i = 0; i < 2 + lvl; i++) box(d, 1.6, 1.2, 1.2, PAL.olive, 3.4 + i * 2, Y + 0.6, -5.5);               // ammunition
       for (const [x, z] of [[-19, 8], [19, 6], [-8, 19], [6, -19]]) box(d, Math.abs(x) > 18 ? 0.6 : 7, 1.5, Math.abs(x) > 18 ? 7 : 0.6, PAL.sand, x, Y + 0.75, z);   // blast walls, clear of the gates
     });
+  } },
+
+  /* patrol boats: the boathouse, a davit, boats on their cradles (one a level ashore; as many out on patrol: GUARDS, js/raid.js) */
+  boatyard: { name: 'Patrol boats', build(g, d, lvl) {
+    stg(() => { shed(d, -10.5, Y, -11, 13, 12, 6.5, PAL.pipe); box(d, 0.2, 4.6, 8, PAL.dark, -3.95, Y + 2.3, -11); });                          // the boathouse, its door to the walkway
+    stg(() => crane(g, 14.5, Y, 14.5, 17 + lvl * 2, PAL.orange), true);                                                                       // the davit
+    stg(() => { for (let i = 0; i < lvl; i++) boatOnDeck(d, 10.5, Y, -15.5 + i * 5.2, i % 2 ? PAL.steel : PAL.pipe); });                        // boats ashore
+    stg(() => { block(d, -12, Y, 11.5, 9, 3.4, 7, 1, PAL.white); box(d, 9.4, 0.25, 7.4, PAL.dark, -12, Y + 3.5, 11.5);
+      lattice(d, [-15, Y + 3.6, 13.5], [-15, Y + 9 + lvl * 2, 13.5], 1.6, 1.0, PAL.steel, 3 + lvl, 0.08); radar(g, -15, Y + 9.4 + lvl * 2, 13.5, 2.2 + lvl * 0.4); redLight(-15, Y + 10.6 + lvl * 2, 13.5); });   // the watch office, its radar
+    stg(() => { drums(d, 5, Y, 6, 4, PAL.red); drums(d, 5, Y, 9, 4); reel(d, 8.5, Y, 6.5, 0.9); lampPost(d, 4.2, Y, 17.5, 4.6); lampPost(d, -4.2, Y, -17.5, 4.6);
+      if (lvl >= 2) { box(d, 6, 2.6, 3.4, PAL.olive, -13, Y + 1.3, 4.6); fireMonitor(d, 17.5, Y, -4.5, 0.6); } if (lvl >= 3) forklift(d, 6.5, Y, 12.5, 0.5); });
+  } },
+
+  /* drone station: the control building under its dishes, launch rails with drones on them (GUARDS shows those in the air) */
+  dronebay: { name: 'Drone station', build(g, d, lvl) {
+    stg(() => { block(d, -11, Y, -11, 12, 5.2, 11, 2, PAL.white); box(d, 12.4, 0.3, 11.4, PAL.dark, -11, Y + 5.35, -11); radome(d, -13.5, Y + 5.5, -13, 1.9); });
+    stg(() => { for (let i = 0; i < lvl + 1; i++) droneRail(d, 11, Y, i < 3 ? -15.5 + i * 5.4 : 15.5); });                                       // the rails: a drone on each
+    stg(() => { lattice(d, [-15, Y, 14], [-15, Y + 12 + lvl * 3, 14], 2.6, 1.4, PAL.steel, 4 + lvl, 0.1); box(d, 2.8, 0.3, 2.8, PAL.dark, -15, Y + 12 + lvl * 3, 14);
+      radar(g, -15, Y + 12.5 + lvl * 3, 14, 3 + lvl * 0.6); redLight(-15, Y + 14 + lvl * 3, 14); });                                               // the control mast
+    stg(() => { shed(d, -9, Y, 8, 8, 6, 4.2, PAL.olive); dishBig(g, 9, Y, 9, 2.6 + lvl * 0.3); });                                                // the workshop, the link dish
+    stg(() => { for (let i = 0; i < 2 + lvl; i++) box(d, 1.8, 1.0, 1.2, PAL.sand, 4.5 + (i % 3) * 2.2, Y + 0.5, 15.5 + Math.floor(i / 3) * 1.6); lampPost(d, 17.5, Y, 4.2, 4.6); lampPost(d, -4.2, Y, 17.5, 4.6);
+      if (lvl >= 2) { box(d, 4, 2.8, 3, PAL.green, 15.5, Y + 1.4, 15.5); cyl(d, 0.3, 0.3, 4, 8, PAL.dark, 16.8, Y + 4.8, 16.4); } });                  // crates, the generator
   } },
 
   /* dock: the boat landing off the +z edge, a crane over it, cargo, boats alongside */

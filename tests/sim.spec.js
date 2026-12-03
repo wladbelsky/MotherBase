@@ -146,7 +146,7 @@ test('the Iron Frame: its bay, the three contracts that bring it home, what it a
   const d0 = SIM.defence(S), r0 = SIM.rating(S), chance = SIM.repelChance(S);
   let ev = []; SIM.sagaDone(S, 4, ev); SIM.sagaDone(S, 5, ev); expect(S.frame.home).toBe(false); expect(ev.map(e => e.type)).toEqual(['saga', 'saga']); expect(ev[0].look).toBe(null);
   ev = []; SIM.sagaDone(S, 6, ev); expect(ev.map(e => e.type)).toEqual(['saga', 'frame']); expect(S.frame.home).toBe(true); expect(S.saga.step).toBe(SAGA.length);
-  expect(SIM.defence(S) - d0).toBe(DEFS.framebay.frame[0]); expect(SIM.repelChance(S)).toBeGreaterThan(chance); expect(SIM.rating(S) - r0).toBe(3 * 80 + 300);
+  expect(SIM.defence(S) - d0).toBeCloseTo(DEFS.framebay.frame[0], 9); expect(SIM.repelChance(S)).toBeGreaterThan(chance); expect(SIM.rating(S) - r0).toBe(3 * 80 + 300);
   SIM.at(S, -1, 0).down = true; expect(SIM.frameGuard(S), 'its bay knocked out: it is not served').toBe(0); delete SIM.at(S, -1, 0).down;
   expect(SIM.lookState(S, 'frame', 'stock').open).toBe(true); expect(SIM.setLook(S, 'frame', 'stock').ok).toBe(true); expect(SIM.lookState(S, 'frame', 'hazard')).toMatchObject({ open: false, why: 'price' });
   expect(SIM.valid(S)).toBe(true);
@@ -620,9 +620,9 @@ test('a base can go on growing: eighty platforms, the first dozen dearer steeply
 });
 
 test('raids: a wave is held or gets through; losses stay within the day\'s budget and never touch the command platform', () => {
-  const { SIM, RAID_DAY, RAID_SHARE, RAID_MODES } = load(), S = quiet(SIM, 3);
+  const { SIM, RAID_DAY, RAID_SHARE, RAID_MODES, DEFS } = load(), S = quiet(SIM, 3);
   expect(S.raid).toMatchObject({ mode: 'losses', log: [], waves: 0, alert: false }); expect(RAID_MODES).toEqual(['off', 'cosmetic', 'losses']);
-  expect(SIM.repelChance(S), 'no defences: one wave in four is held').toBeCloseTo(0.25, 9);
+  expect(SIM.defence(S), 'a new base has its own gun and a patrol boat').toBeCloseTo(DEFS.command.guard0[0], 9); expect(SIM.repelChance(S)).toBeCloseTo(0.25 + 0.72 * 0.6 / 1.6, 9);
   // a base worth hitting
   rich(S); for (const [i, j, k] of [[1, 0, 'rig'], [-1, 0, 'rig'], [0, 1, 'storage'], [0, -1, 'helipad'], [1, 1, 'quarters']]) SIM.build(S, i, j, k); finish(SIM, S); rich(S);
   for (const c of S.cells) if (c.key !== 'command') { SIM.upgrade(S, c.i, c.j); } finish(SIM, S); rich(S);
@@ -896,4 +896,16 @@ test('where the oil and the fuel come from and go; the stock kept is the player\
   // keep all of it: nothing more is sold until the store is full
   expect(SELL_STEPS).toContain(1); expect(SIM.setSell(S, 'fuel', 1).ok).toBe(true); const s2 = S.stats.sold.fuel; SIM.tick(S, 600); expect(S.stats.sold.fuel).toBe(s2); expect(SIM.flow(S).fuel.full).toBe(false);
   expect(SIM.setSell(S, 'gold', 1).ok).toBe(false);
+});
+
+test('a new base defends itself a little; patrol boats come with Command 2, drones with Command 3', () => {
+  const { SIM, DEFS } = load(), S = quiet(SIM, 51); rich(S);
+  expect(SIM.defence(S)).toBeCloseTo(0.6, 9); expect(DEFS.command.boats).toEqual([1, 1, 1]);
+  expect(SIM.canBuild(S, 1, 0, 'boatyard').miss).toEqual([{ what: 'command', need: 2 }]); expect(SIM.canBuild(S, 1, 0, 'dronebay').miss).toEqual([{ what: 'command', need: 3 }]);
+  SIM.at(S, 0, 0).lvl = 2; expect(SIM.build(S, 1, 0, 'boatyard').ok).toBe(true); expect(SIM.canBuild(S, -1, 0, 'dronebay').why).toBe('need'); finish(SIM, S);
+  expect(SIM.defence(S)).toBeCloseTo(0.9 + DEFS.boatyard.guard[0], 9);
+  SIM.at(S, 0, 0).lvl = 3; rich(S); expect(SIM.build(S, -1, 0, 'dronebay').ok).toBe(true); finish(SIM, S);
+  expect(SIM.defence(S)).toBeCloseTo(1.2 + DEFS.boatyard.guard[0] + DEFS.dronebay.guard[0], 9); expect(DEFS.boatyard.boats).toEqual([1, 2, 3]); expect(DEFS.dronebay.drones).toEqual([2, 3, 4]);
+  const c = { id: 1, kind: 'cash', min: 10, fuel: 16, chance: 0.9, reward: { money: 100 } }; SIM.at(S, 1, 0).down = true;
+  expect(SIM.defence(S), 'a platform knocked out guards nothing').toBeCloseTo(1.2 + DEFS.dronebay.guard[0], 9); expect(SIM.valid(JSON.parse(JSON.stringify(S)))).toBe(true);
 });

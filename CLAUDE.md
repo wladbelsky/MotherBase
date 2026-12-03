@@ -88,6 +88,15 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   module, Extraction's bonus, what goes to the refineries, what is sold a minute and for how much, sold in all, and
   the stock kept — a button steps `S.sell[res]` through `SELL_STEPS` (0 / 10 / 25 / 50 / 75 / 100 % of the
   capacity; what comes over it is sold at once — fuel always was, at $9, over half the store).
+- **A base defends itself from the start** (the user, 2026-12-03: without a defence platform it was helpless): the
+  command platform has a gun on a tub off its +x edge (`gunTub`: a `turret` node, so it fires with the others) and
+  a patrol boat — `guard0` 0.6 / 0.9 / 1.2 in `DEFS.command` (counted by `SIM.defence` only; `guard` is also read
+  as a defence platform's bonus to contracts). Two more defence platforms: **Patrol boats** (`boatyard`, from
+  Command 2; guard 1.5 / 3 / 6, `boats` 1 / 2 / 3) and **Drone station** (`dronebay`, from Command 3; guard 2.5 /
+  5 / 9, `drones` 2 / 3 / 4), both Security's. **`GUARDS`** (`js/raid.js`) shows what `boats` / `drones` say:
+  units kept by cell and number, circling their platform (a boat at r 29 in the water, a drone above), firing with
+  the turrets in a raid (`GUARDS.fire` from `RAID.volley`); a view only. A platform knocked out, being built or
+  gone has none.
 - **Settings in a browser** (the user, 2026-12-03, on a phone: there was no way to set anything): the ⚙ button by
   the view buttons (`body.web`: only when not in Wallpaper Engine) opens the SETTINGS card — `WEB_SET` in
   `js/ui.js`, a row a setting, a click steps it; `webSet` (`js/main.js`) applies it through the property listener
@@ -223,6 +232,8 @@ scaffolding, welding.
 | Comms | contract tiers, the offline cap |
 | Medbay | the wounded back sooner |
 | Defence (turrets, SAM, radar) | the chance to repel a raid without losses |
+| Patrol boats (from Command 2) | the same, with boats out round the platform |
+| Drone station (from Command 3) | the same, with drones up over it |
 | Lighthouse | one only: the base's rating, nothing else — the money sink. Late and kept secret until then: Command 3, 16 platforms, the third special contract done |
 | Dock | the supply ship: it calls every 15 min with the dock's materials and takes oil away at a premium |
 
@@ -784,7 +795,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=38`.
+  (WE's CEF caches aggressively). Current: `v=39`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

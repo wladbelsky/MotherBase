@@ -32,6 +32,7 @@ function vcMaterial(kind, mt) {
     for (const k of VC_KEYS) o[k] = mt[k];
     VC_MATS[kind] = new THREE.MeshPhongNodeMaterial(o); VC_MATS[kind].userData.shared = true;   // a node material: its colour is the vertex colour, or camouflage over it (CAMO)
     VC_MATS[kind].colorNode = CAMO.node();
+    { const { attribute, vec3 } = THREE.TSL; VC_MATS[kind].emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.8, 0.55)).mul(attribute('aLamp', 'float')).mul(LAMP.on()); }   // the lamps' light, baked per vertex (LAMP)
   }
   return VC_MATS[kind];
 }
@@ -40,6 +41,16 @@ function vcMaterial(kind, mt) {
    shares — the vertex colour, with a pattern in model space over the vertices flagged as paint when a camouflage is
    set ({ style, tone: [dark, pale], scale }; one for the platforms, one for the helicopters). Setting one rebuilds that
    node: a handful of materials compile again, once. */
+/* The lamps' light. Real lights are a fixed handful (js/main.js); what every platform's own lamps do to it is baked
+   when it is built, Danger Close's way in small: mergeStatic writes `aLamp` per vertex — how much of the lamps in
+   LAMP.list ([x, y, z, floor] in the space of LAMP.root: set while a platform is merged, null otherwise) reaches it,
+   by distance and the way it faces, nothing below the floor a lamp stands over — and every vertex-colour material
+   glows by it in its own colour, times LAMP.k (0 by day: `updateEnvironment`). The pools of light on the decks
+   are flat additive quads (`lampPools`, js/platform.js). No light is added, so it costs nothing a frame. */
+const LAMP = { list: null, root: null, R: 17, u: null, on() { return this.u || (this.u = THREE.TSL.uniform(0)); }, set k(v) { this.on().value = v; },
+  at(x, y, z, nx, ny, nz) { let s = 0; for (const L of this.list) { if (y < L[3] - 0.4 || y > L[1] + 1.5) continue; const dx = L[0] - x, dy = L[1] - y, dz = L[2] - z, d = Math.hypot(dx, dy, dz); if (d >= this.R) continue;
+      const w = 1 - d / this.R, f = d > 0.01 ? (dx * nx + dy * ny + dz * nz) / d : 1; s += w * w * Math.max(0, 0.3 + 0.7 * f); } return Math.min(1, s); } };
+const _mLamp = new THREE.Matrix4(), _lp = new THREE.Vector3(), _ln = new THREE.Vector3();
 const PAINT_OF = new Map();
 /* what is being built: 1 a platform (anything of the base), 2 a helicopter (buildHeli sets it). PAINT_OF holds bits —
    a colour may be paint for both (the helicopters' Yard yellow is the legs' own yellow: the user, 2026-12-03, saw the
@@ -81,7 +92,7 @@ const CAMO = {
 function concatF32(arrs) { let n = 0; for (const a of arrs) n += a.length; const out = new Float32Array(n); let o = 0; for (const a of arrs) { out.set(a, o); o += a.length; } return out; }
 function mergeStatic(root, dynamic) {
   const skip = new Set(dynamic.filter(Boolean)), nested = [], groups = new Map();
-  root.updateMatrixWorld(true); _mInv.copy(root.matrixWorld).invert();
+  root.updateMatrixWorld(true); _mInv.copy(root.matrixWorld).invert(); if (LAMP.list) _mLamp.copy(LAMP.root.matrixWorld).invert().multiply(root.matrixWorld);   // this root's space → the model's, where the lamps are
   (function walk(o) {
     for (const c of o.children) {
       if (skip.has(c)) { nested.push(c); continue; }
@@ -95,18 +106,19 @@ function mergeStatic(root, dynamic) {
   })(root);
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    const kind = vcKind(list[0].material), pos = [], nor = [], col = [], pnt = [];
+    const kind = vcKind(list[0].material), pos = [], nor = [], col = [], pnt = [], lmp = [];
     for (const m of list) {
       const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
       g.applyMatrix4(_mRel.multiplyMatrices(_mInv, m.matrixWorld));
       pos.push(g.attributes.position.array); nor.push(g.attributes.normal.array);
-      if (kind) { const c = m.material.color, n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } col.push(a); pnt.push(new Float32Array(n).fill((PAINT_OF.get(c.getHex()) || 0) & PAINT_KIND ? PAINT_KIND : 0)); }
+      if (kind) { const c = m.material.color, n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } col.push(a); pnt.push(new Float32Array(n).fill((PAINT_OF.get(c.getHex()) || 0) & PAINT_KIND ? PAINT_KIND : 0));
+        const l = new Float32Array(n); if (LAMP.list && LAMP.list.length) { const P = g.attributes.position.array, N = g.attributes.normal.array; for (let i = 0; i < n; i++) { _lp.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(_mLamp); _ln.set(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]).transformDirection(_mLamp); l[i] = LAMP.at(_lp.x, _lp.y, _lp.z, _ln.x, _ln.y, _ln.z); } } lmp.push(l); }
       g.dispose(); m.geometry.dispose(); m.removeFromParent();
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(concatF32(pos), 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(concatF32(nor), 3));
-    if (kind) { geo.setAttribute('color', new THREE.BufferAttribute(concatF32(col), 3)); geo.setAttribute('aPaint', new THREE.BufferAttribute(concatF32(pnt), 1)); }
+    if (kind) { geo.setAttribute('color', new THREE.BufferAttribute(concatF32(col), 3)); geo.setAttribute('aPaint', new THREE.BufferAttribute(concatF32(pnt), 1)); geo.setAttribute('aLamp', new THREE.BufferAttribute(concatF32(lmp), 1)); }
     const mesh = new THREE.Mesh(geo, kind ? vcMaterial(kind, list[0].material) : list[0].material);
     mesh.castShadow = list[0].castShadow; mesh.receiveShadow = list[0].receiveShadow;
     root.add(mesh);

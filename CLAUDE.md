@@ -473,6 +473,13 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A lamp is never left hanging in the air** (the user, 2026-12-03): `lampPost` (a post on a deck: the main deck's
   corners, where the alarm beacons sit too; the pier) or `lampHung` (under the main deck), not a bare `flood()`
   away from a wall.
+- **Every platform is lit by its own lamps, with no light added** (the user, 2026-12-03: only the command platform
+  shone): when a platform is built, `lampPools` (`js/platform.js`) finds the floor under each `flood()` lamp with a
+  ray and lays a pool of light on it — a flat additive quad cut to its floor (`POOL_MAT`, one for all) — and
+  `mergeStatic` bakes into every vertex how much of those lamps reaches it (`aLamp`, `LAMP` in `js/models.js`), which
+  the vertex-colour materials glow by (`emissiveNode`). Both are scaled by the dusk in `updateEnvironment`
+  (`LAMP.k`, `POOL_MAT.opacity`): nothing a frame, nothing a light. Danger Close's light map in small. Helicopters
+  and whatever is not merged take none of it. Bloom is on as ever (`PIPE`): the lamps' sprites and flares glow.
 - Lights are point sprites collected while building (`KIT.flood` / `red` / `green`) and owned by the platform
   (`P.navMats`, taken out of `NAV_MATS` by `disposePlatform`). Real lights are a **fixed set** (one flare
   `PointLight`, two deck `SpotLight`s at the first platform, zero by day): the set must not change on WebGL 2;
@@ -939,7 +946,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=72`.
+  (WE's CEF caches aggressively). Current: `v=73`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

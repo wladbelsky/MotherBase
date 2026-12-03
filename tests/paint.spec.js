@@ -3,7 +3,7 @@
 const { test, expect } = require('./support/harness');
 /* the colours a platform's merged meshes carry, and how much of it is flagged as paint */
 const paintOf = () => { const P = PLATFORMS[0], cols = new Set(); let paint = 0, n = 0, missing = 0;
-  P.group.traverse(o => { if (!o.isMesh || !o.geometry.attributes.color) return; const c = o.geometry.attributes.color, a = o.geometry.attributes.aPaint; if (!a) { missing++; return; }
+  P.group.traverse(o => { if (!o.isMesh || !o.geometry.attributes.color || o.name === 'pools') return; /* the lamps' pools of light carry a brightness, not paint */ const c = o.geometry.attributes.color, a = o.geometry.attributes.aPaint; if (!a) { missing++; return; }
     for (let i = 0; i < c.count; i += 3) { cols.add(new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).getHex()); n++; if (a.getX(i) === 1) paint++; } });
   return { cols: [...cols], share: paint / n, missing }; };
 

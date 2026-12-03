@@ -372,6 +372,7 @@ function updateEnvironment() {
   FX.foam.bright = lerp(0.13, 0.3, smoothstep(-8, 10, sp.elev));
   WIN_LIT.emissive.setHex(0xffc27a).multiplyScalar(0.75 * ENV.lightsOn);
   for (const l of floods) l.intensity = 0.42 * ENV.lightsOn * LIGHT_K;
+  LAMP.k = 0.7 * ENV.lightsOn; POOL_MAT.opacity = 0.42 * ENV.lightsOn; POOL_MAT.visible = ENV.lightsOn > 0.01;   // every platform's own lamps: baked light and pools (LAMP, lampPools)
 }
 function updateLights() {
   for (const m of NAV_MATS) {

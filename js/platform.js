@@ -47,6 +47,30 @@ function cargoDeck(p, x, w, dz) {
   lampPost(p, a + 0.3, Y, o + 0.3, 3.2); lampPost(p, b - 0.3, Y, o + 0.3, 3.2);
   KIT.drop = { x, y: Y, z };
 }
+/* What a platform's lamps light (called just before it is merged): for each, the floor under it — a ray straight down
+   to the first thing that faces up — which gives LAMP.list for the vertices' baked light, and a pool of light on that
+   floor: a flat additive quad, wider and fainter the higher the lamp hangs. One mesh a platform, one material for all
+   (POOL_MAT: its opacity is the night, `updateEnvironment`). */
+const POOL_MAT = new THREE.MeshBasicMaterial({ map: TEX.soft, color: 0xffd9a0, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); POOL_MAT.userData.shared = true;
+const _lray = new THREE.Raycaster(), _ldn = new V3(0, -1, 0), _lo = new V3(), _lfn = new V3();
+function lampPools(g, lamps) {
+  g.updateMatrixWorld(true); const list = [], pools = [], pos = [], uv = [], col = [], solid = []; g.traverse(o => { if (o.isMesh && !o.isSprite && o.material && !o.material.transparent) solid.push(o); });   // meshes only: a sprite cannot be asked without a camera
+  for (const [x, y, z] of lamps) { _lray.set(_lo.set(x, y - 0.25, z), _ldn); _lray.far = 16; let fy = null;
+    for (const h of _lray.intersectObjects(solid, false)) { if (!h.face) continue; if (_lfn.copy(h.face.normal).transformDirection(h.object.matrixWorld).y > 0.5) { fy = h.point.y; break; } }
+    list.push([x, y, z, fy == null ? y - 14 : fy]);
+    if (fy == null || pools.some(q => Math.abs(q[1] - fy) < 0.6 && Math.hypot(q[0] - x, q[2] - z) < 2.5)) continue;   // nothing under it (the sea), or a pool is there already (lamps one over another up a tower)
+    const up = y - fy, r = clamp(3 + up * 1.1, 4, 12), a = clamp(1.05 - up / 20, 0.4, 1), Y = fy + 0.07; pools.push([x, fy, z]);
+    const quad = (x0, z0, x1, z1) => { if (x1 - x0 < 0.05 || z1 - z0 < 0.05) return; for (const [px, pz] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) { pos.push(px, Y, pz); uv.push((px - x + r) / (2 * r), (pz - z + r) / (2 * r)); col.push(a, a, a); } };
+    // a pool ends where its floor does (it hung in the air past a deck's edge): the two decks are squares, cut to exactly; any other floor
+    // (a roof, a helideck, a pier) is asked cell by cell with rays
+    if (Math.abs(fy - MAIN_Y) < 0.3 || Math.abs(fy - CELLAR_Y) < 0.3) { const H = DECK_HALF; if (Math.abs(x) <= H && Math.abs(z) <= H) { quad(Math.max(x - r, -H), Math.max(z - r, -H), Math.min(x + r, H), Math.min(z + r, H)); continue; } }
+    const G = 5, on = []; for (let k = 0; k <= G; k++) for (let q = 0; q <= G; q++) { _lray.set(_lo.set(x - r + 2 * r * q / G, fy + 0.6, z - r + 2 * r * k / G), _ldn); _lray.far = 1.2; on.push(_lray.intersectObjects(solid, false).some(h => Math.abs(h.point.y - fy) < 0.25)); }
+    for (let k = 0; k < G; k++) for (let q = 0; q < G; q++) if (on[k * (G + 1) + q] && on[k * (G + 1) + q + 1] && on[(k + 1) * (G + 1) + q] && on[(k + 1) * (G + 1) + q + 1]) quad(x - r + 2 * r * q / G, z - r + 2 * r * k / G, x - r + 2 * r * (q + 1) / G, z - r + 2 * r * (k + 1) / G); }
+  let mesh = null;
+  if (pos.length) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    mesh = new THREE.Mesh(geo, POOL_MAT); mesh.name = 'pools'; mesh.renderOrder = 2; }
+  return { list, mesh };
+}
 function lampPost(p, x, y0, z, h) { cyl(p, 0.09, 0.12, h, 6, PAL.steel, x, y0 + h / 2, z); box(p, 0.55, 0.22, 0.55, PAL.dark, x, y0 + h + 0.05, z); flood(x, y0 + h - 0.2, z); }
 function lampHung(p, x, y, z, h) { cyl(p, 0.06, 0.06, h, 6, PAL.steel, x, y + h / 2, z); box(p, 0.5, 0.2, 0.5, PAL.dark, x, y + 0.05, z); flood(x, y - 0.2, z); }
 const flood = (x, y, z) => KIT.flood.push([x, y, z, 0xffdfae]), redLight = (x, y, z) => KIT.red.push([x, y, z, 0xff3020]);

@@ -111,7 +111,7 @@ test('three helicopters on two pads: never two on one, all of them fly, nothing 
   expect(most).toBeGreaterThanOrEqual(2);
   const end = await wp.run(() => { __t.render(); return { geo: renderer.info.memory.geometries, flown: GAME.S.ops.flown, busy: HELIS.busy.size }; });
   expect(end.flown).toBeGreaterThan(8);
-  expect(end.geo - geo0, 'cargo and figures are made once and reused (a container a helicopter, a few figures)').toBeLessThan(20);
+  expect(end.geo - geo0, 'cargo and figures are made once and reused (a container a helicopter, a few figures; pools of light, first drawn when dusk comes)').toBeLessThan(26);
   expect(end.busy).toBeLessThanOrEqual(4);
   expect(await wp.run(() => PLATFORMS.map(p => p.pads.length)), 'a pad for every bay of the helipad').toEqual([1, 3]);
   expect(await wp.run(() => [1, 2, 3].map(l => { const P = buildPlatform('hangar', l, {}), n = P.pads.length, hi = P.pads.filter(p => p.y > MAIN_Y + 5).length; disposePlatform(P); return [n, hi]; })), 'the hangar: a pad on the deck and one on each shed\'s roof').toEqual([[2, 1], [3, 2], [4, 3]]);

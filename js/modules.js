@@ -469,11 +469,12 @@ function buildPlatform(key, lvl, o) {
     if (site && o.upto <= 2) barge(g, -36, 34, 0.5);
     else { const top = Y + (o.works ? 54 : 44); towerCrane(g, H + 1.7, 12, top); towerCrane(g, 12, -H - 1.7, top - 6); }
   }
+  const lit = lampPools(g, KIT.flood);
   navLights(g, KIT.flood, null, 3.0);
   if (KIT.green.length) navLights(g, KIT.green, null, 1.3);
   if (KIT.red.length) navLights(g, KIT.red, { period: 1.6, duty: 0.5, phase: krand(0, 1) }, 2.6, { day: true });
   navLights(g, g.userData.legs.map(l => [l[0], 9, l[1], 0xfff0d0]), { period: 4, duty: 0.12, phase: krand(0, 1) }, 2.0);
-  modelDone(g);
+  LAMP.list = lit.list; LAMP.root = g; modelDone(g); LAMP.list = LAMP.root = null; if (lit.mesh) g.add(lit.mesh);   // the lamps' light baked into the vertices; their pools on the decks
   const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, drop: KIT.drop, cranes: [], radars: [], dishes: [], turrets: [], ships: [],
     stage: site ? o.upto : null, stages, works: !!o.works, deck: KIT.deck,
     gates: [0, 1, 2, 3].map(k => g.getObjectByName('gate' + k) || null), navMats: NAV_MATS.slice(nav0) };

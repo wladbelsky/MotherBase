@@ -571,3 +571,17 @@ test('zoomed all the way out on an upright screen nothing in the frame is cut of
     return { cut, old, seen, far: Math.round(far), viewH: Math.round(ENV.viewH) }; });
   expect(r.seen).toBeGreaterThan(100); expect(r.old, 'what a near plane at the camera cut off').toBeGreaterThan(5); expect(r.far, 'the frame reaches well past the camera\'s own distance: ' + JSON.stringify(r)).toBeGreaterThan(1100); expect(r.cut, JSON.stringify(r)).toBe(0);
 });
+
+test('every platform is lit by its own lamps at night with no light added: baked into its vertices, pools on its decks, nothing by day', async ({ wp }) => {
+  await wp.boot({ query: '?base=demo&lvl=2&hour=23' });
+  const r = await wp.run(() => { __t.render(); const lights = []; scene.traverse(o => { if (o.isLight) lights.push(o.type); });
+    const per = PLATFORMS.map(P => { let lit = 0, n = 0, pools = 0, over = 0; P.group.traverse(o => { if (!o.isMesh) return; const a = o.geometry.attributes.aLamp; if (a) for (let i = 0; i < a.count; i += 7) { n++; if (a.getX(i) > 0.05) lit++; }
+        if (o.name === 'pools') { const p = o.geometry.attributes.position; pools += p.count / 6; if (o.material !== POOL_MAT) over++; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) > DECK_HALF + 14 || Math.abs(p.getZ(i)) > DECK_HALF + 14) over++; } });
+      return { key: P.key, share: lit / n, pools, over }; });
+    return { lights: lights.length, per, k: LAMP.on().value, op: POOL_MAT.opacity }; });
+  for (const p of r.per) { expect(p.share, p.key + ': some of it is in its lamps\' light, not all').toBeGreaterThan(0.03); expect(p.share, p.key).toBeLessThan(0.97); expect(p.pools, p.key + ' has pools of light').toBeGreaterThan(1); expect(p.over, p.key + ': no pool past the deck\'s edge, one material').toBe(0); }
+  expect(r.k).toBeGreaterThan(0.5); expect(r.op).toBeGreaterThan(0.3);
+  await wp.boot({ query: '?base=demo&lvl=2&hour=13' });
+  const d = await wp.run(() => { __t.render(); const lights = []; scene.traverse(o => { if (o.isLight) lights.push(o.type); }); return { lights: lights.length, k: LAMP.on().value, vis: POOL_MAT.visible }; });
+  expect(d).toEqual({ lights: r.lights, k: 0, vis: false });
+});

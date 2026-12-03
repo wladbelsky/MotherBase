@@ -129,6 +129,13 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 - **Music from a file, in a browser** (`MUSIC` in `js/audio.js`, the siblings' audio-file player): the SETTINGS card's
   row opens the file dialog, the file is played aloud and its spectrum fed to `AUD.feed` as Wallpaper Engine's
   would be (so raids come to it). In WE the wallpaper still never plays a sound.
+- **Installable as an app, in a browser only** (the user, 2026-12-03; hosted at
+  <https://wladbelsky.github.io/MotherBase/>): `appInit` (`js/main.js`) puts the manifest link, the touch icon and
+  the theme colour into the page and registers `sw.js` — only over http(s) and never in Wallpaper Engine
+  (`CFG.we`), nor under automation without `?app`. `manifest.webmanifest` (relative `start_url` / `scope`: it
+  lives under `/MotherBase/`), `icons/` (drawn by a script: the splash's diamond), `sw.js` (the network first, so
+  `?v=N` works as ever; a copy kept for no connection). `APP.ask` is Chromium's install question: the SETTINGS
+  card's INSTALL AS AN APP row. `index.html` has a viewport meta now, so a phone really gets the narrow layout.
 - **A narrow screen** (`@media (max-width: 760px)` in `style.css`, `narrow` in `UI.place`): the bar wraps, the
   view buttons sit a row above the main ones, cards keep inside the screen.
 - **The arrow buttons glide**: `viewStep` adds to `VIEW_GO`, `viewEase` eases it off each step.
@@ -829,7 +836,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=49`.
+  (WE's CEF caches aggressively). Current: `v=50`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

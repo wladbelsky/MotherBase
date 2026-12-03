@@ -288,3 +288,18 @@ test('review 2: what happens in a gap too short for a summary is told by the rad
   expect(r.t).toBeLessThan(520); expect(r.types, JSON.stringify(r)).toContain('landed'); expect(r.shown).toBe(false);
   expect(await wp.run(() => { UI.awaySeen = true; UI.welcome({ away: 700, credited: 700, capped: false, events: [], gain: { money: 0, oil: 0, fuel: 0, mat: 0 } }); return [UI.awaySeen, document.getElementById('away').hidden]; })).toEqual([false, false]);
 });
+
+test('in a browser the page is installable as an app: a manifest, icons, a service worker; inside Wallpaper Engine none of it', async ({ wp, page }) => {
+  await wp.boot({ we: false, query: '?app=1' });
+  const m = await wp.run(async () => { const l = document.querySelector('link[rel="manifest"]'); if (!l) return null; const j = await (await fetch(l.href)).json();
+    const icons = await Promise.all(j.icons.map(async i => { const r = await fetch(new URL(i.src, l.href)); const b = new Uint8Array(await r.arrayBuffer()); return [r.ok, b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47, i.sizes]; }));
+    const sw = await fetch('sw.js'); return { name: j.name, start: j.start_url, scope: j.scope, display: j.display, icons, sw: sw.ok && /addEventListener\('fetch'/.test(await sw.text()), on: APP.on, vp: !!document.querySelector('meta[name="viewport"]') }; });
+  expect(m).toEqual({ name: 'Motherbase', start: './', scope: './', display: 'standalone', icons: [[true, true, '192x192'], [true, true, '512x512']], sw: true, on: true, vp: true });
+  await page.click('#view [data-v="set"]');
+  expect(await wp.run(() => { const b = document.querySelector('#card [data-act="install"]'); return b ? b.disabled : null; }), 'the row is there; the browser has not handed the question over').toBe(true);
+  expect(await wp.run(() => { let asked = 0; APP.ask = { prompt() { asked++; } }; UI.draw(); const b = document.querySelector('#card [data-act="install"]'); UI.act({ act: 'install' }); return [b.disabled, asked, APP.ask]; })).toEqual([false, 1, null]);
+});
+test('no manifest and no service worker inside Wallpaper Engine', async ({ wp }) => {
+  await wp.boot({ query: '?app=1' });
+  expect(await wp.run(() => [APP.on, !!document.querySelector('link[rel="manifest"]')])).toEqual([false, false]);
+});

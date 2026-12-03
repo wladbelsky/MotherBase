@@ -7,6 +7,9 @@ PC clock, progress kept in `localStorage` with backups.
 
 It is a piece of entertainment in the style of a video game, not a model of anything real.
 
+**Play it in a browser: <https://wladbelsky.github.io/MotherBase/>** — it can be installed from there as an app
+(the browser's menu: *Install* / *Add to Home Screen*, or the row in **⚙** settings).
+
 ![The base](screenshots/base.jpg)
 ![Night](screenshots/night.jpg)
 ![Paint](screenshots/paint-navy-splinter.jpg)
@@ -67,7 +70,9 @@ Several monitors show one game: one instance runs it, the others follow.
 
 ## Looking at it outside Wallpaper Engine
 - Wallpaper Engine: "Open from File" → `project.json`.
-- Browser: `python -m http.server 8769` in this folder, then `http://localhost:8769/`.
+- Browser: <https://wladbelsky.github.io/MotherBase/>, or `python -m http.server 8769` in this folder, then
+  `http://localhost:8769/`. Over http(s) the page is installable as an app (`manifest.webmanifest`, `sw.js`,
+  `icons/`); it keeps its own progress like any other browser, and opens without a connection once it has run.
   `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit`, `?weather=storm`, `?auto=full`, `?demo=124` (a synthetic beat
   in place of music), `?ts=20` (time ×20); `?base=demo&lvl=3` shows every module without the game,
   `?base=row:rig` one module at its three levels; `http://localhost:8769/showroom.html` one model at a time.

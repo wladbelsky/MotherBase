@@ -262,6 +262,7 @@ const UI = {
       for (const [k, label, vals, now, say] of WEB_SET) { const v = now(); h += `<button class="row" data-act="set" data-k="${k}"><b>${label}</b><span class="cost">${String(say ? say(v) : v).toUpperCase()}</span></button>`; }
       const nm = MUSIC.name.length > 22 ? MUSIC.name.slice(0, 21) + '…' : MUSIC.name;   // music from a file: what Wallpaper Engine hears from the system, a browser must be given
       h += `<button class="row" data-act="music"><b>MUSIC FROM A FILE</b><span class="cost">${MUSIC.name ? (MUSIC.playing ? '❚❚ ' : '▶ ') + nm.replace(/[<>&]/g, '') : 'CHOOSE…'}</span></button>` + (MUSIC.name ? '<button class="row" data-act="musicpick"><b>ANOTHER FILE</b><span class="cost">CHOOSE…</span></button>' : '');
+      if (APP.on && !APP.installed) h += `<button class="row${APP.ask ? '' : ' locked'}" data-act="install"${APP.ask ? '' : ' disabled'}><b>INSTALL AS AN APP</b><span class="cost">${APP.ask ? 'INSTALL' : 'IN THE BROWSER\'S MENU'}</span></button>`;   // a browser that hands the question over: here; another: its own menu (Add to Home Screen, Install)
       h += '</div><div class="note">A click steps a setting on. In Wallpaper Engine these are the wallpaper\'s properties; music there is whatever the PC plays.</div>';
     } else if (c.type === 'res') {   // oil / fuel: where it comes from, what is sold and for how much, the stock kept
       const F = SIM.flow(S), oil = c.res === 'oil', f = F[c.res], cap = SIM.cap(S)[c.res], n1 = v => v >= 100 ? fmt(v) : String(+v.toFixed(1)), row = (a, b, k) => `<div class="row heli"><b>${a}</b><span class="what">${b || ''}</span><span class="cost">${k}</span></div>`;
@@ -358,6 +359,7 @@ const UI = {
     else if (d.act === 'set') { const r = WEB_SET.find(x => x[0] === d.k), i = r[2].indexOf(r[3]()); webSet(d.k, r[2][(i + 1) % r[2].length]); this.draw(); }
     else if (d.act === 'music') { MUSIC.toggle(); this.draw(); }
     else if (d.act === 'musicpick') { MUSIC.pick(); }
+    else if (d.act === 'install') { const a = APP.ask; if (a) { APP.ask = null; a.prompt(); if (a.userChoice) a.userChoice.then(() => this.draw(), () => {}); } }
     else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }
     else if (d.act === 'keepstock') { const k = SELL_STEPS.findIndex(v => v > GAME.S.sell[c.res] + 1e-9); GAME.cmd('setSell', c.res, SELL_STEPS[k < 0 ? 0 : k]); this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }

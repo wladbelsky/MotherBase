@@ -68,6 +68,21 @@ function webSet(k, v, keep) {
   if (keep !== false) try { const m = JSON.parse(localStorage.getItem(WEB_KEY) || '{}'); m[k] = v; localStorage.setItem(WEB_KEY, JSON.stringify(m)); } catch (e) { /* not kept */ }
 }
 function webLoad() { if (CFG.we) return; try { const m = JSON.parse(localStorage.getItem(WEB_KEY) || '{}'); for (const k in m) if (!QS.has(WEB_QS[k] || k)) webSet(k, m[k], false); } catch (e) { /* nothing kept */ } }
+/* Installed as an app, in a browser only (the user, 2026-12-03; never in Wallpaper Engine, never from a file): the
+   manifest and the service worker (sw.js: the network first, a copy kept for no connection) are put in from here,
+   so the page inside WE carries neither. The browser offers the install itself (its menu, the address bar); where
+   it hands the question over (Chromium's beforeinstallprompt), the SETTINGS card has a row for it (APP.ask).
+   Not under automation (the tests) unless ?app is given. */
+const APP = { on: false, ask: null, installed: false };
+function appInit() {
+  if (CFG.we || !/^https?:$/.test(location.protocol) || (navigator.webdriver && !QS.has('app'))) return;
+  const add = (tag, o) => { const e = document.createElement(tag); for (const k in o) e.setAttribute(k, o[k]); document.head.appendChild(e); };
+  add('link', { rel: 'manifest', href: 'manifest.webmanifest' }); add('link', { rel: 'apple-touch-icon', href: 'icons/icon-192.png' }); add('meta', { name: 'theme-color', content: '#0a1220' });
+  APP.on = true; APP.installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); APP.ask = e; });
+  addEventListener('appinstalled', () => { APP.ask = null; APP.installed = true; });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker: not registered', e));
+}
 function applyHud() { document.body.classList.toggle('hud-radio', CFG.hud === 'radio'); document.body.classList.toggle('hud-none', CFG.hud === 'none'); }
 /* "Reset progress" asks only when it goes from off to on while we watch: WE sends every property at each start, and a
    box left ticked must not ask again (nor must the very first value seen) */
@@ -490,3 +505,4 @@ function step(dt) {
 
 init();
 webLoad();
+appInit();

@@ -110,7 +110,7 @@ function init() {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // hex colours as they are (see core.js)
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x9fc0da, 300, 800);
-  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, CAM_D * 4.5);
+  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -CAM_D * 4, CAM_D * 8);   // near behind the camera (an orthographic one may): zoomed far out on an upright screen the frame reaches 2 km towards the camera, which stands CAM_D from the middle — a helicopter flying out that way was cut off in mid-frame (the user, 2026-12-03)
   initPipeline();
 
   hemi = new THREE.HemisphereLight(0xffffff, 0x333333, 0.6); scene.add(hemi);

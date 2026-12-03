@@ -869,6 +869,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   of world position on the GPU as on the CPU), the rain. Helicopters leave for and come from beyond the frame
   (`HELIS.far` is measured from `CAM_TGT`).
 - The WE property `zoom` still scales the whole thing; orbit and drift turn about the look-at point.
+- **The camera's near plane is behind it** (`-CAM_D * 4`; an orthographic camera may): zoomed all the way out on an
+  upright screen the frame reaches some 2 km towards the camera, which stands `CAM_D` 900 m from the middle, and a
+  helicopter flying out that way vanished in mid-frame (the user, 2026-12-03).
 - **Not measured**: the frame rate with 60–80 platforms on a real GPU (each is 10–30 draw calls; those off the frame
   are culled, a full zoom-out shows them all).
 
@@ -936,7 +939,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=71`.
+  (WE's CEF caches aggressively). Current: `v=72`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

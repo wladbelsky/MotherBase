@@ -563,3 +563,11 @@ test('review 5: a card open when the window changes (a phone turned) takes its h
   const a = await wp.run(() => { resize(); UI.refresh(); const e = document.getElementById('card'), r = e.getBoundingClientRect(); return { bottom: Math.round(r.bottom), top: Math.round(r.top), over: Math.round(Math.min(...['btns', 'view'].map(id => document.getElementById(id).getBoundingClientRect().top))), scrolls: e.scrollHeight > e.clientHeight + 20 }; });
   expect(a.bottom, JSON.stringify(a)).toBeLessThanOrEqual(a.over); expect(a.top).toBeGreaterThanOrEqual(0); expect(a.scrolls).toBe(true);
 });
+
+test('zoomed all the way out on an upright screen nothing in the frame is cut off by the camera: a helicopter anywhere in it, at cruise height, lies between its near and far planes', async ({ wp, page }) => {
+  await wp.boot({ query: '?base=demo&lvl=1', we: false }); await page.setViewportSize({ width: 390, height: 844 });
+  const r = await wp.run(() => { resize(); VIEW.k = 99; viewPlace(); updateCamera(); camera.updateMatrixWorld(); const inv = camera.matrixWorldInverse, p = new V3(), q = new V3(); let cut = 0, seen = 0, far = 0, old = 0;
+    for (let x = -4000; x <= 4000; x += 100) for (let z = -4000; z <= 4000; z += 100) { p.set(CAM_TGT.x + x, FLY.cruise, CAM_TGT.z + z); q.copy(p).project(camera); if (Math.abs(q.x) > 1.25 || Math.abs(q.y) > 1.3) continue; seen++; far = Math.max(far, Math.hypot(x, z)); const d = -p.applyMatrix4(inv).z; if (d < camera.near || d > camera.far) cut++; if (d < 1) old++; }
+    return { cut, old, seen, far: Math.round(far), viewH: Math.round(ENV.viewH) }; });
+  expect(r.seen).toBeGreaterThan(100); expect(r.old, 'what a near plane at the camera cut off').toBeGreaterThan(5); expect(r.far, 'the frame reaches well past the camera\'s own distance: ' + JSON.stringify(r)).toBeGreaterThan(1100); expect(r.cut, JSON.stringify(r)).toBe(0);
+});

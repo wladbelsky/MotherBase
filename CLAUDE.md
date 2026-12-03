@@ -168,6 +168,13 @@ it after 4 s without an answer; a gap too short for a summary tells its last `AW
 is a drag `TOUCH_SLOP` 12 px from where it came down, and only when the view can move; the radio's height
 follows the window.
 
+**The fourth review** (2026-12-03): a way home (`V.rin`) is dropped once its sortie is over; `SIM.valid` checks
+`ops.prio` (it is written into a card, and saves now come from outside); `sw.js` serves a kept `?v=N` file
+without asking the network (no start mixes two versions); the property's save code is taken only by the leading
+screen; a gangway is flown under only with `BRIDGE_RUN` 460 m of clear lane; an orbit keeps `ORBIT_Y` over the
+deck; a pad is freed once its helicopter is 28 m off; a skim's lead grows with the base (`HELIS.routeT`); a
+resize re-clamps the zoom; a stock mark still waiting belongs to its game and is put to it when the page goes.
+
 **After the plan — what is still open** (none of it is a stage; do it when the user asks):
 - the Save card's other half — snapshots listed and restored. **Export / import is there** (the user, 2026-12-03;
   `SAVEIO` in `js/ui.js`, the SAVE card: from the SETTINGS card in a browser, from the command platform's card
@@ -546,6 +553,11 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   Chinook flies only `ROUTE_HEAVY` (direct, orbit, skim). Damaged (it smokes), with a slung load, or back from a
   short hop: direct. The nose follows the way it moves, banked into turns (`steer`). `HELIS.force` / `?route=` fix
   one for the tests and sheets. A view only.
+- **Rebasing** (the user, 2026-12-03): a helicopter at home and idle has MOVE beside SELL on its platform's card —
+  then a list of the platforms with a free bay that take its type, the nearest first (eight at most). `SIM.canMoveHeli`
+  / `moveHeli` (in `CMDS`) / `moveSites`: free, at once its new home (`i`, `j`, `slot`), state `move` for `MOVE_T`
+  seconds by the distance, then ready. On the scene (`V.ferry`): spool, lift, the `hop` over to the new pad, down;
+  a helicopter in its hangar, or one whose new pad is taken, turns up there unseen.
 - The FLIGHTS card: the fleet with states, the board (a click sends the first ready helicopter that fits), AUTO
   on / off, the priority. It is docked over its button.
 
@@ -879,7 +891,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=59`.
+  (WE's CEF caches aggressively). Current: `v=60`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

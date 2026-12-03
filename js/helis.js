@@ -259,7 +259,7 @@ const _hp = new V3(), _hq = new V3(), _hv = new V3(), _hf = new V3();
    `t` is what a manoeuvre adds to a homecoming (it comes into the frame that much earlier and still touches down as
    its sortie ends). The Chinook is too heavy for the tight ones (ROUTE_HEAVY). A helicopter coming home damaged, with
    a load slung under it, or back from a short hop flies direct. A view only: nothing here reaches the game. */
-const ROUTES = { direct: { t: 0 }, orbit: { t: 13 }, spiral: { t: 9 }, slalom: { t: 8 }, skim: { t: 8 }, bridges: { t: 9 } }, ROUTE_V = 24, ROUTE_HEAVY = ['direct', 'orbit', 'skim'], ROUTE_PLAIN = 0.28;   // ROUTE_PLAIN: how often it just flies straight
+const ROUTES = { direct: { t: 0 }, orbit: { t: 13 }, spiral: { t: 9 }, slalom: { t: 8 }, skim: { t: 8 }, bridges: { t: 9 } }, ROUTE_V = 24, ROUTE_HEAVY = ['direct', 'orbit', 'skim'], ROUTE_PLAIN = 0.28, BRIDGE_RUN = 460, ORBIT_Y = 36;   // BRIDGE_RUN: m of lane either way of a gangway that must be clear to fly under it; ORBIT_Y: m over the main deck an orbit keeps at least (over crane booms and flare booms)   // ROUTE_PLAIN: how often it just flies straight
 const HELIS = {
   list: [], busy: new Map(), want: new Set(), cargoGeo: null,
   /* a view object per helicopter in the state */
@@ -296,13 +296,14 @@ const HELIS = {
     for (const V of this.list) {
       const h = GAME.S.helis.find(x => x.id === V.id), g = V.g; if (!h) continue;
       const pad = this.padOf(h), out = h.st === 'out'; V.t += dt;
-      if (V.pad && pad) Object.assign(V.pad, pad);                        // the platform may have been rebuilt
+      if (!out) V.rin = null;                                             // a way home picked for a sortie whose landing was never shown is not the next sortie's
+      if (V.pad && pad && V.pad.key === pad.key) Object.assign(V.pad, pad);   // the platform may have been rebuilt (another key: it has been based elsewhere and has yet to fly there)
       switch (V.ph) {
         case 'away':                                                      // not on screen: flying its sortie, or in the hangar
           g.visible = false;
           const sling = out && !!pad && h.c.kind === 'supply' && h.c.ok && V.type !== 'attack';   // a load to set down first: it comes in earlier
           if (out && !V.rin) V.rin = this.pickRoute(V, !h.c.ok || sling || !pad || h.c.time < 120);   // how it will come home: known ahead, a manoeuvre takes time
-          const more = out ? ROUTES[V.rin].t : 0;
+          const more = out ? this.routeT(V.rin) : 0;
           if (out && h.t > FLY.lead + more + (sling ? FLY.sling : 0) + 1) { if (h.c.time - h.t < 1.5 && this.claim(V, pad)) this.place(V, 'spool'); }
           else if (out) {
             const drop = sling ? this.dropOf(pad, V) : null;
@@ -316,6 +317,8 @@ const HELIS = {
           break;
         case 'parked':
           if (!pad) { this.free(V); this.go(V, 'away'); break; }
+          if (h.st === 'move' && V.pad.key !== pad.key) { V.ferry = true; V.kind = null; V.ok = true; V.unloaded = true; this.go(V, 'spool'); break; }   // based elsewhere: up, over to its new pad, down
+          if (V.pad.key !== pad.key) { this.free(V); this.go(V, 'away'); break; }   // (it got there unseen)
           g.position.set(pad.x, pad.y, pad.z); g.rotation.z = 0;
           V.rot = Math.max(0, V.rot - dt / 9);
           if (h.hit && !RAID.veiledHeli(h.id) && (V.smoke -= dt) <= 0) { V.smoke = 0.2; FX.smoke.spawn(_hp.copy(g.position).setY(g.position.y + 2.5), { s0: 1.5, s1: 8, life: 4, a0: 0.45, color: 0x2a2a2a, v: _hv.set(rand(-1, 1), 2, rand(-1, 1)), drag: 0.3 }); }   // hit in a raid
@@ -328,6 +331,8 @@ const HELIS = {
         case 'lift': {
           const k = smoothstep(0, 1, V.t / FLY.lift); g.position.y = V.from.y + FLY.rise * k;
           if (V.t >= FLY.lift && V.cap) { V.capA = Math.atan2(g.position.z - CAM_TGT.z, g.position.x - CAM_TGT.x); V.capR = Math.hypot(g.position.x - CAM_TGT.x, g.position.z - CAM_TGT.z); V.capC = CAM_TGT.clone(); this.go(V, 'cap'); }
+          else if (V.t >= FLY.lift && V.ferry) { V.ferry = false; this.free(V); if (!pad || !this.claim(V, pad)) { this.go(V, 'away'); break; }   // its new pad is taken just now: it turns up there once it is free
+            V.from.copy(g.position); V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.hopT = clamp(Math.hypot(pad.x - g.position.x, pad.z - g.position.z) / MOVE_T[3], MOVE_T[1], MOVE_T[2]); V.drop = null; this.go(V, 'hop'); }
           else if (V.t >= FLY.lift) { V.from.copy(g.position); this.path(V, this.pickRoute(V, false), V.from); V.T = V.Tm + FLY.depart; this.go(V, 'depart'); }
           break; }
         case 'cap': {   // an attack helicopter up over the base for the length of a raid: round the view's middle, RAID gives it targets
@@ -340,6 +345,7 @@ const HELIS = {
         case 'depart': {
           const k = Math.min(1, V.t / V.T), px = g.position.x, pz = g.position.z; this.at(V, this.dOut(V, V.t, FLY.depart), g.position);
           this.steer(V, px, pz, dt, 2.2 + (V.Tm ? 2.5 : 0)); g.rotation.z = -0.2 * Math.min(1, V.t / 3.2); this.spray(V, dt);
+          if (V.pad && V.t > 3 && Math.hypot(g.position.x - V.pad.x, g.position.z - V.pad.z) > 28) this.free(V);   // clear of its pad: another may come down on it while this one is still manoeuvring
           if (k >= 1 || (V.t > V.Tm && this.offScreen(g.position))) { this.free(V); this.go(V, 'away'); }
           break; }
         case 'inbound': {
@@ -377,6 +383,8 @@ const HELIS = {
   },
   /* ---- routes ---- */
   force: null,   // a route for every flight (the tests, the sheets; ?route=)
+  /* what a route adds to a homecoming: the skim's low run starts beyond the base, so it grows with the base */
+  routeT(kind) { return kind === 'skim' ? Math.max(ROUTES.skim.t, (Math.max(BOUNDS.hx, BOUNDS.hz) * 1.5 + 62 + 190) / 40 - 6) : ROUTES[kind].t; },
   pickRoute(V, easy) {
     const heavy = V.type === 'heavy', f = this.force || (typeof QS !== 'undefined' && QS.get('route')) || null;
     if (f) return !easy && ROUTES[f] && (!heavy || ROUTE_HEAVY.includes(f)) ? f : 'direct';
@@ -388,7 +396,8 @@ const HELIS = {
   bridge(H) {
     let best = null, bd = 80 * 80;
     for (const b of BRIDGES) { const z = Math.abs(b.rotation.y) > 0.1, x = b.position.x + (z ? 0 : GRID / 2), zz = b.position.z + (z ? GRID / 2 : 0), d = (x - H.x) * (x - H.x) + (zz - H.z) * (zz - H.z); if (d >= bd) continue;
-      if (PLATFORMS.some(P => (P.stage != null || P.works || (DEFS[P.key] && DEFS[P.key].pier)) && Math.abs(P.group.position.x - x) < 120 && Math.abs(P.group.position.z - zz) < 120)) continue;
+      if (PLATFORMS.some(P => { if (P.stage == null && !P.works && !(DEFS[P.key] && DEFS[P.key].pier)) return false; const dx = P.group.position.x - x, dz = P.group.position.z - zz;   // all the way the low run goes along the lane (BRIDGE_RUN), not just by the gangway
+        return Math.abs(z ? dz : dx) < 60 && Math.abs(z ? dx : dz) < BRIDGE_RUN; })) continue;   // 60: a platform bordering the lane (its pier, its ship, the Iron Frame's stand reach into it)
       bd = d; best = { x, z: zz, nx: z ? 1 : 0, nz: z ? 0 : 1 }; }
     return best;
   },
@@ -404,7 +413,7 @@ const HELIS = {
       else { const s = (b.x - H.x) * b.nx + (b.z - H.z) * b.nz > 0 ? 1 : -1, at = (d, y) => add(b.x + s * b.nx * d, y, b.z + s * b.nz * d); v = 20;   // down into the lane short of the gangway, under it, on along the lane climbing slowly
         at(-62, H.y - 4); at(-26, 14.5); at(0, 13); at(26, 13); at(76, 14); at(140, 19); F.set(b.x + s * b.nx * D, 46, b.z + s * b.nz * D); } }
     if (kind === 'orbit') { const cx = Math.round(H.x / GRID) * GRID, cz = Math.round(H.z / GRID) * GRID, a0 = Math.atan2(H.z - cz, H.x - cx), r0 = Math.hypot(H.x - cx, H.z - cz); tan = true;
-      for (let q = 1; q <= 8; q++) { const f = Math.min(1, q / 2.5), a = a0 + dir * q * 0.66, r = r0 + (46 - r0) * f; add(cx + Math.cos(a) * r, H.y + 6 * f, cz + Math.sin(a) * r); } }
+      for (let q = 1; q <= 8; q++) { const f = Math.min(1, q / 2.5), a = a0 + dir * q * 0.66, r = r0 + (46 - r0) * f; add(cx + Math.cos(a) * r, H.y + (Math.max(H.y + 6, MAIN_Y + ORBIT_Y) - H.y) * f, cz + Math.sin(a) * r); } }
     else if (kind === 'spiral') { const a0 = Math.random() * TAU; tan = true; v = 15;
       for (let q = 1; q <= 10; q++) { const a = a0 + dir * q * 1.26, r = 13 * Math.min(1, q / 2); add(H.x + Math.cos(a) * r - Math.cos(a0) * 0, H.y + 28 * q / 10, H.z + Math.sin(a) * r); } }
     else if (kind === 'slalom') { for (let q = 1; q <= 5; q++) { const d = 44 * q, l = q === 5 ? 0 : (q % 2 ? 1 : -1) * dir * 21; add(H.x + ux * d - uz * l, H.y + 5, H.z + uz * d + ux * l); } }

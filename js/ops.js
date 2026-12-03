@@ -79,7 +79,7 @@ function contractName(c) { const v = c.var && VARIANTS[c.var]; return v ? v.name
 const HELI_COST = { light: { money: 1200, mat: 30 }, medium: { money: 3000, mat: 60 }, heavy: { money: 12000, mat: 200 }, attack: { money: 16000, mat: 250 } };
 const HELI_LVL = { light: 1, medium: 1, heavy: 2, attack: 3 }, HELI_PREP = 60, SELL_BACK = 0.5;
 const UNLOAD = 20, SERVICE = 30, REPAIR = 240, OPS_BEAT = 5, BOARD_LIFE = [600, 1500];
-const PRIOS = ['balanced', 'money', 'mat', 'people'], HELI_STATES = ['ready', 'out', 'unload', 'service', 'repair'];
+const PRIOS = ['balanced', 'money', 'mat', 'people'], HELI_STATES = ['ready', 'out', 'unload', 'service', 'repair', 'move'], MOVE_T = [14, 6, 30, 22];   // move: flying over to another platform (the user, 2026-12-03) — MOVE_T: s to lift and land, the hop's least and most, its m/s
 
 Object.assign(SIM, {
   opsInit(S) {
@@ -105,6 +105,26 @@ Object.assign(SIM, {
     const cost = this.heliCost(S, type); if (!this.afford(S, cost)) return { ok: false, why: 'cost', cost };
     return { ok: true, cost };
   },
+  /* a helicopter that is at home and idle can be based elsewhere: a platform with a free bay that takes its type —
+     it flies over (MOVE_T) and is ready there. Free of charge; its place in the base's worth goes with it. */
+  canMoveHeli(S, id, i, j) {
+    const h = S.helis.find(h => h.id === id), c = this.at(S, i, j); if (!h || !c || !this.bays(c)) return { ok: false, why: 'unknown' };
+    if (h.st !== 'ready') return { ok: false, why: 'busy' };
+    if (h.i === i && h.j === j) return { ok: false, why: 'here' };
+    if (c.down) return { ok: false, why: 'down' };
+    if (c.lvl < HELI_LVL[h.type]) return { ok: false, why: 'level', need: HELI_LVL[h.type] };
+    if (this.based(S, c).length >= this.bays(c)) return { ok: false, why: 'full' };
+    return { ok: true, heli: h, time: Math.ceil(MOVE_T[0] + Math.min(MOVE_T[2], Math.max(MOVE_T[1], 76 * Math.hypot(i - h.i, j - h.j) / MOVE_T[3]))) };
+  },
+  moveHeli(S, id, i, j, ev) {
+    const r = this.canMoveHeli(S, id, i, j); if (!r.ok) return r; const h = r.heli, from = { i: h.i, j: h.j };
+    const used = this.based(S, this.at(S, i, j)).map(x => x.slot); let slot = 0; while (used.includes(slot)) slot++;
+    h.i = i; h.j = j; h.slot = slot; h.st = 'move'; h.t = r.time;
+    if (ev) ev.push({ type: 'moved', id, heli: h.type, i, j, from });
+    return { ok: true, time: r.time };
+  },
+  /* where a helicopter could go: the platforms with a free bay for it, the nearest first */
+  moveSites(S, id) { const h = S.helis.find(h => h.id === id); if (!h) return []; return S.cells.filter(c => this.canMoveHeli(S, id, c.i, c.j).ok).sort((a, b) => Math.hypot(a.i - h.i, a.j - h.j) - Math.hypot(b.i - h.i, b.j - h.j) || a.i - b.i || a.j - b.j); },
   /* a helicopter that is at home and idle can be sold for SELL_BACK of today's price (not the command platform's own) */
   canSellHeli(S, id) {
     const h = S.helis.find(h => h.id === id); if (!h) return { ok: false, why: 'unknown' };

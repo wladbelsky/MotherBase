@@ -59,7 +59,8 @@ const SAVEIO = {
   },
   /* the "Save code" property of Wallpaper Engine: a code not seen before is offered (UI.update calls take once the interface is up) */
   prop(v) { this.pend = String(v == null ? '' : v); },
-  take() { const code = (this.pend || '').replace(/\s+/g, ''); this.pend = null; if (!code) return; const key = code.length + ':' + code.slice(-8); let was = null; try { was = localStorage.getItem('mb.prop.savecode'); } catch (e) { /* asked again */ }
+  take() { const code = (this.pend || '').replace(/\s+/g, ''); this.pend = null; if (!code || !GAME.leader) return;   // a screen that only follows leaves it to the one that runs the game (every screen is sent the property)
+    const key = code.length + ':' + code.slice(-8); let was = null; try { was = localStorage.getItem('mb.prop.savecode'); } catch (e) { /* asked again */ }
     if (was === key) return; try { localStorage.setItem('mb.prop.savecode', key); } catch (e) { /* asked again next time */ } this.offer(code); }
 };
 const SELL_WAIT = 10;   // s after the last click before a new "kept in stock" is put to the game (stepping 50 → 25 goes through 0: nothing is sold on the way — the user, 2026-12-03)
@@ -74,14 +75,18 @@ function raidHtml(S) {
   return `<div class="sub">RAIDS<button class="mini${R.mode !== 'off' ? ' on' : ''}" data-act="raids">${R.mode.toUpperCase()}</button></div>` +
     `<div class="note">${RAID_NOTE[R.mode]}` + (R.mode !== 'off' ? `<br>Holds a wave ${Math.round(SIM.repelChance(S) * 100)} % of the time · ${R.repelled} of ${R.waves} held` : '') + '</div>';
 }
-const HELI_ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'being made ready', repair: 'under repair' };
+const HELI_ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'being made ready', repair: 'under repair', move: 'moving here' };
 const HELI_NOTE = { light: 'fast, light loads, crew pickups', medium: 'the all-rounder', heavy: 'big loads, thirsty', attack: 'escorts; defends the base in a raid' };
 /* a platform's helicopters on its card: who is based there, and what can be bought for a free bay */
-function fleetHtml(S, cell, sure) {
+function fleetHtml(S, cell, sure, moving) {
   const nb = SIM.bays(cell); if (!nb) return '';
   const hs = SIM.based(S, cell); let h = `<div class="sub">HELICOPTERS<span class="pg">${hs.length} / ${nb}</span></div><div class="list">`;
+  if (moving && hs.some(x => x.id === moving && x.st === 'ready')) { const x = hs.find(x => x.id === moving), sites = SIM.moveSites(S, moving);   // MOVE: where to — the platforms with a free bay for it, the nearest first (eight at most: no scrolling)
+    h = `<div class="sub">MOVE THE ${HELI[x.type].name.toUpperCase()} TO<button class="mini" data-act="moveoff">CANCEL</button></div><div class="list">`;
+    for (const c of sites.slice(0, 8)) h += `<button class="row" data-act="moveto" data-i="${c.i}" data-j="${c.j}"><b>${DEFS[c.key].name}</b><span class="what">site ${c.i}, ${c.j} · ${SIM.bays(c) - SIM.based(S, c).length} free</span><span class="cost">${fmtTime(SIM.canMoveHeli(S, moving, c.i, c.j).time)}</span></button>`;
+    return h + (sites.length ? '' : '<div class="row heli"><b>No platform has a free bay for it</b><span class="what"></span><span class="cost"></span></div>') + (sites.length > 8 ? `<div class="note">The ${sites.length - 8} farther ones are not listed.</div>` : '') + '</div>'; }
   for (const x of hs) { const s = SIM.canSellHeli(S, x.id);   // SELL asks once more: the second click sells
-    h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${x.hit ? 'hit, ' : ''}${HELI_ST[x.st]}</span><span class="cost">${x.st === 'ready' ? (s.ok ? `<button class="mini${sure === x.id ? ' on' : ''}" data-act="sell" data-id="${x.id}">${sure === x.id ? 'SURE? ' : 'SELL '}$${fmt(s.money)}</button>` : '') : fmtTime(x.t)}</span></div>`; }
+    h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${x.hit ? 'hit, ' : ''}${HELI_ST[x.st]}</span><span class="cost">${x.st === 'ready' ? `<button class="mini" data-act="move" data-id="${x.id}">MOVE</button>` + (s.ok ? `<button class="mini${sure === x.id ? ' on' : ''}" data-act="sell" data-id="${x.id}">${sure === x.id ? 'SURE? ' : 'SELL '}$${fmt(s.money)}</button>` : '') : fmtTime(x.t)}</span></div>`; }
   if (cell.key !== 'command') for (const t in HELI) {
     const r = SIM.canBuyHeli(S, cell.i, cell.j, t), cost = SIM.heliCost(S, t), locked = !r.ok && r.why !== 'cost';
     h += `<button class="row${r.ok ? '' : locked ? ' locked' : ' poor'}" data-act="heli" data-type="${t}"${r.ok ? '' : ' disabled'}><b>+ ${HELI[t].name}</b>` +
@@ -123,6 +128,8 @@ const UI = {
     addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
     this.el.paint.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'paint') this.close(); else { this.setMode(null); this.open({ type: 'paint', tab: 'base' }, 0, 0); } };
     this.el.away.onclick = e => { e.stopPropagation(); this.awayT = 0; this.el.away.hidden = true; };
+    const flush = () => { for (const k in this.sellPend) { if (this.sellPend[k].game === GAME.S.created) GAME.cmd('setSell', k, this.sellPend[k].v); delete this.sellPend[k]; } };   // the page going away: a mark still waiting is put to the game now, not lost
+    addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
     this.dims = [{ el: $('btns'), t: 0 }, { el: $('view'), t: 0 }];
     this.welcome(GAME.away);
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
@@ -166,7 +173,8 @@ const UI = {
   update(dt) {
     if (!this.on) return;
     if (SAVEIO.pend != null) SAVEIO.take();
-    for (const k in this.sellPend) if ((this.sellPend[k].t -= dt) <= 0) { GAME.cmd('setSell', k, this.sellPend[k].v); delete this.sellPend[k]; if (this.card && this.card.type === 'res') this.draw(); }
+    for (const k in this.sellPend) { const p = this.sellPend[k]; if (p.game !== GAME.S.created) delete this.sellPend[k];   // another game since (an import, a reset): not its mark
+      else if ((p.t -= dt) <= 0) { GAME.cmd('setSell', k, p.v); delete this.sellPend[k]; if (this.card && this.card.type === 'res') this.draw(); } }
     if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) this.el.away.hidden = true;   // counted from the first mouse movement: somebody is there to read it
     else if (this.awayT > 0 && !this.awaySeen && (this.awayIdle = (this.awayIdle || 0) + dt) > AWAY_IDLE) { this.awayT = 0; this.el.away.hidden = true; }   // nobody came: it does not stay on the wallpaper for ever
     this.idle += dt; if (!this.hidden && CFG.we && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
@@ -295,7 +303,7 @@ const UI = {
           `<button class="act${r.ok ? '' : ' poor'}" data-act="upgrade"${r.ok ? '' : ' disabled'}>UPGRADE <span class="cost">${costHtml(S, cost)} · ${fmtTime(SIM.time(S, cell.key, cell.lvl + 1, false))}</span></button>` +
           (r.why === 'need' ? `<div class="note">${needText(r.miss)}</div>` : '');
       } else h += '<div class="note">Top level</div>';
-      h += fleetHtml(S, cell, c.sure);
+      h += fleetHtml(S, cell, c.sure, c.moving);
       if (d.pier && !cell.job) { const r = SIM.canRotate(S, c.i, c.j);   // the pier's side is the player's to choose
         h += `<div class="sub">PIER TO THE ${['SOUTH', 'EAST', 'NORTH', 'WEST'][cell.r || 0]}<button class="mini" data-act="turn"${r.ok ? '' : ' disabled'}>TURN ↻</button></div>` + (r.ok ? '' : '<div class="note">No other side is free.</div>'); }
       if (!d.unique && !cell.job) { const r = SIM.canDemolish(S, c.i, c.j);   // taking a platform down: asked once more
@@ -413,6 +421,9 @@ const UI = {
     else if (d.act === 'prio') { GAME.cmd('setPrio', PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length]); this.draw(); }
     else if (d.act === 'ptab') { c.tab = d.tab; c.pg = 0; this.draw(); }
     else if (d.act === 'look') { GAME.cmd(SIM.lookState(GAME.S, d.slot, d.id).open ? 'setLook' : 'buyLook', d.slot, d.id); this.draw(); }
+    else if (d.act === 'move') { c.moving = +d.id; c.sure = 0; this.draw(); }
+    else if (d.act === 'moveoff') { c.moving = 0; this.draw(); }
+    else if (d.act === 'moveto') { GAME.cmd('moveHeli', c.moving, +d.i, +d.j); c.moving = 0; this.draw(); }
     else if (d.act === 'sell') { if (c.sure === +d.id) { GAME.cmd('sellHeli', +d.id); c.sure = 0; } else c.sure = +d.id; this.draw(); }
     else if (d.act === 'heli') { GAME.cmd('buyHeli', c.i, c.j, d.type); this.draw(); }
     else if (d.act === 'scrap') { if (c.scrap) { GAME.cmd('demolish', c.i, c.j); this.close(); } else { c.scrap = true; this.draw(); } }
@@ -425,7 +436,7 @@ const UI = {
     else if (d.act === 'install') { const a = APP.ask; if (a) { APP.ask = null; a.prompt(); if (a.userChoice) a.userChoice.then(() => this.draw(), () => {}); } }
     else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }
     else if (d.act === 'keepstock') { const p = this.sellPend[c.res], cur = p ? p.v : GAME.S.sell[c.res], k = SELL_STEPS.findIndex(v => v > cur + 1e-9), v = SELL_STEPS[k < 0 ? 0 : k];   // stepped here, put to the game SELL_WAIT s after the last click (UI.update)
-      if (Math.abs(v - GAME.S.sell[c.res]) < 1e-9) delete this.sellPend[c.res]; else this.sellPend[c.res] = { v, t: SELL_WAIT }; this.draw(); }
+      if (Math.abs(v - GAME.S.sell[c.res]) < 1e-9) delete this.sellPend[c.res]; else this.sellPend[c.res] = { v, t: SELL_WAIT, game: GAME.S.created }; this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }
     else if (d.act === 'raids') { GAME.cmd('setRaids', RAID_MODES[(RAID_MODES.indexOf(GAME.S.raid.mode) + 1) % RAID_MODES.length]); this.draw(); }
     else if (d.act === 'pilot') { GAME.cmd('setPilot', PILOTS[(PILOTS.indexOf(GAME.S.auto.mode) + 1) % PILOTS.length]); this.draw(); }

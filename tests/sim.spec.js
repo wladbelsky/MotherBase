@@ -943,3 +943,19 @@ test('AUTO in FLIGHTS and the autopilot on the command platform are one setting'
   S.auto.mode = 'assist'; S.ops.auto = false; SIM.resume(S, S.lastSeen + 1000); expect(S.auto.mode).toBe('off');
   S.auto.mode = 'off'; S.ops.auto = true; SIM.resume(S, S.lastSeen + 1000); expect(S.auto.mode).toBe('assist');
 });
+
+test('a helicopter at home and idle can be based elsewhere: a free bay that takes its type; it flies over and is ready there', () => {
+  const { SIM } = load(), S = SIM.create(T0, 7); SIM.setPilot(S, 'off'); S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 1 }, { i: 2, j: 0, key: 'hangar', lvl: 1 }, { i: 0, j: 1, key: 'rig', lvl: 1 }); SIM.fleetSync(S);
+  const h = S.helis[0]; expect([h.i, h.j, h.st]).toEqual([0, 0, 'ready']);
+  expect(SIM.canMoveHeli(S, h.id, 0, 0).why).toBe('here'); expect(SIM.canMoveHeli(S, h.id, 0, 1).why, 'a rig has no bay').toBe('unknown'); expect(SIM.canMoveHeli(S, 99, 1, 0).why).toBe('unknown');
+  expect(SIM.moveSites(S, h.id).map(c => c.key)).toEqual(['helipad', 'hangar']);
+  const ev = [], r = SIM.moveHeli(S, h.id, 1, 0, ev); expect(r.ok).toBe(true); expect(r.time).toBeGreaterThanOrEqual(20); expect([h.i, h.j, h.slot, h.st]).toEqual([1, 0, 0, 'move']); expect(ev[0]).toMatchObject({ type: 'moved', i: 1, j: 0, from: { i: 0, j: 0 } });
+  expect(SIM.canMoveHeli(S, h.id, 2, 0).why, 'not while it is on its way').toBe('busy'); expect(SIM.canSellHeli(S, h.id).ok).toBe(false); expect(SIM.valid(JSON.parse(JSON.stringify(S)))).toBe(true);
+  SIM.tick(S, r.time + 1); expect(h.st).toBe('ready'); expect(S.helis.length, 'the command platform is not given another').toBe(1);
+  // a full platform, one too low for the type, one knocked out
+  S.helis.push({ id: 50, type: 'light', i: 2, j: 0, slot: 0, st: 'ready', t: 0, c: null, crew: [] }, { id: 51, type: 'attack', i: 2, j: 0, slot: 1, st: 'ready', t: 0, c: null, crew: [] });
+  expect(SIM.canMoveHeli(S, 50, 1, 0).why, 'its one bay is taken').toBe('full'); expect(SIM.canMoveHeli(S, 51, 0, 0).why, 'an attack helicopter needs level 3').toBe('level');
+  expect(SIM.moveHeli(S, 50, 0, 0).ok, 'back to the command platform').toBe(true); S.cells[2].down = true; expect(SIM.canMoveHeli(S, h.id, 2, 0).why).toBe('down');
+  // review 4: a save with a dispatcher priority the game does not know is not valid
+  const bad = JSON.parse(JSON.stringify(S)); bad.ops.prio = '<b>x</b>'; expect(SIM.valid(bad)).toBe(false);
+});

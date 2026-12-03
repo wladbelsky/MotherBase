@@ -68,6 +68,9 @@ weekly snapshots. **A local project and its Workshop copy have separate storage 
 every browser: progress does not move between them by itself. Clearing Wallpaper Engine's web cache deletes it.
 Several monitors show one game: one instance runs it, the others follow.
 
+**Rebasing a helicopter.** On its platform's card an idle helicopter has **MOVE**: pick a platform with a free bay
+and it flies over.
+
 **Moving a save.** The command platform's card (and ⚙ in a browser) has **SAVE: EXPORT / IMPORT**. In a browser a
 save goes out as a file or a copied code and comes in the same ways. In Wallpaper Engine COPY puts the code on the
 clipboard, and a code pasted into the wallpaper's *Save code* property is offered on the wallpaper. An import always

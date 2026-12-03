@@ -427,3 +427,24 @@ test('in Wallpaper Engine a code pasted into the "Save code" property is offered
   expect(await wp.run(() => { UI.open({ type: 'save' }, 0, 0); return [...document.querySelectorAll('#card [data-act]')].map(b => b.dataset.act).filter(a => a !== 'close'); })).toEqual(['savecopy']);
   expect(await wp.run(() => { UI.close(); UI.open({ type: 'platform', i: 0, j: 0 }, 300, 300); return !!document.querySelector('#card [data-act="savecard"]'); })).toBe(true);
 });
+
+test('MOVE on a platform card lists where the helicopter can go; it lifts, flies over to its new pad and is parked there', async ({ wp, page }) => {
+  await wp.boot(); await wp.sim(0.3);
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 1, w: 0 }, { i: 0, j: 1, key: 'quarters', lvl: 1, w: 0 }); GAME.sync(); UI.open({ type: 'platform', i: 0, j: 0 }, 300, 300); });
+  await wp.sim(0.3); await page.click('#card [data-act="move"]');
+  expect(await wp.run(() => [...document.querySelectorAll('#card [data-act="moveto"]')].map(b => b.dataset.i + ',' + b.dataset.j + ' ' + b.innerText.replace(/\s+/g, ' ')))).toEqual([expect.stringMatching(/^1,0 Helipad site 1, 0 · 1 free \d+s$/)]);
+  await page.click('#card [data-act="moveto"]');
+  expect(await wp.run(() => { const h = GAME.S.helis[0]; return [h.i, h.j, h.st, !!document.querySelector('#card [data-act="moveto"]')]; })).toEqual([1, 0, 'move', false]);
+  const seen = []; let maxY = 0, x0 = null, end = null;
+  for (let k = 0; k < 140; k++) { await wp.sim(0.5); const s = await wp.run(() => { const V = HELIS.list[0], h = GAME.S.helis[0]; return { ph: V.ph, st: h.st, x: V.g.position.x, y: V.g.position.y, vis: V.g.visible, pad: V.pad && V.pad.key }; });
+    if (x0 == null) x0 = s.x; if (seen[seen.length - 1] !== s.ph) seen.push(s.ph); maxY = Math.max(maxY, s.y); expect(s.vis, 'on the screen all the way: ' + s.ph).toBe(true); end = s; if (s.ph === 'parked' && seen.includes('hop')) break; }
+  expect(seen.filter((p, i) => i || p !== 'parked')).toEqual(['spool', 'lift', 'hop', 'descend', 'parked']); expect(end.pad).toBe('1,0:0'); expect(end.x - x0, 'a platform over').toBeGreaterThan(50); expect(maxY).toBeGreaterThan(40);
+  await wp.sim(30); expect(await wp.run(() => GAME.S.helis[0].st)).toBe('ready');
+});
+test('review 4: a way home picked for a sortie never shown is not the next sortie\'s; the save code of the property is left to the leading screen; a stock mark is its own game\'s', async ({ wp }) => {
+  await wp.boot(); await wp.sim(0.3);
+  expect(await wp.run(() => { const V = HELIS.list[0]; V.rin = 'bridges'; __t.sim(0.2); return V.rin; }), 'at home: forgotten').toBe(null);
+  expect(await wp.run(() => { const code = GAME.exportCode(); GAME.leader = false; SAVEIO.prop(code); SAVEIO.take(); const a = [localStorage.getItem('mb.prop.savecode'), document.getElementById('ask').hidden]; GAME.leader = true; return a; })).toEqual([null, true]);
+  expect(await wp.run(() => { UI.sellPend.fuel = { v: 0, t: 5, game: GAME.S.created - 1 }; __t.sim(6); return [GAME.S.sell.fuel, Object.keys(UI.sellPend).length]; })).toEqual([0.5, 0]);
+  expect(await wp.run(() => { UI.sellPend.fuel = { v: 0.25, t: 9, game: GAME.S.created }; dispatchEvent(new Event('pagehide')); return [GAME.S.sell.fuel, Object.keys(UI.sellPend).length]; }), 'the page going: put to the game now').toEqual([0.25, 0]);
+});

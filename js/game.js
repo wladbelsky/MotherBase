@@ -14,7 +14,7 @@
 const AWAY_MIN = 600, AWAY_SAY = 4;   // s away worth a summary (UI.welcome); a shorter gap is told by the radio instead — its last AWAY_SAY events, not a minute of stale lines
 const STALL = 1500, EV_SAVE = 2;   // ms between two frames before the gap counts as time away (a frame itself simulates 0.25 s at most: a window throttled to a frame every few seconds must not lose the rest); s between saves that events ask for
 const SAVE_EVERY = 15, LOCK_BEAT = 1000, LOCK_STALE = 6000, LOCK_KEY = 'mb.lock', CMD_KEY = 'mb.cmd', PROP_KEY = 'mb.prop.';
-const CMDS = ['build', 'upgrade', 'demolish', 'rotate', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'setLook', 'buyLook', 'setRaids', 'raidWave', 'raidAlert'];
+const CMDS = ['build', 'upgrade', 'demolish', 'rotate', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'moveHeli', 'setLook', 'buyLook', 'setRaids', 'raidWave', 'raidAlert'];
 const GAME = {
   S: null, on: false, saveT: SAVE_EVERY, away: null, recovered: false, events: [], evN: 0,
   store: null, id: '', leader: true, beatAt: 0, seq: 0,

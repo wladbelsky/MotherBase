@@ -308,7 +308,7 @@ function viewEase(dt) {
 function viewZoom(dir) { VIEW.k *= dir > 0 ? 0.8 : 1.25; viewPlace(); updateCamera(); viewKeep(); }
 function viewHome() { VIEW_GO.x = VIEW_GO.z = 0; VIEW_GO.on = false; VIEW.px = VIEW.pz = 0; VIEW.k = 1; viewPlace(); updateCamera(); viewKeep(); }
 let camAz = CFG.camAngle * DEG, camT = 0;
-function resize() { renderer.setSize(window.innerWidth, window.innerHeight, false); updateCamera(); }
+function resize() { renderer.setSize(window.innerWidth, window.innerHeight, false); viewPlace(); updateCamera(); }   // viewPlace: the zoom's limits follow the window's shape
 /* the frame follows the base's extent (BOUNDS.viewH at zoom 100; narrow windows get more height), the haze the frame */
 function updateCamera() {
   const w = window.innerWidth, h = window.innerHeight, aspect = w / h;

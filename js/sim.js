@@ -306,7 +306,7 @@ const SIM = {
     return !!S && typeof S === 'object' && Number.isInteger(S.v) && S.res && ['money', 'oil', 'fuel', 'mat'].every(k => Number.isFinite(S.res[k]) && S.res[k] >= 0)
       && Array.isArray(S.cells) && S.cells.length > 0 && S.cells.every(c => DEFS[c.key] && Number.isInteger(c.i) && Number.isInteger(c.j) && c.lvl >= 0 && c.lvl <= 3 && (c.r === undefined || !!PIER[c.r]))
       && S.cells.some(c => c.key === 'command') && Number.isFinite(S.lastSeen) && Number.isFinite(S.t) && Number.isFinite(S.rng) && !!PROGRESSION[S.prog] && !!S.stats && !!S.sell
-      && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people
+      && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people && PRIOS.includes(S.ops.prio)   // prio is written into the FLIGHTS card: a save from outside must not bring markup in it
         && S.helis.every(h => h && HELI[h.type] && HELI_STATES.includes(h.st) && Number.isFinite(h.t) && ((h.st !== 'out' && h.st !== 'unload') || (!!h.c && !!CONTRACTS[h.c.kind] && !!h.c.reward)))   // what every frame reads
         && S.board.every(c => c && CONTRACTS[c.kind] && !!c.reward && (c.kind !== 'special' || !!SAGA[c.leg]))))
       && (S.v < 3 || (Array.isArray(S.staff) && !!S.hr && S.staff.every(p => DEPTS[p.d] && p.g >= 1 && p.g <= 5)))

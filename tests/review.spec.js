@@ -585,3 +585,13 @@ test('every platform is lit by its own lamps at night with no light added: baked
   const d = await wp.run(() => { __t.render(); const lights = []; scene.traverse(o => { if (o.isLight) lights.push(o.type); }); return { lights: lights.length, k: LAMP.on().value, vis: POOL_MAT.visible }; });
   expect(d).toEqual({ lights: r.lights, k: 0, vis: false });
 });
+
+test('a derrick\'s hoist works: the block rides down and up under the crown on the rigs and on the command platform, its line reaching it; still on a platform knocked out', async ({ wp }) => {
+  await wp.boot({ query: '?base=demo&lvl=2' });
+  const r = await wp.run(() => { const withH = PLATFORMS.filter(P => P.hoists.length), H = withH[0].hoists[0], ys = [], gaps = [];
+    for (let k = 0; k < 60; k++) { __t.sim(0.5); ys.push(H.block.position.y); gaps.push(Math.abs(H.line.scale.y + H.block.position.y)); }
+    const rig = PLATFORMS.find(P => P.key === 'rig'); rig.down = true; const y0 = rig.hoists[0].block.position.y; __t.sim(5); const still = rig.hoists[0].block.position.y === y0; rig.down = false;
+    return { keys: withH.map(P => P.key).sort(), lo: H.lo, hi: H.hi, min: Math.min(...ys), max: Math.max(...ys), gap: Math.max(...gaps), still }; });
+  expect(r.keys).toEqual(['command', 'rig']); expect(r.hi).toBeGreaterThan(5); expect(r.lo - r.hi, 'a stroke of some metres').toBeGreaterThan(6);
+  expect(r.max, 'up to the top of its stroke').toBeGreaterThan(-r.hi - 0.6); expect(r.min, 'down to the drill floor').toBeLessThan(-r.lo + 0.6); expect(r.min).toBeGreaterThanOrEqual(-r.lo - 0.01); expect(r.gap, 'the line ends at the block').toBeLessThan(0.01); expect(r.still).toBe(true);
+});

@@ -475,12 +475,13 @@ function buildPlatform(key, lvl, o) {
   if (KIT.red.length) navLights(g, KIT.red, { period: 1.6, duty: 0.5, phase: krand(0, 1) }, 2.6, { day: true });
   navLights(g, g.userData.legs.map(l => [l[0], 9, l[1], 0xfff0d0]), { period: 4, duty: 0.12, phase: krand(0, 1) }, 2.0);
   LAMP.list = lit.list; LAMP.root = g; modelDone(g); LAMP.list = LAMP.root = null; if (lit.mesh) g.add(lit.mesh);   // the lamps' light baked into the vertices; their pools on the decks
-  const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, drop: KIT.drop, cranes: [], radars: [], dishes: [], turrets: [], ships: [],
+  const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, drop: KIT.drop, cranes: [], radars: [], hoists: [], dishes: [], turrets: [], ships: [],
     stage: site ? o.upto : null, stages, works: !!o.works, deck: KIT.deck,
     gates: [0, 1, 2, 3].map(k => g.getObjectByName('gate' + k) || null), navMats: NAV_MATS.slice(nav0) };
   g.traverse(n => {
     if (n.name === 'crane') P.cranes.push({ node: n, yaw: n.rotation.y, tgt: n.rotation.y, wait: krand(2, 15) });
     else if (n.name === 'radar') P.radars.push(n);
+    else if (n.name === 'hoist') P.hoists.push({ node: n, line: n.getObjectByName('hline'), block: n.getObjectByName('hblock'), lo: n.userData.lo, hi: n.userData.hi, ph: krand(0, 1) });
     else if (n.name === 'ship') P.ships.push({ node: n, yaw: n.rotation.y });
     else if (n.name === 'dish') P.dishes.push({ node: n, yaw: n.rotation.y, tgt: n.rotation.y, wait: krand(5, 30) });
     else if (n.name === 'turret') P.turrets.push({ node: n, gun: n.getObjectByName('gun'), yaw: n.rotation.y, tgt: n.rotation.y, wait: krand(3, 12) });

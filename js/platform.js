@@ -241,7 +241,13 @@ function derrick(p, x, y, z, w, h, side) {   // side: where the driller's cabin 
   lattice(p, [x, y + 3.5, z], [x, y + 3.5 + h, z], w, 2.2, PAL.red, Math.round(h / 4), 0.17);
   box(p, 3.4, 0.3, 3.4, PAL.dark, x, y + 3.5 + h, z); box(p, 2.0, 1.6, 2.0, PAL.steel, x, y + 4.4 + h, z);   // crown block
   box(p, 3.0, 0.25, 3.0, PAL.dark, x + 0.4, y + 3.5 + h * 0.62, z);                                          // monkey board
-  strut(p, [x, y + 3.5 + h, z], [x, y + 9, z], 0.09, PAL.black); box(p, 1.0, 1.8, 1.0, PAL.yellow, x, y + 8.5, z);   // travelling block
+  /* the hoist (the user, 2026-12-03: the gear in the derrick that rides up and down): the travelling block and top drive on
+     their line from the crown, the pipe they turn going down through the drill floor. Dynamic: `hoist` at the crown, its
+     `hline` stretched and its `hblock` moved by updatePlatform between `lo` and `hi` under the crown. */
+  { const top = y + 3.5 + h, hn = node(p, 'hoist', x, top, z, true), lo = top - (y + 6.6), hi = top - (y + 3.5 + h * 0.56); hn.userData.lo = lo; hn.userData.hi = hi;
+    const ln = node(hn, 'hline', 0, 0, 0, true); cyl(ln, 0.07, 0.07, 1, 6, PAL.black, -0.28, -0.5, 0); cyl(ln, 0.07, 0.07, 1, 6, PAL.black, 0.28, -0.5, 0); ln.scale.y = lo;
+    const bn = node(hn, 'hblock', 0, -lo, 0, true); box(bn, 1.3, 1.5, 1.0, PAL.yellow, 0, 0.75, 0); box(bn, 0.9, 0.5, 0.8, PAL.dark, 0, -0.25, 0); box(bn, 1.1, 1.9, 1.1, PAL.orange, 0, -1.45, 0);   // the block, its hook, the top drive
+    box(bn, 2.6, 0.18, 0.3, PAL.dark, 0, -1.2, 0.5); cyl(bn, 0.17, 0.17, lo - hi + 4, 8, PAL.rust, 0, -2.4 - (lo - hi + 4) / 2, 0); }   // its guide beam; the pipe (long enough to stay in the floor at the top of the stroke)
   box(p, 4.0, 2.6, 3.0, PAL.white, x + side * (w / 2 + 2.6), y + 1.3, z + 1.5);                                       // driller's cabin
   for (let i = 0; i < 6; i++) cyl(p, 0.34, 0.34, y + 14, 8, PAL.rust, x - 1.2 + (i % 3) * 1.2, (y - 14) / 2, z - 0.6 + Math.floor(i / 3) * 1.2);
   for (let i = 0; i < 7; i++) hcyl(p, 0.11, w + 1.2, PAL.rust, x - side * (w / 2 + 2.2), y + 0.3 + (i % 2) * 0.22, z - 2.4 + i * 0.3, 2, 6);   // pipe on the rack

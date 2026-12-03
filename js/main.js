@@ -271,6 +271,7 @@ function buildWater() {
    within its extent) — **only while the base does not fit the frame** (viewRoam) —, the + / − buttons zoom (VIEW.k, from VIEW_MIN m of height out to the whole base or VIEW_FAR), ◎ comes home. The
    view is kept in localStorage (mb.view). The water plane, the sun and its shadows follow the look-at point. */
 const CAM_D = 900, CAM_TGT = new V3(0, 22, 0), SUN_DIR = new V3(0, 1, 0);
+const DRILL = { down: 16, up: 5, hold: 1.5 };   // a derrick's hoist: seconds of the stroke down, of the way back up, of each pause
 const VIEW = { px: 0, pz: 0, k: 1 }, VIEW_FIT = 400, VIEW_MIN = 90, VIEW_NEAR_W = 60, VIEW_FAR = 760, VIEW_EDGE = 50;
 try { const v = JSON.parse(localStorage.getItem('mb.view')); if (v && [v.px, v.pz, v.k].every(Number.isFinite)) Object.assign(VIEW, { px: v.px, pz: v.pz, k: v.k }); } catch (e) { /* no storage, or nothing kept */ }
 const viewFit = () => Math.min(BOUNDS.viewH, VIEW_FIT);
@@ -404,6 +405,10 @@ function updatePlatform(dt) {
         FX.smoke.spawn(_fp, { s0: 1.8, s1: rand(8, 13), life: rand(4.5, 7), a0: 0.26, v: _fv.copy(WIND).multiplyScalar(rand(0.9, 1.5) * w * w).setY(rand(2.5, 4)), drag: 0.12, smoke: true }); }
     }
     for (const r of P.radars) r.rotation.y += dt * (r.userData.spin || 1.6);
+    if (P.hoists.length && !P.down && P.stage == null) for (const H of P.hoists) {   // drilling: the block down slowly as the pipe goes in (DRILL.down s), a pause to add a length, up fast for the next, a pause
+      const C = DRILL.down + DRILL.up + 2 * DRILL.hold, u = ((T / C + H.ph) % 1) * C, sm = k => k * k * (3 - 2 * k);
+      const k = u < DRILL.down ? u / DRILL.down : u < DRILL.down + DRILL.hold ? 1 : u < C - DRILL.hold ? 1 - sm((u - DRILL.down - DRILL.hold) / DRILL.up) : 0, d = H.hi + (H.lo - H.hi) * k;   // k: 0 at the top of the stroke, 1 at the drill floor
+      H.block.position.y = -d; H.line.scale.y = d; }
     for (const c of P.cranes) if (!c.busy) slew(c, dt, 0.09, 0.3, 1.4, 6, 22);   // busy: GUARDS is working it (a boat on its hook)
     for (const d of P.dishes) slew(d, dt, 0.05, 0.2, 1.0, 20, 60);
     for (const t of P.turrets) {   // following the raider RAID.volley gave it, at TURRET_SLEW — never a jump; with none, the slow idle sweep

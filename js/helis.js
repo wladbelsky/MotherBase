@@ -274,7 +274,7 @@ const _hp = new V3(), _hq = new V3(), _hv = new V3(), _hf = new V3();
    ROUTE_V m/s — and then the run to (or from) beyond the frame as before:
      direct   straight, as it always was
      orbit    once round its own platform, over the water between it and its neighbours
-     spiral   a corkscrew climb by the pad: a circle through it (coming home: down it)
+     spiral   a corkscrew climb by the pad: a circle through it, out over the sea (coming home: down it)
      slalom   S-turns on the way
      skim     over the base, then down to the wave tops and away low, spray under it
      bridges  down into the lane between two platforms and under their gangway (and whatever gangways lie on along it)
@@ -451,8 +451,11 @@ const HELIS = {
         else kind = 'skim'; } }   // a pad right by that circle: no room to turn in
     if (kind === 'orbit') { const cx = Math.round(H.x / GRID) * GRID, cz = Math.round(H.z / GRID) * GRID, a0 = Math.atan2(H.z - cz, H.x - cx), r0 = Math.hypot(H.x - cx, H.z - cz); tan = true;
       for (let q = 1; q <= 8; q++) { const f = Math.min(1, q / 2.5), a = a0 + dir * q * 0.66, r = r0 + (46 - r0) * f; add(cx + Math.cos(a) * r, H.y + (Math.max(H.y + 6, MAIN_Y + ORBIT_Y) - H.y) * f, cz + Math.sin(a) * r); } }
-    else if (kind === 'spiral') { const a0 = Math.random() * TAU, N = 150, A = 12.6, R = 8; tan = true; v = 12; P[n++].copy(H);   // drawn point by point, not through a few: a climbing circle that passes over the pad, so it sets off along it — one even turn, no hook at the start; small (16 m from the pad at most), to keep clear of what stands on its own platform
-      for (let q = 1; q <= N; q++) { const a = a0 + dir * A * q / N; P[n++].set(H.x + (Math.cos(a0) - Math.cos(a)) * R, H.y + 28 * q / N, H.z + (Math.sin(a0) - Math.sin(a)) * R); } }
+    else if (kind === 'spiral') { const cx = Math.round(H.x / GRID) * GRID, cz = Math.round(H.z / GRID) * GRID, off = Math.hypot(H.x - cx, H.z - cz), a0 = off > 2 ? Math.atan2(H.z - cz, H.x - cx) : Math.random() * TAU, N = 180, A = 12.6, R = 14; tan = true; v = 15; P[n++].copy(H);
+      /* Point by point: a climbing circle that passes over the pad, so it sets off along it — one even turn, no hook at the start. Wide
+         enough to be a sweep, not a turn on the spot (the user, 2026-12-03: at 8 m it looked about to fall), and it lies out from the pad
+         towards the sea — its far side 28 m off, away from what stands on its own platform. */
+      for (let q = 1; q <= N; q++) { const a = a0 + dir * A * q / N; P[n++].set(H.x + (Math.cos(a0) - Math.cos(a)) * R, H.y + 34 * q / N, H.z + (Math.sin(a0) - Math.sin(a)) * R); } }
     else if (kind === 'slalom') { const N = 110, L = 220, W = 55; P[n++].copy(H);   // point by point: a sine across the way out (a curve through a few points turned sharply at each), fading out over its last swing so it ends heading out
       for (let q = 1; q <= N; q++) { const d = L * q / N, l = dir * 15 * Math.sin(Math.PI * d / W) * Math.min(1, (L - d) / W); P[n++].set(H.x + ux * d - uz * l, H.y + 5 * Math.min(1, d / 44), H.z + uz * d + ux * l); } }
     else if (kind === 'skim') { let e = 40; while (e < 700 && Math.abs(H.x + ux * e - BOUNDS.cx) < BOUNDS.hx + 62 && Math.abs(H.z + uz * e - BOUNDS.cz) < BOUNDS.hz + 62) e += 20;   // e: where it is clear of the base

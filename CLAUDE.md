@@ -575,7 +575,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   Chinook flies only `ROUTE_HEAVY` (direct, orbit, skim). Damaged (it smokes), with a slung load, or back from a
   short hop: direct. The nose follows the way it moves, banked into turns (`steer`). `HELIS.force` / `?route=` fix
   one for the tests and sheets. A view only. **No corners on a way** (the user, 2026-12-03: the slalom turned in
-  jerks of some 30°): the spiral (a climbing circle of 8 m through the pad), the slalom (a sine fading out) and
+  jerks of some 30°): the spiral (a climbing circle of 14 m through the pad, lying out towards the sea — at 8 m it was a turn on the spot), the slalom (a sine fading out) and
   `bridges` (straight to a 13 m circle in the water between its row and the next, round it into the lane, under
   the gangway) are drawn point by point; the others are a curve through their points that sets off straight (`B`)
   and ends heading for the run out (`E`), laid out again in even steps and eased (`ROUTE_EASE`). The routes test
@@ -936,7 +936,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=70`.
+  (WE's CEF caches aggressively). Current: `v=71`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

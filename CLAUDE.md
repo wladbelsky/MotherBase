@@ -76,6 +76,21 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   level that arms the base; the deck floodlights look for the command platform, not `PLATFORMS[0]`; a view taken
   off (`HELIS.unview`) takes its lights out of `NAV_MATS`.
 
+**Added after the review (the user, 2026-12-03)**:
+- **A pier is turned by the player.** A pier module's cell may carry `r` (0–3; none: 0): the side it keeps to the
+  sea, `PIER[r]` = south (+z) / east / north / west. Built, it takes the first free side (`SIM.pierSide`); TURN on
+  its card goes on to the next free one (`SIM.canRotate` / `rotate`, in `CMDS`). `SIM.pierBlocks` is what forbids
+  building on a pier's sea side. On the scene the platform's group is turned r quarter turns (`addPlatform`: `P.r`,
+  `P.turn(x, z)` for anything kept in the platform's own frame — legs, flares, moored boats), `linkBase` picks the
+  gate by the turned side, the supply ship's berth and lane turn with the dock, the Iron Frame's stand and row with
+  its bay (`IRON.axes`). **Anything new that reads a platform's local coordinates must go through `P.turn`.**
+- **The oil and the fuel in the bar open a card** (`type: 'res'`, from `SIM.flow(S)`): what draws / refines it by
+  module, Extraction's bonus, what goes to the refineries, what is sold a minute and for how much, sold in all, and
+  the stock kept — a button steps `S.sell[res]` through `SELL_STEPS` (0 / 10 / 25 / 50 / 75 / 100 % of the
+  capacity; what comes over it is sold at once — fuel always was, at $9, over half the store).
+- The summary of the time away goes by itself: `AWAY_SHOW` 40 s after the mouse first moves, or `AWAY_IDLE` 5 min
+  with nobody there at all.
+
 **After the plan — what is still open** (none of it is a stage; do it when the user asks):
 - the Save card (snapshots listed and restored, export / import): waits for the user's run of the stage 1 spike in
   Wallpaper Engine (clipboard, text property length), after which `js/spike.js` goes;
@@ -350,8 +365,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   `PointLight`, two deck `SpotLight`s at the first platform, zero by day): the set must not change on WebGL 2;
   lights for every platform wait for the clustered lighting (`THREE.ClusteredLighting`, WebGPU).
 - The grid: cell (i, j) at x = i·`GRID`, z = j·`GRID` (76 m; decks are 40 m, gangways 36 m — the user found 56 m too cramped). `linkBase` rebuilds the
-  gangways and `BOUNDS` (the camera's target and frame height). **The dock's pier takes its +z side**: no gangway
-  there (stage 4 must not offer that site). The command platform carries the base's first small well (`o.well`).
+  gangways and `BOUNDS` (the camera's target and frame height). **The dock's pier takes a side** (+z unless turned: see "A pier is turned by the player"): no gangway
+  there, and that site is not offered. The command platform carries the base's first small well (`o.well`).
 - **Weather** (`CFG.weather`, default `auto`: starts clear, a new kind every 8–20 min, a storm lasts 3–6 min; `CFG.weatherInt` %). Hooks: `updateEnvironment` → `WEATHER.apply` / `capture`; `step` → `WAVE.amp = waves × WEATHER.waveMul` (capped at `WAVE_MAX` 3.2: the dock's pier, 5.5 m, stays above the crests) and `WEATHER.update`; `updatePlatform` reads `WEATHER.windK` (the flares lean) and `foamK` (spray off the legs; in a rough sea the whitecaps are put on the crests). The sea state fades over ~12 s × a few, the light in 2.5 s. The water's colour follows the wave height (`colorNode` in `buildWater`), so a swell reads under a flat sky. Moored boats are dynamic nodes `ship` and ride the waves. Weather harms nothing. The tests boot with `weather=off` unless they ask.
 - **Decks are not left bare** (the user, 2026-12-03, of the hangar's roofs and the dock): a flight deck gets its
   touchdown square, edge line, tie-downs, fire monitors on the net, a tug; a working deck its small things
@@ -759,7 +774,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=35`.
+  (WE's CEF caches aggressively). Current: `v=36`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

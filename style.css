@@ -39,7 +39,7 @@ body.hud-radio #hud > :not(#radio):not(#ask), body.hud-none #hud > :not(#ask) { 
 #bar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 1px; background: rgba(var(--ui), .28); border: 1px solid rgba(var(--ui), .45); border-radius: 4px; overflow: hidden;
   box-shadow: 0 4px 18px rgba(0,0,0,.4); }
 #bar .res { display: flex; align-items: baseline; gap: .5em; padding: .45em .7em; background: rgba(8,14,20,.84); white-space: nowrap; }
-#bar .res[data-res="mat"] { cursor: pointer; }
+#bar .res[data-res="mat"], #bar .res[data-res="oil"], #bar .res[data-res="fuel"], #bar .res[data-res="fleet"], #bar .res[data-res="crew"] { cursor: pointer; }
 #bar .lbl { opacity: .65; font-size: .85em; }
 #bar b { color: #fff; font-size: 1.15em; }
 #bar i { font-style: normal; opacity: .7; font-size: .9em; }

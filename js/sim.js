@@ -25,6 +25,10 @@ const PRICE = { oil: 3, fuel: 9, mat: 12 };
    more than SHIP_OIL of the stock — at SHIP_PREMIUM × the market price */
 const SHIP_EVERY = 900, SHIP_STAY = 180, SHIP_OIL = 0.5, SHIP_PREMIUM = 1.3;
 const REFINE = 2;                     // oil per unit of fuel
+const SELL_STEPS = [0, 0.1, 0.25, 0.5, 0.75, 1];   // the share of the capacity kept in stock the player may pick (what is over it is sold)
+/* the side a pier module (the dock, the Iron Frame's bay) keeps to the sea: a cell's `r` (0–3, none: 0) → (di, dj);
+   its model is turned r quarter turns, so its own +z comes to lie that way. The player turns it (SIM.rotate). */
+const PIER = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 /* Modules: per level [1, 2, 3] — money, mat (materials), time (s to build / upgrade), and what the level gives:
    oil (per min), refine (oil per min turned into fuel), cap (storage added: oil, fuel, mat), mat (materials per min),
@@ -112,6 +116,21 @@ const SIM = {
       ev.push({ type: 'shipout', i: c.i, j: c.j, oil, money });
     }
   },
+  /* ---- where the oil and the fuel come from and go, a minute: for the cards of the two (the view only reads it).
+     by: [{ key, n (modules), v }] — oil drawn (before Extraction's bonus `mul`), oil a refinery can take; feed: oil
+     going into fuel just now; sell: what is sold a minute while the stock stands at `keep` (full) ---- */
+  flow(S) {
+    const by = f => { const m = {}; for (const c of S.cells) { const d = DEFS[c.key][f]; if (d && this.on(c)) { const o = m[c.key] || (m[c.key] = { key: c.key, n: 0, v: 0 }); o.n++; o.v += d[c.lvl - 1]; } } return Object.values(m).sort((a, b) => b.v - a.v); };
+    const r = this.rates(S), cap = this.cap(S), feed = S.res.oil > 1 ? r.refine : Math.min(r.refine, r.oil), keep = k => cap[k] * Math.min(1, S.sell[k]);
+    return { oil: { by: by('oil'), mul: this.deptMul(S, 'ext'), drawn: r.oil, feed, keep: keep('oil'), full: S.res.oil >= keep('oil') - 1e-6, sell: Math.max(0, r.oil - feed), price: PRICE.oil, sold: S.stats.sold.oil },
+      fuel: { by: by('refine'), made: feed / REFINE, keep: keep('fuel'), full: S.res.fuel >= keep('fuel') - 1e-6, sell: feed / REFINE, price: PRICE.fuel, sold: S.stats.sold.fuel } };
+  },
+  /* ---- pier modules: the side kept to the sea ---- */
+  pierOf(c) { return DEFS[c.key].pier ? PIER[c.r || 0] : null; },
+  /* is (i, j) the sea side of somebody's pier? (nothing is built there) */
+  pierBlocks(S, i, j) { return S.cells.some(c => { const p = this.pierOf(c); return !!p && c.i + p[0] === i && c.j + p[1] === j; }); },
+  /* the first free side for a pier at (i, j), from side `from` on: 0–3, or -1 */
+  pierSide(S, i, j, from) { for (let n = 0; n < 4; n++) { const k = (from + n) % 4; if (!this.at(S, i + PIER[k][0], j + PIER[k][1])) return k; } return -1; },
   limit(S) { return this.best(S, 'limit', 1); },
   offlineCap(S) { return this.best(S, 'offline', OFFLINE_H) * 3600; },
   worth(S) { return S.stats.spent; },
@@ -154,19 +173,28 @@ const SIM = {
     if (d.unique || (d.max && this.count(S, key) >= d.max)) return { ok: false, why: 'unique' };
     if (this.at(S, i, j)) return { ok: false, why: 'taken' };
     if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => this.at(S, i + a, j + b))) return { ok: false, why: 'apart' };
-    const south = this.at(S, i, j - 1); if (south && DEFS[south.key].pier) return { ok: false, why: 'pier' };
-    if (d.pier && this.at(S, i, j + 1)) return { ok: false, why: 'pier' };
+    if (this.pierBlocks(S, i, j)) return { ok: false, why: 'pier' };
+    const side = d.pier ? this.pierSide(S, i, j, 0) : 0; if (side < 0) return { ok: false, why: 'pier' };   // a pier takes the first free side (+z if it can); the player may turn it later
     if (S.cells.length >= this.limit(S)) return { ok: false, why: 'limit' };
     const miss = this.missing(S, key, 1); if (miss.length) return { ok: false, why: 'need', miss };
     const cost = this.cost(S, key, 1, true); if (!this.afford(S, cost)) return { ok: false, why: 'cost', cost };
-    return { ok: true, cost, time: this.time(S, key, 1, true) };
+    return { ok: true, cost, time: this.time(S, key, 1, true), r: side };
   },
   build(S, i, j, key) {
     const r = this.canBuild(S, i, j, key); if (!r.ok) return r;
     this.pay(S, r.cost);
-    S.cells.push({ i, j, key, lvl: 0, job: { to: 1, left: r.time, total: r.time }, w: this.worthOf(r.cost) });   // w: what it has added to the base's worth
+    const c = { i, j, key, lvl: 0, job: { to: 1, left: r.time, total: r.time }, w: this.worthOf(r.cost) }; if (r.r) c.r = r.r;   // w: what it has added to the base's worth; r: a pier's side
+    S.cells.push(c);
     return r;
   },
+  /* a pier module turned to its next free side (the user, 2026-12-03: the player chooses where the pier goes) */
+  canRotate(S, i, j) {
+    const c = this.at(S, i, j); if (!c || !DEFS[c.key].pier) return { ok: false, why: 'empty' };
+    if (c.job) return { ok: false, why: 'busy' };
+    const cur = c.r || 0, k = this.pierSide(S, i, j, (cur + 1) % 4);
+    return k < 0 || k === cur ? { ok: false, why: 'pier' } : { ok: true, r: k };
+  },
+  rotate(S, i, j, ev) { const r = this.canRotate(S, i, j); if (!r.ok) return r; this.at(S, i, j).r = r.r; if (ev) ev.push({ type: 'turned', i, j, key: this.at(S, i, j).key, r: r.r }); return r; },
   /* a platform taken down (the user, 2026-12-03: a base built into a corner — eight platforms and no store — must
      have a way out): any but the command platform, with no job under way and no helicopter based on it, and never
      one whose going would cut others off from the rest. DEMOLISH_BACK of what its levels cost today comes back. */
@@ -271,7 +299,7 @@ const SIM = {
   /* a state that came from outside (a save, an import) is sane enough to run */
   valid(S) {
     return !!S && typeof S === 'object' && Number.isInteger(S.v) && S.res && ['money', 'oil', 'fuel', 'mat'].every(k => Number.isFinite(S.res[k]) && S.res[k] >= 0)
-      && Array.isArray(S.cells) && S.cells.length > 0 && S.cells.every(c => DEFS[c.key] && Number.isInteger(c.i) && Number.isInteger(c.j) && c.lvl >= 0 && c.lvl <= 3)
+      && Array.isArray(S.cells) && S.cells.length > 0 && S.cells.every(c => DEFS[c.key] && Number.isInteger(c.i) && Number.isInteger(c.j) && c.lvl >= 0 && c.lvl <= 3 && (c.r === undefined || !!PIER[c.r]))
       && S.cells.some(c => c.key === 'command') && Number.isFinite(S.lastSeen) && Number.isFinite(S.t) && Number.isFinite(S.rng) && !!PROGRESSION[S.prog] && !!S.stats && !!S.sell
       && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people
         && S.helis.every(h => h && HELI[h.type] && HELI_STATES.includes(h.st) && Number.isFinite(h.t) && ((h.st !== 'out' && h.st !== 'unload') || (!!h.c && !!CONTRACTS[h.c.kind] && !!h.c.reward)))   // what every frame reads

@@ -98,3 +98,43 @@ test('events do not each write the save; it is still written soon after', async 
     __t.sim(4.2); const mid = n; __t.sim(3); SAVE.write = w; return [mid, n, GAME.S.cells.filter(c => c.lvl > 0).length]; });
   expect(n[2]).toBe(7); expect(n[0], 'six platforms finished within four seconds').toBeLessThanOrEqual(3); expect(n[1]).toBeGreaterThanOrEqual(1);
 });
+
+test('the oil and the fuel in the bar open a card: where it comes from, what is sold, the stock kept — set with a click', async ({ wp }) => {
+  await wp.boot(); await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'rig', lvl: 1, job: null }, { i: 0, j: 1, key: 'refinery', lvl: 1, job: null }); GAME.sync(); UI.refresh(); });
+  const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
+  await wp.page.click('#bar [data-res="oil"]'); let t = await txt();
+  expect(t).toMatch(/^OIL .*DRAWN \+40 \/ min Drilling rig \+30 Command \+10 To the refineries 2 oil make 1 fuel −24 SOLD \$3 each/); expect(t).toContain('KEPT IN STOCK 10 %');
+  await wp.page.click('#bar [data-res="fuel"]'); t = await txt();
+  expect(t).toMatch(/^FUEL .*REFINED \+12 \/ min Refinery takes up to 20 oil \/ min \+10 Command takes up to 4 oil \/ min \+2 SOLD \$9 each/); expect(t).toContain('KEPT IN STOCK 50 %');
+  await wp.page.click('#card [data-act="keepstock"]'); expect(await wp.run(() => GAME.S.sell.fuel)).toBe(0.75); expect(await txt()).toContain('KEPT IN STOCK 75 %');
+  await wp.page.click('#card [data-act="keepstock"]'); await wp.page.click('#card [data-act="keepstock"]'); expect(await wp.run(() => GAME.S.sell.fuel), 'round to nothing kept').toBe(0);
+});
+
+test('a dock turned by the player: the model, its gangways, its ship and the sites follow; the Iron Frame stands off the bay\'s new side', async ({ wp }) => {
+  await wp.boot();
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.frame.home = true;
+    S.cells.push({ i: 1, j: 0, key: 'dock', lvl: 1, job: null }, { i: 2, j: 0, key: 'rig', lvl: 1, job: null }, { i: -1, j: 0, key: 'framebay', lvl: 1, job: null }); GAME.sync(); });
+  await wp.sim(0.5);
+  const look = () => wp.run(() => { const P = PLATFORMS.find(p => p.key === 'dock'), V = SHIPS.list.find(v => v.P === P), b = new THREE.Box3().setFromObject(P.group), o = P.group.position;
+    const S = GAME.S, a = SIM.shipAt(S, SIM.at(S, 1, 0)); S.t += a.st === 'moored' ? 0 : a.left + 20; __t.sim(0.2);
+    return { r: P.r, rot: +(P.group.rotation.y / (Math.PI / 2)).toFixed(3), far: { x: +(Math.max(b.max.x - o.x, o.x - b.min.x)).toFixed(0) > 30 ? Math.sign(b.max.x - o.x + b.min.x - o.x) : 0, z: Math.max(b.max.z - o.z, o.z - b.min.z) > 30 ? Math.sign(b.max.z - o.z + b.min.z - o.z) : 0 },
+      ship: V && V.g.visible ? [Math.sign(Math.round(V.g.position.x - o.x)), Math.sign(Math.round(V.g.position.z - o.z))] : null, bridges: BRIDGES.length, gatesOpen: P.gates.filter(g => g && !g.visible).length,
+      sites: UI.sites().map(s => s.i + ',' + s.j), iron: IRON.g ? [Math.round(IRON.g.position.x), Math.round(IRON.g.position.z)] : null }; });
+  let v = await look(); expect(v).toMatchObject({ r: 0, rot: 0, far: { x: 0, z: 1 }, ship: [0, 1], gatesOpen: 2, iron: [-76, 34] }); expect(v.sites).not.toContain('1,1'); expect(v.sites).not.toContain('-1,1');
+  // the dock: +x is the rig, so its next side is north (−z); the pier, the ship and the forbidden site go there
+  await wp.run(() => UI.open({ type: 'platform', i: 1, j: 0 })); expect(await wp.run(() => document.getElementById('card').innerText)).toContain('PIER TO THE SOUTH');
+  await wp.page.click('#card [data-act="turn"]'); await wp.sim(0.3);
+  v = await look(); expect(v).toMatchObject({ r: 2, rot: 2, far: { x: 0, z: -1 }, ship: [0, -1], gatesOpen: 2 }); expect(v.sites).toContain('1,1'); expect(v.sites).not.toContain('1,-1');
+  expect(await wp.run(() => [GAME.S.cells.find(c => c.key === 'dock').r, document.getElementById('card').innerText.includes('PIER TO THE NORTH')])).toEqual([2, true]);
+  // the bay turned east is not possible (the command platform), so north: the machine stands off that side, facing along the new row
+  await wp.run(() => { GAME.cmd('rotate', -1, 0); }); await wp.sim(8);
+  v = await look(); expect(await wp.run(() => GAME.S.cells.find(c => c.key === 'framebay').r)).toBe(2); expect(v.iron).toEqual([-76, -34]); expect(v.sites).not.toContain('-1,-1');
+});
+
+test('the summary of the time away does not stay for ever with nobody there', async ({ wp }) => {
+  await wp.boot();
+  await wp.run(() => { UI.awaySeen = false; GAME.step(0.05, Date.now() + 2 * 3600e3); });
+  expect(await wp.run(() => !document.getElementById('away').hidden)).toBe(true);
+  await wp.sim(200); expect(await wp.run(() => !document.getElementById('away').hidden), 'still up after a few minutes').toBe(true);
+  await wp.sim(120); expect(await wp.run(() => !document.getElementById('away').hidden), 'gone after five').toBe(false);
+});

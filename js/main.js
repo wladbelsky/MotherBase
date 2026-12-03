@@ -136,8 +136,11 @@ async function warmShaders() {
 /* ---- the base ---- */
 function addPlatform(key, lvl, i, j, o) {
   const P = buildPlatform(key, lvl, Object.assign({ seed: (i * 73856093) ^ (j * 19349663) ^ 0x5bd1e995 }, o)); P.i = i; P.j = j;
-  P.group.position.set(i * GRID, 0, j * GRID); scene.add(P.group); P.group.updateMatrixWorld(true);
-  P.flares.forEach(f => f.p.add(P.group.position)); P.legs = P.legs.map(l => [l[0] + i * GRID, l[1] + j * GRID, l[2]]);
+  // a pier module turned by the player: r quarter turns about its middle (its own +z comes to lie along PIER[r])
+  P.r = (o && o.r) || 0; const th = P.r * Math.PI / 2, rc = Math.round(Math.cos(th)), rs = Math.round(Math.sin(th)), turn = (x, z) => [x * rc + z * rs, -x * rs + z * rc]; P.turn = turn;
+  P.group.position.set(i * GRID, 0, j * GRID); P.group.rotation.y = th; scene.add(P.group); P.group.updateMatrixWorld(true);
+  P.flares.forEach(f => { const a = turn(f.p.x, f.p.z), d = turn(f.dir.x, f.dir.z); f.p.set(a[0], f.p.y, a[1]).add(P.group.position); f.dir.set(d[0], f.dir.y, d[1]); });
+  P.legs = P.legs.map(l => { const a = turn(l[0], l[1]); return [a[0] + i * GRID, a[1] + j * GRID, l[2]]; });
   // alarm beacons: red, at the deck's corners, lit only while a raid is on (updateLights), day and night
   if (P.deck) { const H = DECK_HALF - 1, Y = MAIN_Y + 5.6, al = navLights(P.group, [[H, Y, H, 0xff2a1a], [-H, Y, H, 0xff2a1a], [H, Y, -H, 0xff2a1a], [-H, Y, -H, 0xff2a1a]], { period: 0.9, duty: 0.45, phase: ((i * 7 + j * 3) % 4) / 4 }, 3.6); al.material.userData.alarm = true; P.navMats.push(al.material); }
   PLATFORMS.push(P); return P;
@@ -148,9 +151,12 @@ function linkBase() {
   for (const b of BRIDGES) { NAV_MATS.splice(NAV_MATS.indexOf(b.userData.navMat), 1); b.removeFromParent(); disposeTree(b); } BRIDGES.length = 0;
   const at = (i, j) => PLATFORMS.find(p => p.i === i && p.j === j);
   for (const P of PLATFORMS) for (const gt of P.gates) if (gt) gt.visible = true;
+  // a platform's gate towards (di, dj): its own side that lies that way once it is turned; a pier's side takes no gangway
+  const gate = (P, di, dj) => { const r = P.r || 0, c = [1, 0, -1, 0][r], s = [0, 1, 0, -1][r], lx = di * c - dj * s, lz = di * s + dj * c; return P.gates[SIDES.findIndex(q => q[0] === lx && q[1] === lz)]; };
+  const pier = (P, di, dj) => { const p = DEFS[P.key] && DEFS[P.key].pier ? PIER[P.r || 0] : null; return !!p && p[0] === di && p[1] === dj; };
   for (const P of PLATFORMS) for (const [di, dj] of [[1, 0], [0, 1]]) {
-    const Q = at(P.i + di, P.j + dj); if (!Q || !P.deck || !Q.deck || (dj && DEFS[P.key] && DEFS[P.key].pier)) continue;   // a gangway needs a deck at both ends
-    P.gates[dj ? 2 : 0].visible = false; Q.gates[dj ? 3 : 1].visible = false;   // the rail opens where the gangway lands
+    const Q = at(P.i + di, P.j + dj); if (!Q || !P.deck || !Q.deck || pier(P, di, dj) || pier(Q, -di, -dj)) continue;   // a gangway needs a deck at both ends
+    const ga = gate(P, di, dj), gb = gate(Q, -di, -dj); if (ga) ga.visible = false; if (gb) gb.visible = false;   // the rail opens where the gangway lands
     const b = buildBridge(); b.position.copy(P.group.position); if (dj) b.rotation.y = -Math.PI / 2; scene.add(b); BRIDGES.push(b);
   }
   // the extent: what the camera frames and looks at
@@ -350,7 +356,7 @@ function updatePlatform(dt) {
     for (const d of P.dishes) slew(d, dt, 0.05, 0.2, 1.0, 20, 60);
     for (const t of P.turrets) { slew(t, dt, 0.35, 0.4, 2.2, 5, 18); t.gun.rotation.z = 0.2 + 0.15 * Math.sin(T * 0.21 + t.yaw); }
     for (const s of P.ships) {   // moored boats ride the sea: heave, a little pitch and roll from the slope under them
-      const n = s.node, x = P.group.position.x + n.position.x, z = P.group.position.z + n.position.z, h = waveH(x, z);
+      const n = s.node, q = P.turn(n.position.x, n.position.z), x = P.group.position.x + q[0], z = P.group.position.z + q[1], h = waveH(x, z);
       n.position.y = h * 0.85; n.rotation.set(clamp((waveH(x, z + 4) - h) / 4, -0.3, 0.3) * 0.7, s.yaw, clamp((h - waveH(x + 4, z)) / 4, -0.3, 0.3) * 0.7);
     }
     nFl += P.flares.length;

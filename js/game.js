@@ -13,7 +13,7 @@
    relied on: both sides poll on the beat. */
 const STALL = 10000, EV_SAVE = 2;   // ms the game may stand still before the gap counts as time away; s between saves that events ask for
 const SAVE_EVERY = 15, LOCK_BEAT = 1000, LOCK_STALE = 6000, LOCK_KEY = 'mb.lock', CMD_KEY = 'mb.cmd', PROP_KEY = 'mb.prop.';
-const CMDS = ['build', 'upgrade', 'demolish', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'setLook', 'buyLook', 'setRaids', 'raidWave', 'raidAlert'];
+const CMDS = ['build', 'upgrade', 'demolish', 'rotate', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'setLook', 'buyLook', 'setRaids', 'raidWave', 'raidAlert'];
 const GAME = {
   S: null, on: false, saveT: SAVE_EVERY, away: null, recovered: false, events: [], evN: 0,
   store: null, id: '', leader: true, beatAt: 0, seq: 0,
@@ -102,16 +102,16 @@ const GAME = {
 
   /* the scene follows the state: a platform per cell. A platform being built is its module's model stopped at the
      stage its time has reached (stageOf); one being upgraded is the standing model with works on it. */
-  want(c) { return c.lvl === 0 ? { key: c.key, lvl: 1, stage: stageOf(c.key, c.job), works: false } : { key: c.key, lvl: c.lvl, stage: null, works: !!c.job }; },
+  want(c) { return c.lvl === 0 ? { key: c.key, lvl: 1, stage: stageOf(c.key, c.job), works: false, r: c.r || 0 } : { key: c.key, lvl: c.lvl, stage: null, works: !!c.job, r: c.r || 0 }; },
   sync() {
     PAINT.sync(this.S.look);                               // the colour scheme first: a new one has every platform built again below
     let changed = false;
     for (const P of PLATFORMS.slice()) if (!SIM.at(this.S, P.i, P.j)) { removePlatform(P); changed = true; }
     for (const c of this.S.cells) {
       const w = this.want(c), P = PLATFORMS.find(p => p.i === c.i && p.j === c.j);
-      if (P && P.key === w.key && P.lvl === w.lvl && P.stage === w.stage && P.works === w.works) continue;
+      if (P && P.key === w.key && P.lvl === w.lvl && P.stage === w.stage && P.works === w.works && P.r === w.r) continue;
       if (P) removePlatform(P);
-      addPlatform(w.key, w.lvl, c.i, c.j, w.stage != null ? { upto: w.stage } : w.works ? { works: true } : {}); changed = true;
+      addPlatform(w.key, w.lvl, c.i, c.j, Object.assign({ r: w.r }, w.stage != null ? { upto: w.stage } : w.works ? { works: true } : {})); changed = true;
     }
     for (const c of this.S.cells) { const P = PLATFORMS.find(p => p.i === c.i && p.j === c.j); if (P) P.down = !!c.down && !RAID.veiled(c.i, c.j); }   // knocked out: it smokes (once the hit has been seen)
     if (changed) linkBase();

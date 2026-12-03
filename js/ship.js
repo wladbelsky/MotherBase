@@ -68,8 +68,9 @@ const SHIPS = {
       const S_ = SHIP_FLY.side, lane = P.group.position.z + SHIP_FLY.lane; let k = 0;   // k: 0 at the pier … 1 in the lane
       if (ph === 'in') { const u = Math.max(0, (a.left - S_) / (SHIP_FLY.in - S_)); d = V.D * u * u; k = smoothstep(0, 1, Math.min(1, a.left / S_)); }
       else if (ph === 'out') { const e = away - a.left, u = Math.max(0, (e - S_) / (SHIP_FLY.out - S_)); d = -V.D * u * u; k = smoothstep(0, 1, Math.min(1, e / S_)); }
-      const x = _shb.x + d, z = _shb.z + (lane - _shb.z) * k;
-      V.v = g.visible && dt > 0 ? Math.hypot(x - V.x, z - V.z) / dt : 0; V.yaw = Math.PI;   // the bow to −x throughout
+      let x = _shb.x + d, z = _shb.z + (lane - _shb.z) * k;
+      const th = (P.r || 0) * Math.PI / 2; if (th) { const o = P.group.position, q = P.turn(x - o.x, z - o.z); x = o.x + q[0]; z = o.z + q[1]; }   // a dock turned by the player: its lane and its berth turn with it
+      V.v = g.visible && dt > 0 ? Math.hypot(x - V.x, z - V.z) / dt : 0; V.yaw = Math.PI + th;   // the bow to (its own) −x throughout
       V.x = x; V.z = z; g.visible = true;
       const h = waveH(x, z), c = Math.cos(V.yaw), s = Math.sin(V.yaw);
       g.position.set(x, h * 0.55, z);

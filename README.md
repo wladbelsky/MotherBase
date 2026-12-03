@@ -36,6 +36,9 @@ Everything is done with clicks (Wallpaper Engine passes no keyboard and no mouse
 - **FLIGHTS**: the fleet and the contract board; the dispatcher flies by itself unless you switch it off.
 - **CREW**: the departments and the roster. **PAINT**: schemes and camouflage.
 - The command platform's card holds the autopilot and the raid settings.
+- **OIL** and **FUEL** in the top bar: where each comes from, what is sold and for how much, and how much is kept in
+  stock (a click changes it). **MATERIALS**: the market.
+- A dock (and one more platform) keeps a side to the sea: **TURN** on its card picks which.
 - A big base: drag the scene or use the arrows at the bottom right; **+ / −** zoom, **◎** comes home.
 
 ## Wallpaper Engine properties

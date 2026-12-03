@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 
 function load() {
   const src = ['sim', 'ops', 'staff', 'xo', 'threat', 'looks', 'glory', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SAGA, SAGA_WAIT, SAGA_RETRY, RANKS, RATING, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, VARIANTS, DEMOLISH_BACK, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SAGA, SAGA_WAIT, SAGA_RETRY, RANKS, RATING, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, VARIANTS, DEMOLISH_BACK, PIER, SELL_STEPS, REFINE, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -138,7 +138,7 @@ test('the Iron Frame: its bay, the three contracts that bring it home, what it a
   for (const id in LOOKS.frame) expect(SIM.lookState(S, 'frame', id), id).toEqual({ open: false, why: 'hidden' });
   rich(S); SIM.at(S, 0, 0).lvl = 3; S.cells.push({ i: 1, j: 0, key: 'workshop', lvl: 2, job: null });
   expect(SIM.canBuild(S, -1, 0, 'framebay').miss, 'not before the first special contract is done').toEqual([{ what: 'saga', need: 1 }]); S.saga.step = 1;
-  expect(SIM.build(S, 0, -1, 'framebay').why, 'it keeps its +z side to the sea, as a dock does').toBe('pier');
+  expect(SIM.canBuild(S, 0, -1, 'framebay').r, 'it keeps a side to the sea, as a dock does: +z is the command platform, so the next one').toBe(1);
   expect(SIM.build(S, -1, 0, 'framebay').ok).toBe(true); expect(SIM.canBuild(S, -1, 1, 'rig').why).toBe('pier'); expect(SIM.canBuild(S, -2, 0, 'framebay').why).toBe('unique');
   S.saga.step = 4; S.saga.at = 0; for (let d = 0; d < 6; d++) for (let k = 0; k < 6; k++) SIM.enlist(S, d, 5);
   expect(SIM.sagaMissing(S), 'the bay is still going up').toEqual([{ what: 'module', key: 'framebay', need: 1, have: 0 }]);
@@ -168,7 +168,7 @@ test('where a platform may go: next to one, not on one, not over the limit, not 
   expect(SIM.canBuild(S, 1, 2, 'rig').why, 'the pier side of a dock').toBe('pier');
   expect(SIM.build(S, 0, 2, 'rig').why).toBe('apart');
   expect(SIM.build(S, 0, 1, 'rig').ok).toBe(true);
-  expect(SIM.canBuild(S, 0, -1, 'dock').why, 'a dock needs its own +z side free').toBe('pier');   // (0, 0) is south of it
+  expect(SIM.canBuild(S, 0, -1, 'dock').why, 'a dock with its +z side taken turns its pier another way').not.toBe('pier');   // (0, 0) is south of it
   for (const [i, j] of [[-1, 0], [-1, 1], [0, -1], [-1, -1]]) expect(SIM.build(S, i, j, 'rig').ok).toBe(true);
   expect(S.cells.length).toBe(8);
   expect(SIM.canBuild(S, 2, 0, 'rig').why, 'command level 1 holds eight platforms').toBe('limit');
@@ -864,4 +864,36 @@ test('review: raids — flights go out quicker only when there is something to l
   expect(Object.values(PROGRESSION).map(p => p.raids)).toEqual([1, 2, 3, 4]);
   const S = quiet(SIM, 38), now = 1e12; expect(SIM.setRaidMax).toBeUndefined();
   for (const p in PROGRESSION) { SIM.setProgression(S, p); expect(SIM.raidBudget(S, now).left, p).toBe(PROGRESSION[p].raids); }
+});
+
+test('a pier is turned by the player: the first free side when built, the next free one at a turn; nothing is built on its sea side', () => {
+  const { SIM, PIER } = load(), S = quiet(SIM, 41); rich(S); S.cells.push({ i: 1, j: 0, key: 'storage', lvl: 1, job: null });
+  expect(SIM.build(S, 0, 1, 'dock')).toMatchObject({ ok: true, r: 0 }); finish(SIM, S); const d = SIM.at(S, 0, 1);
+  expect(d.r, 'the usual side needs no word in the save').toBeUndefined(); expect(SIM.pierOf(d)).toEqual(PIER[0]); expect(SIM.canBuild(S, 0, 2, 'rig').why).toBe('pier');
+  // turned: +x is free → east; the old sea side can be built on, the new one cannot
+  let ev = []; expect(SIM.rotate(S, 0, 1, ev)).toMatchObject({ ok: true, r: 1 }); expect(ev[0]).toMatchObject({ type: 'turned', key: 'dock', r: 1 });
+  expect(SIM.canBuild(S, 1, 1, 'rig').why).toBe('pier'); expect(SIM.build(S, 0, 2, 'rig').ok).toBe(true); finish(SIM, S);
+  // the next: north is the command platform, so on to the west; then east again (south is taken now)
+  expect(SIM.rotate(S, 0, 1).r).toBe(3); expect(SIM.rotate(S, 0, 1).r).toBe(1);
+  expect(SIM.build(S, -1, 1, 'rig').ok).toBe(true); finish(SIM, S); expect(SIM.canRotate(S, 0, 1), 'east is the only side left').toMatchObject({ ok: false, why: 'pier' });
+  // a pier with its +z side taken is built turned; one hemmed in on all four cannot be built
+  expect(SIM.build(S, 0, -1, 'dock')).toMatchObject({ ok: true, r: 1 }); finish(SIM, S); expect(SIM.at(S, 0, -1).r).toBe(1);
+  expect(SIM.canRotate(S, 0, 0).ok, 'only a pier turns').toBe(false); SIM.at(S, 0, 1).job = { to: 2, left: 5, total: 5 }; expect(SIM.canRotate(S, 0, 1).why).toBe('busy');
+  expect(SIM.valid(JSON.parse(JSON.stringify(S)))).toBe(true); const bad = JSON.parse(JSON.stringify(S)); bad.cells[1].r = 7; expect(SIM.valid(bad)).toBe(false);
+});
+
+test('where the oil and the fuel come from and go; the stock kept is the player\'s to set, the rest is sold', () => {
+  const { SIM, PRICE, SELL_STEPS, REFINE } = load(), S = quiet(SIM, 42);
+  S.cells.push({ i: 1, j: 0, key: 'rig', lvl: 2, job: null }, { i: 2, j: 0, key: 'rig', lvl: 1, job: null }, { i: 0, j: 1, key: 'refinery', lvl: 1, job: null }, { i: 0, j: -1, key: 'storage', lvl: 1, job: null });
+  let F = SIM.flow(S);
+  expect(F.oil.by).toEqual([{ key: 'rig', n: 2, v: 110 }, { key: 'command', n: 1, v: 10 }]); expect(F.oil.drawn).toBeCloseTo(120 * F.oil.mul, 9);
+  expect(F.fuel.by).toEqual([{ key: 'refinery', n: 1, v: 20 }, { key: 'command', n: 1, v: 4 }]); expect(F.oil.feed).toBe(24); expect(F.fuel.made).toBe(24 / REFINE);
+  expect(F.oil.sell).toBeCloseTo(F.oil.drawn - 24, 9); expect(F.oil.price).toBe(PRICE.oil); expect(F.fuel.price).toBe(PRICE.fuel);
+  // it is what happens: an hour on, the oil sold is the surplus, the fuel stands at its mark and the rest is sold
+  const cap = SIM.cap(S); SIM.tick(S, 3600); F = SIM.flow(S);
+  expect(S.res.oil).toBeCloseTo(cap.oil * 0.1, 6); expect(F.oil.full).toBe(true); expect(S.res.fuel).toBeCloseTo(cap.fuel * 0.5, 6); expect(F.fuel.full).toBe(true); expect(F.fuel.sold).toBeGreaterThan(100);
+  const sold = S.stats.sold.fuel; SIM.tick(S, 600); expect(S.stats.sold.fuel - sold, 'ten minutes of what it says it sells').toBeCloseTo(F.fuel.sell * 10, 6);
+  // keep all of it: nothing more is sold until the store is full
+  expect(SELL_STEPS).toContain(1); expect(SIM.setSell(S, 'fuel', 1).ok).toBe(true); const s2 = S.stats.sold.fuel; SIM.tick(S, 600); expect(S.stats.sold.fuel).toBe(s2); expect(SIM.flow(S).fuel.full).toBe(false);
+  expect(SIM.setSell(S, 'gold', 1).ok).toBe(false);
 });

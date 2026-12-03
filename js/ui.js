@@ -20,7 +20,7 @@ function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms'
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
 
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
-const AWAY_MIN = 60, AWAY_SHOW = 40;   // time away worth a summary (s); how long it stays up
+const AWAY_MIN = 60, AWAY_SHOW = 40, AWAY_IDLE = 300;   // time away worth a summary (s); how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
 const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
 /* the raids' line on the command platform's card: the mode, the day's limit, how the base stands */
 const RAID_NOTE = { off: 'Music brings no raids; it only stirs the flare.', cosmetic: 'Raids for show: nothing is ever lost.', losses: 'Raids can knock out a module or a helicopter. Under a raid flights go out a quarter quicker.' };
@@ -55,7 +55,7 @@ const UI = {
     this.el.hud.hidden = false; this.on = true;
     this.el.build.onclick = e => { e.stopPropagation(); this.setMode(this.mode === 'build' ? null : 'build'); };
     this.press(this.el.card, '[data-act]', d => this.act(d));
-    this.press(this.el.bar, '[data-res]', (d, e) => { if (d.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); else if (d.res === 'fleet') this.open({ type: 'ops' }, e.clientX - 380, e.clientY + 30); else if (d.res === 'crew') this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); });
+    this.press(this.el.bar, '[data-res]', (d, e) => { if (d.res === 'oil' || d.res === 'fuel') this.open({ type: 'res', res: d.res }, e.clientX - 150, e.clientY + 30); else if (d.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); else if (d.res === 'fleet') this.open({ type: 'ops' }, e.clientX - 380, e.clientY + 30); else if (d.res === 'crew') this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); });
     const cv = document.getElementById('c');
     cv.addEventListener('click', e => { if (this.dragged) { this.dragged = false; return; } this.click(e.clientX, e.clientY); });
     // a drag on the scene moves the view (a press that does not travel is a click)
@@ -103,13 +103,14 @@ const UI = {
     const crew = sum('hired', e => e.ids.length); if (crew) L.push(`${crew} ${crew === 1 ? 'recruit' : 'recruits'} came aboard`);
     L.push(a.capped ? `Only the first ${fmtTime(a.credited)} counted — Comms raises it.` : 'Nothing new took off while you were away.');
     this.el.away.innerHTML = `<div class="hd"><b>WHILE YOU WERE AWAY</b><span>${fmtTime(a.away)}</span><button>×</button></div>` + L.map(s => `<div>${s}</div>`).join('');
-    this.el.away.hidden = false; this.awayT = AWAY_SHOW;
+    this.el.away.hidden = false; this.awayT = AWAY_SHOW; this.awayIdle = 0;
     RADIO.say(`Welcome back — ${fmtTime(a.away)} away, $${fmt(Math.max(0, g.money))} earned.`);
   },
   /* ---- frame ---- */
   update(dt) {
     if (!this.on) return;
     if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) this.el.away.hidden = true;   // counted from the first mouse movement: somebody is there to read it
+    else if (this.awayT > 0 && !this.awaySeen && (this.awayIdle = (this.awayIdle || 0) + dt) > AWAY_IDLE) { this.awayT = 0; this.el.away.hidden = true; }   // nobody came: it does not stay on the wallpaper for ever
     this.idle += dt; if (!this.hidden && CFG.we && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
     for (const d of this.dims) { d.t = !CFG.we || d.el.matches(':hover') || this.mode || this.card ? 0 : d.t + dt; d.el.classList.toggle('dim', d.t > BTN_DIM); }
     if (this.mode === 'build') for (const g of this.ghosts) g.material.opacity = 0.4 + 0.2 * Math.sin(T * 3);
@@ -137,7 +138,7 @@ const UI = {
     if (S.cells.length >= SIM.limit(S)) return out;
     for (const c of S.cells) for (const [a, b] of SIDES) {
       const i = c.i + a, j = c.j + b, k = i + ',' + j; if (seen.has(k) || SIM.at(S, i, j)) continue; seen.add(k);
-      const south = SIM.at(S, i, j - 1); if (south && DEFS[south.key].pier) continue;       // a dock's pier side
+      if (SIM.pierBlocks(S, i, j)) continue;       // the sea side of a pier
       out.push({ i, j });
     }
     return out;
@@ -231,11 +232,25 @@ const UI = {
           (r.why === 'need' ? `<div class="note">${needText(r.miss)}</div>` : '');
       } else h += '<div class="note">Top level</div>';
       h += fleetHtml(S, cell, c.sure);
+      if (d.pier && !cell.job) { const r = SIM.canRotate(S, c.i, c.j);   // the pier's side is the player's to choose
+        h += `<div class="sub">PIER TO THE ${['SOUTH', 'EAST', 'NORTH', 'WEST'][cell.r || 0]}<button class="mini" data-act="turn"${r.ok ? '' : ' disabled'}>TURN ↻</button></div>` + (r.ok ? '' : '<div class="note">No other side is free.</div>'); }
       if (!d.unique && !cell.job) { const r = SIM.canDemolish(S, c.i, c.j);   // taking a platform down: asked once more
         h += r.ok ? `<div class="sub">${c.scrap ? 'TAKE IT DOWN?' : 'PLATFORM'}<button class="mini${c.scrap ? ' on' : ''}" data-act="scrap">${c.scrap ? `YES · +$${fmt(r.back.money)} · ${r.back.mat} mat` : 'DISMANTLE'}</button>${c.scrap ? '<button class="mini" data-act="keep">NO</button>' : ''}</div>`
           : `<div class="note">Cannot be dismantled: ${r.why === 'helis' ? 'helicopters are based here — sell them first' : r.why === 'cut' ? 'other platforms hang on it' : WHY[r.why] || 'not now'}.</div>`; }
       if (cell.key === 'command') { const R = SIM.rank(S); h += `<div class="sub">BASE RATING <b class="gold">${fmt(R.pts)}</b> — ${R.name.toUpperCase()}</div>` + (R.next ? `<div class="note">${R.next.name} at ${fmt(R.next.at)}</div>` : ''); }
       if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>` + raidHtml(S);
+    } else if (c.type === 'res') {   // oil / fuel: where it comes from, what is sold and for how much, the stock kept
+      const F = SIM.flow(S), oil = c.res === 'oil', f = F[c.res], cap = SIM.cap(S)[c.res], n1 = v => v >= 100 ? fmt(v) : String(+v.toFixed(1)), row = (a, b, k) => `<div class="row heli"><b>${a}</b><span class="what">${b || ''}</span><span class="cost">${k}</span></div>`;
+      h = head(oil ? 'OIL' : 'FUEL', `${fmt(S.res[c.res])} / ${fmt(cap)}`) + `<div class="sub">${oil ? 'DRAWN' : 'REFINED'}<span class="pg">+${n1(oil ? f.drawn : f.made)} / min</span></div><div class="list">`;
+      for (const o of f.by) h += row(DEFS[o.key].name + (o.n > 1 ? ' ×' + o.n : ''), oil ? '' : `takes up to ${n1(o.v)} oil / min`, oil ? `+${n1(o.v)}` : `+${n1(o.v / REFINE)}`);
+      if (!f.by.length) h += row(oil ? 'No rig is working' : 'No refinery is working', '', '');
+      if (oil && f.mul > 1) h += row('Extraction', 'the department\'s bonus', `+${Math.round((f.mul - 1) * 100)} %`);
+      if (oil) h += row('To the refineries', `${REFINE} oil make 1 fuel`, `−${n1(f.feed)}`);
+      if (!oil && F.oil.drawn < F.fuel.by.reduce((s, o) => s + o.v, 0) && S.res.oil <= 1) h += '</div><div class="note">The refineries could take more oil than is drawn.</div><div class="list">';
+      h += `</div><div class="sub">SOLD<span class="pg">$${PRICE[c.res]} each</span></div><div class="list">` +
+        row('Now', f.full ? 'the stock is at its mark' : 'filling the stock first', f.full ? `${n1(f.sell)} / min · $${fmt(f.sell * f.price)}` : '—') + row('In all', '', fmt(f.sold)) +
+        `</div><div class="sub">KEPT IN STOCK<button class="mini on" data-act="keepstock">${Math.round(S.sell[c.res] * 100)} %</button></div>` +
+        `<div class="note">${fmt(f.keep)} of ${fmt(cap)} is kept; what comes over it is sold at once.` + (oil ? ' The supply ship pays more for what it takes.' : ' Helicopters fly on what is kept.') + '</div>';
     } else if (c.type === 'market') {
       const room = Math.max(0, Math.floor(SIM.cap(S).mat - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat));
       h = head('MATERIALS', `$${PRICE.mat} each`) + `<div class="note">The dock and the helicopters bring them far cheaper.</div><div class="btns">` +
@@ -316,6 +331,8 @@ const UI = {
     else if (d.act === 'heli') { GAME.cmd('buyHeli', c.i, c.j, d.type); this.draw(); }
     else if (d.act === 'scrap') { if (c.scrap) { GAME.cmd('demolish', c.i, c.j); this.close(); } else { c.scrap = true; this.draw(); } }
     else if (d.act === 'keep') { c.scrap = false; this.draw(); }
+    else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }
+    else if (d.act === 'keepstock') { const k = SELL_STEPS.findIndex(v => v > GAME.S.sell[c.res] + 1e-9); GAME.cmd('setSell', c.res, SELL_STEPS[k < 0 ? 0 : k]); this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }
     else if (d.act === 'raids') { GAME.cmd('setRaids', RAID_MODES[(RAID_MODES.indexOf(GAME.S.raid.mode) + 1) % RAID_MODES.length]); this.draw(); }
     else if (d.act === 'pilot') { GAME.cmd('setPilot', PILOTS[(PILOTS.indexOf(GAME.S.auto.mode) + 1) % PILOTS.length]); this.draw(); }

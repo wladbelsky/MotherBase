@@ -20,12 +20,14 @@ const IRON = {
   here() { return GAME.on ? !!(GAME.S.frame && GAME.S.frame.home) : true; },
   drop() { if (!this.g) return; this.g.traverse(o => { const k = NAV_MATS.indexOf(o.material); if (k >= 0) NAV_MATS.splice(k, 1); }); this.g.removeFromParent(); disposeTree(this.g); this.g = this.F = null; this.mode = 'none'; this.trip = null; },
   make(skin) { const L = LOOKS.frame[skin] || {}; this.g = buildFrame(L.hull != null ? L : null); this.F = this.g.userData.F; this.skin = skin; this.g.rotation.order = 'YXZ'; scene.add(this.g); },
+  /* the bay's own axes on the grid once it is turned: along its row (ux, uz), out to its sea side (wx, wz) */
+  axes(B) { const r = B.r || 0, c = [1, 0, -1, 0][r], s = [0, 1, 0, -1][r]; return [c, -s, s, c]; },
   rnd() { let s = this.seed = (this.seed + 0x6D2B79F5) | 0; s = Math.imul(s ^ (s >>> 15), 1 | s); s = (s + Math.imul(s ^ (s >>> 7), 61 | s)) ^ s; return ((s ^ (s >>> 14)) >>> 0) / 4294967296; },
   /* the cells of a walk towards dir (±1) from the bay B: ['walk' | 'vault' | 'duck', …], [] if the way is shut */
   plan(B, dir) {
-    const at = (i, j) => PLATFORMS.find(P => P.i === i && P.j === j), out = [];
+    const at = (i, j) => PLATFORMS.find(P => P.i === i && P.j === j), out = [], [ux, uz, wx, wz] = this.axes(B);
     for (let k = 1; k <= IRON_REACH; k++) {
-      const a = at(B.i + dir * k, B.j), b = at(B.i + dir * k, B.j + 1); if (!a && !b) break;
+      const a = at(B.i + dir * k * ux, B.j + dir * k * uz), b = at(B.i + dir * k * ux + wx, B.j + dir * k * uz + wz); if (!a && !b) break;
       if (a && DEFS[a.key] && DEFS[a.key].pier) break;       // a dock: its pier and its ship
       out.push(a && b && a.deck && b.deck ? (this.rnd() < 0.5 ? 'vault' : 'duck') : 'walk');
     }
@@ -61,32 +63,32 @@ const IRON = {
     if (!this.g) { this.make(want); this.mode = 'stand'; this.rest = rand(40, 90); this.s = 0; this.seed = (B.i * 7919) ^ (B.j * 104729) ^ 0x51ed27; }
     if (this.arrive) { this.arrive = false; this.go(0, 'far'); }
     if (!GAME.on && !this.did && typeof QS !== 'undefined' && QS.get('iron') === 'go') { this.did = true; this.go(0); }   // a layout's walk, for the sheets
-    const F = this.F, hx = B.group.position.x, hz = B.group.position.z + IRON_OFF, raid = GAME.on && GAME.S.raid.alert;
+    const F = this.F, [ux, uz, wx, wz] = this.axes(B), th = (B.r || 0) * Math.PI / 2, hx = B.group.position.x + wx * IRON_OFF, hz = B.group.position.z + wz * IRON_OFF, raid = GAME.on && GAME.S.raid.alert;
     let o = { x: 0, y: 0, jets: false }, face = 1, dirx = this.trip ? this.trip.dir : 1, moving = 0;
     this.t += dt;
     if (this.mode === 'trip') {
       const T = this.trip; let L = T.legs[T.n]; T.t += dt;
       while (L && T.t >= L.dur) { if (L.kind !== 'turn') T.ph = FRAME.pose(F, L.kind, L.dur, T.ph).ph; else T.face = L.to; T.t -= L.dur; L = T.legs[++T.n]; }
       if (!L) { this.mode = 'stand'; this.trip = null; this.s = 0; this.rest = rand(IRON_REST[0], IRON_REST[1]); }
-      else if (L.kind === 'turn') { o = FRAME.pose(F, 'idle', this.t); this.s = L.a; const u = smoothstep(0, 1, T.t / L.dur), from = T.face > 0 ? 0 : Math.PI, to = L.to > 0 ? 0 : Math.PI; this.yaw = (dirx > 0 ? 0 : Math.PI) + from + (to - from) * u; face = 0; }
-      else { o = FRAME.pose(F, L.kind, T.t, T.ph); const x = L.kind === 'walk' ? o.x : o.x + FRAME.LEN / 2; this.s = L.a + L.sgn * x; this.yaw = (dirx > 0 ? 0 : Math.PI) + (L.sgn > 0 ? 0 : Math.PI); moving = 1; }
+      else if (L.kind === 'turn') { o = FRAME.pose(F, 'idle', this.t); this.s = L.a; const u = smoothstep(0, 1, T.t / L.dur), from = T.face > 0 ? 0 : Math.PI, to = L.to > 0 ? 0 : Math.PI; this.yaw = th + (dirx > 0 ? 0 : Math.PI) + from + (to - from) * u; face = 0; }
+      else { o = FRAME.pose(F, L.kind, T.t, T.ph); const x = L.kind === 'walk' ? o.x : o.x + FRAME.LEN / 2; this.s = L.a + L.sgn * x; this.yaw = th + (dirx > 0 ? 0 : Math.PI) + (L.sgn > 0 ? 0 : Math.PI); moving = 1; }
     }
     if (this.mode === 'stand') {
       // in a raid: face the nearest raider, swat it if it is within reach; otherwise wait for the next walk
       let e = null, bd = 1e9; if (raid) for (const x of RAID.alive()) { const d = (x.g.position.x - hx) ** 2 + (x.g.position.z - hz) ** 2; if (d < bd) { bd = d; e = x; } }
       if (e) { const a = Math.atan2(-(e.g.position.z - hz), e.g.position.x - hx); this.yaw += angleWrap(a - this.yaw) * Math.min(1, dt * 1.2); if (bd < IRON_ARM * IRON_ARM && this.strike < 0) this.strike = 0; }
-      else this.yaw += angleWrap(0 - this.yaw) * Math.min(1, dt * 0.8);
+      else this.yaw += angleWrap(th - this.yaw) * Math.min(1, dt * 0.8);
       if (this.strike >= 0) { const was = this.strike; this.strike += dt; o = FRAME.pose(F, 'strike', this.strike); if (was < 2 && this.strike >= 2 && e && bd < IRON_ARM * IRON_ARM) RAID.hurt(e, 99); if (this.strike >= 5) this.strike = -1; }
       else o = FRAME.pose(F, 'idle', this.t);
       if (!raid && GAME.on && (this.rest -= dt) <= 0) { if (!this.go(0)) this.rest = 120; else if (!this.trip.legs.some(L => L.kind !== 'turn' && L.len > FRAME.LEN / 2)) { this.mode = 'stand'; this.trip = null; this.rest = 600; } }   // nowhere to walk: it stays
     }
-    const g = this.g, c = Math.cos(this.yaw), sn = Math.sin(this.yaw), px = hx + dirx * this.s, was = this.y;
-    g.position.set(px, -FRAME_SEA + o.y, hz); g.rotation.y = this.yaw; this.y = o.y; g.visible = true;
+    const g = this.g, c = Math.cos(this.yaw), sn = Math.sin(this.yaw), px = hx + ux * dirx * this.s, pz = hz + uz * dirx * this.s, was = this.y;
+    g.position.set(px, -FRAME_SEA + o.y, pz); g.rotation.y = this.yaw; this.y = o.y; g.visible = true;
     this.podUp = Math.max(0, this.podUp - dt); F.pod.rotation.z = 0.2 + 0.45 * Math.min(1, this.podUp * 2);
     // the sea: foam round the legs as it wades, flame under it in a vault, a ring of spray where it comes down
     if (o.jets) for (const j of F.jet) { j.getWorldPosition(_ip); FX.flame.spawn(_ip, { s0: 3.5, s1: 0.8, life: 0.3, a0: 0.8, v: _iq.set(-c * 6, -22, sn * 6), color: 0x9fe8ff }); if (Math.random() < 0.4) { _iq.set(_ip.x, 1, _ip.z); FX.smoke.spawn(_iq, { s0: 5, s1: 16, life: 2.5, a0: 0.35, color: 0xe6eef2, v: _ir.set(rand(-3, 3), 3, rand(-3, 3)), drag: 0.4 }); } }
     this.air = o.y > 6;
-    if (was > 6 && o.y <= 6) this.splash(px, hz, 160, 9); if (was <= 1 && o.y > 1) this.splash(px, hz, 70, 5);
+    if (was > 6 && o.y <= 6) this.splash(px, pz, 160, 9); if (was <= 1 && o.y > 1) this.splash(px, pz, 70, 5);
     if (moving && o.y < 1 && (this.foamT -= dt) <= 0) { this.foamT = 0.06; for (const sh of F.shin) { sh.getWorldPosition(_ip); if (_ip.y > -6) this.splash(_ip.x + c * 2, _ip.z - sn * 2, 3, 1.6); } F.torso.getWorldPosition(_ip); if (_ip.y < 8) this.splash(_ip.x, _ip.z, 4, 2.5); }
   }
 };

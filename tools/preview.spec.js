@@ -159,6 +159,18 @@ test('cards scrap', async ({ wp }) => {
   await wp.run(() => UI.open({ type: 'platform', i: 0, j: 0 }, 500, 120)); await wp.snap('test-results/card-command.jpg');
 });
 
+// a dock and the Iron Frame's bay turned by the player; the fuel card
+test('turned piers', async ({ wp }) => {
+  await wp.boot({ query: '?hour=15&zoom=75' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.frame.home = true;
+    S.cells.push({ i: 1, j: 0, key: 'dock', lvl: 2, job: null, r: 1 }, { i: 0, j: 1, key: 'refinery', lvl: 1, job: null }, { i: -1, j: 0, key: 'framebay', lvl: 2, job: null, r: 3 }, { i: 0, j: -1, key: 'rig', lvl: 2, job: null }, { i: 1, j: 1, key: 'storage', lvl: 1, job: null });
+    const a = SIM.shipAt(S, S.cells[1]); S.t += a.st === 'moored' ? 0 : a.left + 30; GAME.sync(); CFG.hudHide = 0; });
+  await wp.sim(3); fs.mkdirSync('test-results', { recursive: true });
+  await wp.run(() => UI.open({ type: 'platform', i: 1, j: 0 }, 900, 150)); await wp.snap('test-results/pier-turned.jpg');
+  await wp.page.click('#bar [data-res="fuel"]'); await wp.snap('test-results/card-fuel.jpg');
+  await wp.page.click('#bar [data-res="oil"]'); await wp.snap('test-results/card-oil.jpg');
+});
+
 // a supply run's container: over the deck that takes it, set down, the hop home, landed
 for (const store of [true, false]) test('sling ' + (store ? 'store' : 'command'), async ({ wp }) => {
   await wp.boot({ query: '?hour=15&az=205&zoom=230' });

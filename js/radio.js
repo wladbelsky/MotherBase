@@ -45,6 +45,7 @@ const RADIO = {
   rest(S, e) {
     switch (e.type) {
       case 'demolished': return `${DEFS[e.key].name} dismantled` + (e.money || e.mat ? `: $${fmt(e.money)} and ${e.mat} materials back.` : '.');
+      case 'turned': return `${DEFS[e.key].name} turned: its pier to the ${['south', 'east', 'north', 'west'][e.r]}.`;
       case 'sold': return `The ${HELI[e.heli].name} is sold: $${fmt(e.money)}.`;
       case 'bought': return `A new ${HELI[e.heli].name} joins the fleet.`;
       case 'flak': return `The ${HELI[e.heli].name} took fire crossing the raid — coming back damaged.`;

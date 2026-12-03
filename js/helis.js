@@ -281,7 +281,7 @@ const _hp = new V3(), _hq = new V3(), _hv = new V3(), _hf = new V3();
    `t` is what a manoeuvre adds to a homecoming (it comes into the frame that much earlier and still touches down as
    its sortie ends). The Chinook is too heavy for the tight ones (ROUTE_HEAVY). A helicopter coming home damaged, with
    a load slung under it, or back from a short hop flies direct. A view only: nothing here reaches the game. */
-const ROUTES = { direct: { t: 0 }, orbit: { t: 13 }, spiral: { t: 9 }, slalom: { t: 8 }, skim: { t: 8 }, bridges: { t: 9 } }, ROUTE_V = 24, ROUTE_HEAVY = ['direct', 'orbit', 'skim'], ROUTE_PLAIN = 0.28, BRIDGE_RUN = 460, ORBIT_Y = 36;   // BRIDGE_RUN: m of lane either way of a gangway that must be clear to fly under it; ORBIT_Y: m over the main deck an orbit keeps at least (over crane booms and flare booms)   // ROUTE_PLAIN: how often it just flies straight
+const ROUTES = { direct: { t: 0 }, orbit: { t: 13 }, spiral: { t: 9 }, slalom: { t: 8 }, skim: { t: 8 }, bridges: { t: 9 } }, ROUTE_V = 24, ROUTE_STEPS = 16, ROUTE_EASE = 60, ROUTE_PTS = 200, ROUTE_HEAVY = ['direct', 'orbit', 'skim'], ROUTE_PLAIN = 0.28, BRIDGE_RUN = 460, ORBIT_Y = 36;   // BRIDGE_RUN: m of lane either way of a gangway that must be clear to fly under it; ORBIT_Y: m over the main deck an orbit keeps at least (over crane booms and flare booms)   // ROUTE_PLAIN: how often it just flies straight
 const HELIS = {
   list: [], busy: new Map(), want: new Set(), cargoGeo: null,
   /* a view object per helicopter in the state */
@@ -429,27 +429,37 @@ const HELIS = {
      running lengths V.cum; the manoeuvre is the first V.Lm metres (V.Tm seconds at V.v0), the rest the run out.
      F0: where it ends instead of beyond the frame (an attack helicopter coming down from over the base). */
   path(V, kind, H, F0) {
-    const P = V.pts || (V.pts = Array.from({ length: 100 }, () => new V3())), C = this.ctl || (this.ctl = Array.from({ length: 16 }, () => new V3())), F = _hf; let m = 0, n = 0, v = ROUTE_V, tan = false;
+    const P = V.pts || (V.pts = Array.from({ length: ROUTE_PTS }, () => new V3())), C = this.ctl || (this.ctl = Array.from({ length: 16 }, () => new V3())), F = _hf; let m = 0, n = 0, v = ROUTE_V, tan = false;
     const add = (x, y, z) => C[m++].set(x, y, z), dir = Math.random() < 0.5 ? 1 : -1; if (F0) F.copy(F0); else this.far(V, F);
     let ux = F.x - H.x, uz = F.z - H.z; const D = Math.hypot(ux, uz) || 1; ux /= D; uz /= D; add(H.x, H.y, H.z);
     if (kind === 'bridges') { const b = this.bridge(H);
       if (!b) kind = 'skim';
-      else { const s = (b.x - H.x) * b.nx + (b.z - H.z) * b.nz > 0 ? 1 : -1, at = (d, y) => add(b.x + s * b.nx * d, y, b.z + s * b.nz * d); v = 20;   // down into the lane short of the gangway, under it, on along the lane climbing slowly
-        at(-62, H.y - 4); at(-26, 14.5); at(0, 13); at(26, 13); at(76, 14); at(140, 19); F.set(b.x + s * b.nx * D, 46, b.z + s * b.nz * D); } }
+      else { const s = (b.x - H.x) * b.nx + (b.z - H.z) * b.nz > 0 ? 1 : -1, wx = -b.nz, wz = b.nx, hA = s * ((H.x - b.x) * b.nx + (H.z - b.z) * b.nz), hL = (H.x - b.x) * wx + (H.z - b.z) * wz, lat = (hL < 0 ? -1 : 1) * Math.max(Math.abs(hL), 28), u0 = Math.min(hA, 0) - 50;
+        const at = (d, y, l) => add(b.x + s * b.nx * d + wx * (l || 0), y, b.z + s * b.nz * d + wz * (l || 0)); v = 22;   // back along its own row, round in a half circle into the lane (not a hairpin straight at it), down, under the gangway, on along the lane climbing slowly
+        at(u0, H.y, lat); at(u0 - Math.abs(lat) / 2, H.y - 3, lat / 2); at(u0, H.y - 10, 0); at(-26, 16.5); at(0, 13); at(26, 13); at(76, 14); at(140, 19); F.set(b.x + s * b.nx * D, 46, b.z + s * b.nz * D); } }
     if (kind === 'orbit') { const cx = Math.round(H.x / GRID) * GRID, cz = Math.round(H.z / GRID) * GRID, a0 = Math.atan2(H.z - cz, H.x - cx), r0 = Math.hypot(H.x - cx, H.z - cz); tan = true;
       for (let q = 1; q <= 8; q++) { const f = Math.min(1, q / 2.5), a = a0 + dir * q * 0.66, r = r0 + (46 - r0) * f; add(cx + Math.cos(a) * r, H.y + (Math.max(H.y + 6, MAIN_Y + ORBIT_Y) - H.y) * f, cz + Math.sin(a) * r); } }
-    else if (kind === 'spiral') { const a0 = Math.random() * TAU; tan = true; v = 15;
-      for (let q = 1; q <= 10; q++) { const a = a0 + dir * q * 1.26, r = 13 * Math.min(1, q / 2); add(H.x + Math.cos(a) * r - Math.cos(a0) * 0, H.y + 28 * q / 10, H.z + Math.sin(a) * r); } }
-    else if (kind === 'slalom') { for (let q = 1; q <= 5; q++) { const d = 44 * q, l = q === 5 ? 0 : (q % 2 ? 1 : -1) * dir * 21; add(H.x + ux * d - uz * l, H.y + 5, H.z + uz * d + ux * l); } }
+    else if (kind === 'spiral') { const a0 = Math.random() * TAU, N = 150, A = 12.6, R = 10; tan = true; v = 15; P[n++].copy(H);   // drawn point by point, not through a few: a climbing circle that passes over the pad, so it sets off along it — one even turn, no hook at the start
+      for (let q = 1; q <= N; q++) { const a = a0 + dir * A * q / N; P[n++].set(H.x + (Math.cos(a0) - Math.cos(a)) * R, H.y + 28 * q / N, H.z + (Math.sin(a0) - Math.sin(a)) * R); } }
+    else if (kind === 'slalom') { const N = 110, L = 220, W = 55; P[n++].copy(H);   // point by point: a sine across the way out (a curve through a few points turned sharply at each), fading out over its last swing so it ends heading out
+      for (let q = 1; q <= N; q++) { const d = L * q / N, l = dir * 15 * Math.sin(Math.PI * d / W) * Math.min(1, (L - d) / W); P[n++].set(H.x + ux * d - uz * l, H.y + 5 * Math.min(1, d / 44), H.z + uz * d + ux * l); } }
     else if (kind === 'skim') { let e = 40; while (e < 700 && Math.abs(H.x + ux * e - BOUNDS.cx) < BOUNDS.hx + 62 && Math.abs(H.z + uz * e - BOUNDS.cz) < BOUNDS.hz + 62) e += 20;   // e: where it is clear of the base
       add(H.x + ux * e * 0.6, H.y + 1, H.z + uz * e * 0.6); add(H.x + ux * e, H.y - 6, H.z + uz * e); add(H.x + ux * (e + 75), 13, H.z + uz * (e + 75)); add(H.x + ux * (e + 190), 12.5, H.z + uz * (e + 190)); F.y = 13; v = 40; }
-    if (m > 1) { for (let i = 0; i < m - 1; i++) { const p0 = C[Math.max(i - 1, 0)], p1 = C[i], p2 = C[i + 1], p3 = C[Math.min(i + 2, m - 1)];   // a curve through the points (Catmull-Rom), six steps a span
-        for (let k = 0; k < 6; k++) { const t = k / 6, t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3); P[n++].set(f(p0.x, p1.x, p2.x, p3.x), f(p0.y, p1.y, p2.y, p3.y), f(p0.z, p1.z, p2.z, p3.z)); } }
-      P[n++].copy(C[m - 1]); if (tan) { const a = P[n - 2], b = P[n - 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; F.set(b.x + (b.x - a.x) / l * D, FLY.cruise, b.z + (b.z - a.z) / l * D); } }   // out the way the manoeuvre ends
-    else P[n++].copy(H);
+    if (!n && m > 1) { const E = C[m]; if (tan) E.copy(C[m - 1]); else { const a = C[m - 2], b = C[m - 1], l = b.distanceTo(a), dx = F.x - b.x, dz = F.z - b.z, h = Math.hypot(dx, dz) || 1; E.set(b.x + dx / h * l, b.y, b.z + dz / h * l); }   // E: a point past the last one towards the run out, so the curve ends heading the way it goes on (no corner there)
+      const B = C[m + 1].set(2 * C[0].x - C[1].x, C[0].y, 2 * C[0].z - C[1].z);   // B: the first point mirrored in the start, so it sets off straight for it (a start doubled made a hook there)
+      for (let i = 0; i < m - 1; i++) { const p0 = i ? C[i - 1] : B, p1 = C[i], p2 = C[i + 1], p3 = i + 2 < m ? C[i + 2] : E;   // a curve through the points (Catmull-Rom), ROUTE_STEPS steps a span: fine enough that the nose never turns in jerks
+        for (let k = 0; k < ROUTE_STEPS; k++) { const t = k / ROUTE_STEPS, t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3); P[n++].set(f(p0.x, p1.x, p2.x, p3.x), f(p0.y, p1.y, p2.y, p3.y), f(p0.z, p1.z, p2.z, p3.z)); } }
+      P[n++].copy(C[m - 1]);
+      const Q = this.tmp || (this.tmp = Array.from({ length: ROUTE_PTS }, () => new V3())); let len = 0; for (let i = 1; i < n; i++) len += P[i].distanceTo(P[i - 1]);   // laid out again in even steps and eased: such a curve does its turning right at its points (a corner where it swings into the lane under a gangway)
+      const nn = Math.min(ROUTE_PTS - 2, Math.ceil(len / 2.5) + 1); let si = 1, s0 = 0, sl = P[1].distanceTo(P[0]); Q[0].copy(P[0]);
+      for (let q = 1; q < nn; q++) { const d = len * q / (nn - 1); while (si < n - 1 && s0 + sl < d) { s0 += sl; si++; sl = P[si].distanceTo(P[si - 1]); } Q[q].lerpVectors(P[si - 1], P[si], sl > 0 ? clamp((d - s0) / sl, 0, 1) : 1); }
+      n = nn; for (let i = 0; i < n; i++) P[i].copy(Q[i]);
+      for (let k = 0; k < ROUTE_EASE; k++) { let ax = P[0].x, ay = P[0].y, az = P[0].z; for (let i = 1; i < n - 1; i++) { const p = P[i], q = P[i + 1], x = p.x, y = p.y, z = p.z; p.set((ax + 2 * x + q.x) / 4, (ay + 2 * y + q.y) / 4, (az + 2 * z + q.z) / 4); ax = x; ay = y; az = z; } } }
+    if (!n) P[n++].copy(H);
+    if (tan) { const a = P[n - 2], b = P[n - 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; F.set(b.x + (b.x - a.x) / l * D, FLY.cruise, b.z + (b.z - a.z) / l * D); }   // out the way the manoeuvre ends
     const nm = n - 1; P[n++].copy(F);
-    const cum = V.cum || (V.cum = new Float32Array(100)); cum[0] = 0; for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + P[i].distanceTo(P[i - 1]);
-    V.np = n; V.Lm = cum[nm]; V.L = cum[n - 1]; V.v0 = m > 1 ? v : 0; V.Tm = m > 1 ? V.Lm / v + 0.75 : 0; V.route = kind; return kind;
+    const cum = V.cum || (V.cum = new Float32Array(ROUTE_PTS)); cum[0] = 0; for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + P[i].distanceTo(P[i - 1]);
+    V.np = n; V.Lm = cum[nm]; V.L = cum[n - 1]; V.v0 = nm ? v : 0; V.Tm = nm ? V.Lm / v + 0.75 : 0; V.route = kind; return kind;
   },
   /* metres along the way out at t seconds: the manoeuvre at V.v0 (eased in), then the run out over Tc, gathering speed */
   dOut(V, t, Tc) {

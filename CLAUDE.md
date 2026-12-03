@@ -564,7 +564,11 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   starts `ROUTES[kind].t` s earlier (picked ahead: `V.rin`), so it still touches down as the sortie ends. The
   Chinook flies only `ROUTE_HEAVY` (direct, orbit, skim). Damaged (it smokes), with a slung load, or back from a
   short hop: direct. The nose follows the way it moves, banked into turns (`steer`). `HELIS.force` / `?route=` fix
-  one for the tests and sheets. A view only.
+  one for the tests and sheets. A view only. **No corners on a way** (the user, 2026-12-03: the slalom turned in
+  jerks of some 30°): the spiral (a climbing circle through the pad) and the slalom (a sine fading out) are drawn
+  point by point; the others are a curve through their points that sets off straight (`B`) and ends heading for the
+  run out (`E`), laid out again in even steps and eased (`ROUTE_EASE`); `bridges` turns into its lane in a half
+  circle. The routes test holds every way under 0.15 rad of turn a metre.
 - **Rebasing** (the user, 2026-12-03): a helicopter at home and idle has MOVE beside SELL on its platform's card —
   then a list of the platforms with a free bay that take its type, the nearest first (eight at most). `SIM.canMoveHeli`
   / `moveHeli` (in `CMDS`) / `moveSites`: free, at once its new home (`i`, `j`, `slot`), state `move` for `MOVE_T`
@@ -920,7 +924,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=65`.
+  (WE's CEF caches aggressively). Current: `v=66`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

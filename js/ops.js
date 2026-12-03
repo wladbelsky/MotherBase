@@ -195,7 +195,10 @@ Object.assign(SIM, {
     if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, var: h.c.var, crew: h.crew, team: h.team });
     return r;
   },
-  setAuto(S, on) { S.ops.auto = !!on; return { ok: true }; },
+  /* the dispatcher's switch (FLIGHTS: AUTO) is the autopilot's (the command platform's card) — one setting, two
+     places to change it (the user, 2026-12-03: they said different things): off ↔ the autopilot off, on ↔ assist
+     (or full, if that is what it was) */
+  setAuto(S, on) { if (!S.auto) { S.ops.auto = !!on; return { ok: true }; } return this.setPilot(S, on ? (S.auto.mode === 'off' ? 'assist' : S.auto.mode) : 'off'); },
   setPrio(S, p) { if (!PRIOS.includes(p)) return { ok: false, why: 'unknown' }; S.ops.prio = p; return { ok: true }; },
 
   /* ---- time ---- */

@@ -931,3 +931,15 @@ test('a department\'s contract takes its people along: one, more for a hard one;
   for (const p of S.staff) if (p.d === DEPT_I.ext) p.w = 999; h2.st = 'ready'; const c3 = mk('spill'); S.board = [c3]; expect(SIM.dispatch(S, h2.id, c3.id).ok).toBe(true); expect(h2.team).toEqual([]);
   expect(SIM.valid(JSON.parse(JSON.stringify(S)))).toBe(true);
 });
+
+test('AUTO in FLIGHTS and the autopilot on the command platform are one setting', () => {
+  const { SIM } = load(), S = SIM.create(T0, 71);
+  expect([S.auto.mode, S.ops.auto]).toEqual(['assist', true]);
+  SIM.setAuto(S, false); expect([S.auto.mode, S.ops.auto]).toEqual(['off', false]);
+  SIM.setAuto(S, true); expect([S.auto.mode, S.ops.auto]).toEqual(['assist', true]);
+  SIM.setPilot(S, 'full'); SIM.setAuto(S, true); expect(S.auto.mode, 'on leaves full as it is').toBe('full'); SIM.setAuto(S, false); expect([S.auto.mode, S.ops.auto]).toEqual(['off', false]);
+  SIM.setPilot(S, 'assist'); expect(S.ops.auto).toBe(true); SIM.setPilot(S, 'off'); expect(S.ops.auto).toBe(false);
+  // a save where they disagree: the dispatcher's switch wins
+  S.auto.mode = 'assist'; S.ops.auto = false; SIM.resume(S, S.lastSeen + 1000); expect(S.auto.mode).toBe('off');
+  S.auto.mode = 'off'; S.ops.auto = true; SIM.resume(S, S.lastSeen + 1000); expect(S.auto.mode).toBe('assist');
+});

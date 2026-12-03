@@ -18,6 +18,8 @@ Object.assign(SIM, {
   pilotInit(S) { S.auto = { mode: 'assist', doc: 'balanced' }; },
   /* the mode also sets the dispatcher (which the FLIGHTS card can still switch by itself) */
   setPilot(S, mode) { if (!PILOTS.includes(mode)) return { ok: false, why: 'unknown' }; S.auto.mode = mode; S.ops.auto = mode !== 'off'; return { ok: true }; },
+  /* a state where the two disagree (a save from before they were one): the dispatcher's switch is what the player last touched */
+  pilotSync(S) { if (S.auto && S.ops && (S.auto.mode !== 'off') !== !!S.ops.auto) S.auto.mode = S.ops.auto ? 'assist' : 'off'; },
   setDoctrine(S, doc) { if (!DOCTRINES[doc]) return { ok: false, why: 'unknown' }; S.auto.doc = doc; return { ok: true }; },
   /* the free sites next to the base, the nearest to the command platform first */
   xoSites(S) {

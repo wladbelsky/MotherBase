@@ -289,6 +289,7 @@ const SIM = {
      and never moves lastSeen back. Returns the summary for "while you were away". */
   resume(S, now) {
     if (S.raid) S.raid.alert = false;                       // no alert outlives the page that raised it
+    this.pilotSync(S);
     const away = Math.max(0, (now - S.lastSeen) / 1000), dt = Math.min(away, this.offlineCap(S));
     const before = { money: S.res.money, oil: S.res.oil, fuel: S.res.fuel, mat: S.res.mat };
     const ev = dt > 0 ? this.tick(S, dt, [], true) : [];    // offline: what is in the air comes home, nothing new takes off

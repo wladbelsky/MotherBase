@@ -10,7 +10,7 @@ const DECK_HALF = 20, MAIN_Y = 24, CELLAR_Y = 17, GRID = 76;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], GATE_W = 3.2, AISLE = 4;   // a platform's sides (+x, −x, +z, −z); the gangway's gate; the walkways' width
 /* lifeboat stations along a side, clear of the gangway that may land in its middle */
 const BOAT_Z = [6.8, 15.2, -6.8, -15.2];
-const KIT = { root: null, flood: [], red: [], green: [], flares: [], pads: [], seed: 1, n: 0, upto: Infinity, work: null, boxes: null, deck: false, bare: new Set() };
+const KIT = { root: null, drop: null, flood: [], red: [], green: [], flares: [], pads: [], seed: 1, n: 0, upto: Infinity, work: null, boxes: null, deck: false, bare: new Set() };
 /* The kit's own random numbers (mulberry32): a platform is seeded by its cell and every building stage by its
    number, so a platform looks the same every time it is rebuilt — at each stage of its building, after a reload. */
 let K_RNG = 1;
@@ -33,6 +33,20 @@ function stg(fn, bare) {   // bare: a part that hangs out over the sea or is a f
   if (k === KIT.upto) KIT.work = b; if (KIT.boxes) KIT.boxes.push({ k, box: b });
 }
 /* a lamp with something to hold it: on a post standing on y0 (h up), or hung h under a deck above */
+/* A cargo deck: a ledge off the main deck's -z edge, open to the sky, where a helicopter sets a slung load down
+   (KIT.drop → P.drop: HELIS reads it). x its middle along the edge; w wide, dz out. */
+function cargoDeck(p, x, w, dz) {
+  w = w || 9.5; dz = dz || 7.5; const Y = MAIN_Y, z0 = -DECK_HALF, z = z0 - dz / 2, a = x - w / 2, b = x + w / 2, o = z0 - dz;
+  deckSlab(p, w, dz, Y, PAL.deck, x, z); box(p, w + 0.3, 0.5, 0.3, PAL.yellow, x, Y - 0.25, o - 0.05);
+  for (const e of [a, b]) { box(p, 0.3, 0.5, dz, PAL.yellow, e, Y - 0.25, z); strut(p, [e, Y - 0.4, o + 0.4], [e, CELLAR_Y + 0.5, z0 + 0.3], 0.16, PAL.leg); strut(p, [e, Y - 0.4, z], [e, CELLAR_Y + 0.5, z0 + 0.3], 0.1, PAL.leg); }
+  strut(p, [a, Y - 0.5, o + 0.4], [b, Y - 0.5, o + 0.4], 0.12, PAL.leg);
+  railing(p, [[a, z0 - 0.4], [a, o], [b, o], [b, z0 - 0.4]], Y);
+  const m = 1.1, y = Y + 0.03;   // the landing box: a yellow frame with a cross
+  deckLine(p, a + m, z0 - m, b - m, z0 - m, 0.22, PAL.yellow, y); deckLine(p, a + m, o + m, b - m, o + m, 0.22, PAL.yellow, y); deckLine(p, a + m, z0 - m, a + m, o + m, 0.22, PAL.yellow, y); deckLine(p, b - m, z0 - m, b - m, o + m, 0.22, PAL.yellow, y);
+  deckLine(p, a + m, z0 - m, b - m, o + m, 0.16, PAL.yellow, y); deckLine(p, a + m, o + m, b - m, z0 - m, 0.16, PAL.yellow, y);
+  lampPost(p, a + 0.3, Y, o + 0.3, 3.2); lampPost(p, b - 0.3, Y, o + 0.3, 3.2);
+  KIT.drop = { x, y: Y, z };
+}
 function lampPost(p, x, y0, z, h) { cyl(p, 0.09, 0.12, h, 6, PAL.steel, x, y0 + h / 2, z); box(p, 0.55, 0.22, 0.55, PAL.dark, x, y0 + h + 0.05, z); flood(x, y0 + h - 0.2, z); }
 function lampHung(p, x, y, z, h) { cyl(p, 0.06, 0.06, h, 6, PAL.steel, x, y + h / 2, z); box(p, 0.5, 0.2, 0.5, PAL.dark, x, y + 0.05, z); flood(x, y - 0.2, z); }
 const flood = (x, y, z) => KIT.flood.push([x, y, z, 0xffdfae]), redLight = (x, y, z) => KIT.red.push([x, y, z, 0xff3020]);

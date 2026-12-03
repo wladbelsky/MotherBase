@@ -245,6 +245,7 @@ function buildHeli(type, paint) {
 
 const FLY = { spool: 4, lift: 4, rise: 14, depart: 13, arrive: 15, descend: 5, cruise: 75 };
 FLY.lead = FLY.arrive + FLY.descend;      // an inbound flight starts this long before its sortie ends
+FLY.lower = 4; FLY.hang = 6.5; FLY.over = 9; FLY.hop = [6, 14]; FLY.sling = FLY.lower + FLY.hop[1];   // a slung load: set down on a deck first (so much earlier in), then the hop home
 const _hp = new V3(), _hq = new V3(), _hv = new V3();
 const HELIS = {
   list: [], busy: new Map(), want: new Set(), cargoGeo: null,
@@ -284,8 +285,14 @@ const HELIS = {
       switch (V.ph) {
         case 'away':                                                      // not on screen: flying its sortie, or in the hangar
           g.visible = false;
-          if (out && h.t > FLY.lead + 1) { if (h.c.time - h.t < 1.5 && this.claim(V, pad)) this.place(V, 'spool'); }
-          else if (out) { if (this.claim(V, pad)) { V.kind = h.c.kind; V.ok = h.c.ok; this.far(V, V.from); V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.T = Math.max(4, h.t - FLY.descend); this.cargoOn(V); this.go(V, 'inbound'); } }
+          if (out && h.t > FLY.lead + FLY.sling + 1) { if (h.c.time - h.t < 1.5 && this.claim(V, pad)) this.place(V, 'spool'); }
+          else if (out) {
+            const drop = pad && h.c.kind === 'supply' && h.c.ok && V.type !== 'attack' ? this.dropOf(pad) : null;   // a load to set down first: it comes in earlier
+            if (!drop && h.t > FLY.lead + 1) break;
+            if (this.claim(V, pad)) { V.kind = h.c.kind; V.ok = h.c.ok; V.drop = drop; this.far(V, V.from); this.cargoOn(V);
+              if (drop) { V.hopT = clamp(Math.hypot(drop.x - pad.x, drop.z - pad.z) / 22, FLY.hop[0], FLY.hop[1]); V.to.set(drop.x, drop.y + FLY.hang + FLY.over, drop.z); V.T = Math.max(4, h.t - FLY.descend - FLY.lower - V.hopT); }
+              else { V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.T = Math.max(4, h.t - FLY.descend); }
+              this.go(V, 'inbound'); } }
           else if (this.claim(V, pad)) { this.place(V, 'parked'); V.rot = h.st === 'unload' ? 0.5 : 0; }
           break;
         case 'parked':
@@ -320,29 +327,48 @@ const HELIS = {
           const k = Math.min(1, V.t / V.T), e = 1 - (1 - k) * (1 - k); g.visible = true; V.rot = 1; g.position.lerpVectors(V.from, V.to, e);
           this.face(V, V.to.x - V.from.x, V.to.z - V.from.z, dt * 6); g.rotation.z = -0.16 * (1 - k) + 0.1 * smoothstep(0.75, 1, k);   // nose down in cruise, flaring at the end
           if (!V.ok && (V.smoke -= dt) <= 0) { V.smoke = 0.12; FX.smoke.spawn(_hp.copy(g.position).setY(g.position.y + 2), { s0: 1.5, s1: 7, life: 3.5, a0: 0.45, color: 0x2a2a2a, v: _hv.set(rand(-1, 1), 1.5, rand(-1, 1)), drag: 0.3 }); }
-          if (k >= 1) { V.from.copy(g.position); this.go(V, 'descend'); }
+          if (k >= 1) { V.from.copy(g.position); this.go(V, V.drop && V.cargo && V.cargo.userData.slung ? 'lower' : 'descend'); }
+          break; }
+        case 'lower': {   // over the deck that takes the load: down until the container stands on it, and let go
+          const k = smoothstep(0, 1, V.t / FLY.lower); g.position.y = V.from.y - FLY.over * k; g.rotation.z = 0.1 * (1 - k);
+          if (V.t >= FLY.lower) { V.cargo.userData.slung = false; V.cargo.position.set(V.drop.x, V.drop.y, V.drop.z); V.from.copy(g.position); V.to.set(V.pad.x, V.pad.y + FLY.rise, V.pad.z); this.go(V, 'hop'); }
+          break; }
+        case 'hop': {     // light again: a moment's hover, then over to its own pad
+          const e = smoothstep(0, 1, clamp((V.t - 1.2) / (V.hopT - 1.2), 0, 1)); g.position.lerpVectors(V.from, V.to, e); g.position.y += Math.sin(Math.PI * e) * 5;
+          if (e > 0) this.face(V, V.to.x - V.from.x, V.to.z - V.from.z, dt * 3); g.rotation.z = -0.12 * Math.sin(Math.PI * e);
+          if (V.t >= V.hopT) { V.from.copy(g.position); this.go(V, 'descend'); }
           break; }
         case 'descend': {
           const k = smoothstep(0, 1, V.t / FLY.descend); g.position.y = V.from.y - FLY.rise * k; g.rotation.z = 0.06 * (1 - k);
-          if (V.t >= FLY.descend) { g.position.y = V.pad.y; this.cargoDown(V); V.unloaded = false; this.go(V, 'parked'); }
+          if (V.t >= FLY.descend) { g.position.y = V.pad.y; this.cargoDown(V); V.drop = null; V.unloaded = false; this.go(V, 'parked'); }
           break; }
       }
       // rotors, the lights
       for (const o of V.rotors) { o.r.rotation.y += o.r.userData.dir * V.rot * dt * 26; o.disc.visible = V.rot > 0.55; o.blades.visible = V.rot < 0.85; }
       if (V.tr) V.tr.rotation.z += V.rot * dt * 40;
-      if (V.cargo && V.cargo.userData.slung) V.cargo.position.set(g.position.x, g.position.y - 6.5, g.position.z);
+      if (V.cargo && V.cargo.userData.slung) V.cargo.position.set(g.position.x, g.position.y - FLY.hang, g.position.z);
     }
   },
   go(V, ph) { V.ph = ph; V.t = 0; if (ph === 'away') { V.g.visible = false; V.rot = 0; } },
   place(V, ph) { const p = V.pad, g = V.g; g.visible = true; g.position.set(p.x, p.y, p.z); g.rotation.set(0, V.id * 1.3, 0); this.go(V, ph); },
   offScreen(p) { _hq.copy(p).project(camera); return Math.abs(_hq.x) > 1.25 || Math.abs(_hq.y) > 1.3; },
-  /* a supply run comes home with a container slung under it; set down beside the helicopter, taken away as it unloads */
+  /* a supply run comes home with a container slung under it: set down on the cargo deck (`cargoDeck`: P.drop) of the
+     storage platform nearest its pad, or the command platform's without one, before it lands; taken away as it
+     unloads. No cargo deck standing: beside the helicopter, as it touches down. */
+  dropOf(pad) {
+    for (const key of ['storage', 'command']) {
+      let best = null, bd = 1e9;
+      for (const P of PLATFORMS) if (P.key === key && P.stage == null) { const s = P.drop; if (!s) continue; const x = P.group.position.x + s.x, z = P.group.position.z + s.z, d = Math.hypot(x - pad.x, z - pad.z); if (d < bd) { bd = d; best = { x, y: s.y, z }; } }
+      if (best) return best;
+    }
+    return null;
+  },
   cargoOn(V) {
     if (V.kind !== 'supply' || !V.ok || V.type === 'attack') return;
     if (!V.cargo) { const c = new THREE.Group(); container(c, 0, 0, 0, 0, kpick(BOX_COLS), V.type === 'light' ? 3.0 : 6.1); strut(c, [0, 2.6, 0], [0, 6.5, 0], 0.04, PAL.black); modelDone(c); scene.add(c); V.cargo = c; V.extra.push(c); }
     V.cargo.visible = true; V.cargo.userData.slung = true; V.cargo.scale.setScalar(1);
   },
-  cargoDown(V) { if (!V.cargo || !V.cargo.visible) return; V.cargo.userData.slung = false; V.cargo.position.set(V.pad.x + V.pad.r * 0.5, V.pad.y, V.pad.z + V.pad.r * 0.45); },
+  cargoDown(V) { if (!V.cargo || !V.cargo.visible || !V.cargo.userData.slung) return; V.cargo.userData.slung = false; V.cargo.position.set(V.pad.x + V.pad.r * 0.5, V.pad.y, V.pad.z + V.pad.r * 0.45); },
   /* on the pad after a sortie: people walk off towards the pad's edge, the container is taken away */
   unload(V, h, dt) {
     if (V.unloaded || h.st === 'out') return;

@@ -38,6 +38,7 @@ const MODULES = {
       if (lvl >= 3) { tower(d, qx + 5.5, roof, qz - 4, 4, 5.5); radome(d, qx - 0.5, roof, qz + 5, 1.5); }
     });
     stg(() => crane(g, 14.5, Y, 14.5, 22 + lvl), true);
+    stg(() => cargoDeck(d, o.well !== false ? 6.5 : 8.5), true);   // where a slung load is set down when the base has no store
     stg(() => {
       for (let i = 0; i < 2; i++) lifeboat(node(g, 'boat'), -H - 2.4, Y - 0.6, BOAT_Z[i], -1);
       container(d, 6.5, Y, 15, 0, 0x2f5f8a); container(d, 6.5, Y + 2.6, 15, 0, 0xa8482e); container(d, 6.6, Y, 11.6, 0.04, 0x4c7a4a);
@@ -107,6 +108,7 @@ const MODULES = {
 
   /* storage: tanks for oil and fuel, a yard of containers for materials */
   storage: { name: 'Storage', build(g, d, lvl) {
+    stg(() => cargoDeck(d, 9), true);   // the helicopters' loads come down here
     if (lvl === 1) {
       stg(() => tankV(d, -10, Y, -10, 6.5, 9));
       stg(() => { tankV(d, 9, Y, -10, 5.2, 8, PAL.pipe); pipeRun(d, [[-3.5, Y + 5.2, -10], [3.8, Y + 5.2, -10]], 0.25, PAL.yellow); });   // tank to tank, overhead
@@ -416,7 +418,7 @@ const STAGE_N = {};
 function stageCount(key) {
   if (STAGE_N[key]) return STAGE_N[key];
   const g = new THREE.Group();
-  Object.assign(KIT, { root: g, flood: [], red: [], green: [], flares: [], pads: [], seed: 1, n: 0, upto: -1, work: null, boxes: null, deck: false, bare: new Set() });
+  Object.assign(KIT, { root: g, drop: null, flood: [], red: [], green: [], flares: [], pads: [], seed: 1, n: 0, upto: -1, work: null, boxes: null, deck: false, bare: new Set() });
   MODULES[key].build(g, platformBase(g), 1, {});
   return STAGE_N[key] = KIT.n;
 }
@@ -430,7 +432,7 @@ function stageOf(key, job) { const n = stageCount(key); return Math.min(n - 1, M
 function buildPlatform(key, lvl, o) {
   o = o || {};
   const g = new THREE.Group(), nav0 = NAV_MATS.length, site = o.upto != null;
-  Object.assign(KIT, { root: g, flood: [], red: [], green: [], flares: [], pads: [], seed: (o.seed | 0) || 1, n: 0, upto: site ? o.upto : Infinity, work: null, boxes: o.works ? [] : null, deck: false, bare: new Set() });
+  Object.assign(KIT, { root: g, drop: null, flood: [], red: [], green: [], flares: [], pads: [], seed: (o.seed | 0) || 1, n: 0, upto: site ? o.upto : Infinity, work: null, boxes: o.works ? [] : null, deck: false, bare: new Set() });
   const deck = platformBase(g);
   MODULES[key].build(g, deck, lvl, o);
   const stages = KIT.n; kseed(KIT.seed + 99991);
@@ -449,7 +451,7 @@ function buildPlatform(key, lvl, o) {
   if (KIT.red.length) navLights(g, KIT.red, { period: 1.6, duty: 0.5, phase: krand(0, 1) }, 2.6, { day: true });
   navLights(g, g.userData.legs.map(l => [l[0], 9, l[1], 0xfff0d0]), { period: 4, duty: 0.12, phase: krand(0, 1) }, 2.0);
   modelDone(g);
-  const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, cranes: [], radars: [], dishes: [], turrets: [], ships: [],
+  const P = { group: g, key, lvl, legs: g.userData.legs, flares: KIT.flares, pads: KIT.pads, drop: KIT.drop, cranes: [], radars: [], dishes: [], turrets: [], ships: [],
     stage: site ? o.upto : null, stages, works: !!o.works, deck: KIT.deck,
     gates: [0, 1, 2, 3].map(k => g.getObjectByName('gate' + k) || null), navMats: NAV_MATS.slice(nav0) };
   g.traverse(n => {

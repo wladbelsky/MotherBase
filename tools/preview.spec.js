@@ -149,6 +149,21 @@ for (const [name, q] of [['model-front', 'f=idle&ft=0&az=40'], ['model-back', 'f
     fs.writeFileSync(`test-results/frame-${name}.jpg`, Buffer.from(await page.evaluate(() => { showFrame(); return renderer.domElement.toDataURL('image/jpeg', 0.9).split(',')[1]; }), 'base64'));
   });
 
+// a supply run's container: over the deck that takes it, set down, the hop home, landed
+for (const store of [true, false]) test('sling ' + (store ? 'store' : 'command'), async ({ wp }) => {
+  await wp.boot({ query: '?hour=15&az=205&zoom=230' });
+  await wp.run(store => { const S = GAME.S; S.ops.auto = false; S.res.fuel = 500; if (store) S.cells.push({ i: 1, j: 0, key: 'storage', lvl: 2, job: null }); S.cells.push({ i: -1, j: 0, key: 'rig', lvl: 1, job: null });
+    S.board = [{ id: S.ops.nextId++, kind: 'supply', min: 2, fuel: 5, chance: 1, reward: { mat: 50 }, exp: 1e15 }]; GAME.sync(); CFG.hudHide = 0; }, store);
+  await wp.sim(0.3); await wp.run(() => { const S = GAME.S; GAME.cmd('dispatch', S.helis[0].id, S.board[0].id); S.helis[0].c.ok = true; });
+  fs.mkdirSync('test-results', { recursive: true }); const shot = {}; let was = '';
+  for (let k = 0; k < 1200; k++) {
+    await wp.sim(0.25); const v = await wp.run(() => { const V = HELIS.list[0]; return { ph: V.ph, t: V.t, st: GAME.S.helis[0].st }; });
+    const tag = v.ph === 'lower' && v.t > 1.5 ? 'lower' : v.ph === 'hop' && v.t > 0.6 && v.t < 1.2 ? 'down' : v.ph === 'hop' && v.t > 4 ? 'hop' : v.ph === 'parked' && was === 'descend' ? 'landed' : '';
+    if (tag && !shot[tag]) { shot[tag] = 1; await wp.snap(`test-results/sling-${store ? 'store' : 'command'}-${tag}.jpg`); }
+    if (v.ph === 'parked' && was === 'descend') break; was = v.ph;
+  }
+});
+
 // the Iron Frame in the scene: at its bay, taking a gangway each way, in a raid
 test('iron walk', async ({ wp }) => {
   await wp.boot({ query: '?hour=15&az=60&zoom=150' });

@@ -393,6 +393,13 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   with a stepped canopy, stub wings and skids. ~2000–3000 triangles, 7–10 meshes each. `userData.R` is the circle its
   rotors sweep (the Chinook: both); nose, tail and blades stay within 11.5 m of the pad's centre (tested). Colours: `HELI_PAINT`
   (stage 9's schemes take it over). Look a changed model over in the showroom (`?h=`), sheets: `-g model`.
+- **A slung load is set down before the landing** (the user, 2026-12-03: the container went through the pad and
+  turned up beside it): the storage and the command platforms have a **cargo deck** (`cargoDeck` in the kit: a
+  ledge off the -z edge with a marked box, open to the sky; `KIT.drop` → `P.drop`). A supply run comes in
+  `FLY.sling` s earlier, over the cargo deck of the storage platform nearest its pad — the command platform's
+  without one (`HELIS.dropOf`) —, phase `lower` (the container down onto the deck, let go), `hop` (over to its own
+  pad), then `descend` as ever, touching down as the sortie ends. No cargo deck standing: beside the helicopter as
+  before. Sheets: `-g sling`.
 - The FLIGHTS card: the fleet with states, the board (a click sends the first ready helicopter that fits), AUTO
   on / off, the priority. It is docked over its button.
 
@@ -712,7 +719,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=30`.
+  (WE's CEF caches aggressively). Current: `v=31`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

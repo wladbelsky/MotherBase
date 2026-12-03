@@ -772,10 +772,10 @@ test('contracts come under many names: each a kind with its own length, pay and 
   // a new game: only what asks for nothing, and nothing bound to a helicopter it does not have (it has a light one)
   let seen = draw(600); const open = Object.keys(VARIANTS).filter(v => !VARIANTS[v].need && (!VARIANTS[v].heli || VARIANTS[v].heli.includes('light')) && VARIANTS[v].kind !== 'combat');
   expect(Object.keys(seen).filter(k => VARIANTS[k]).sort()).toEqual(open.sort()); for (const k of ['supply', 'cash', 'recruit', 'recon']) expect(seen[k], 'the stock contract still comes up: ' + k).toBeTruthy();
-  expect(seen.vip.reward.money / seen.vip.min).toBeGreaterThan(seen.mail.reward.money / seen.mail.min);
+  expect(seen.vip.reward.money / seen.vip.min).toBeGreaterThan(seen.courier.reward.money / seen.courier.min);
   // a bound one is flown by its helicopters only
   const light = S.helis[0], medium = { type: 'medium' }, attack = { type: 'attack' };
-  expect([SIM.fits(light, seen.vip), SIM.fits(medium, seen.vip), SIM.fits(attack, seen.vip), SIM.fits(attack, seen.mail), SIM.fits(medium, seen.mail)]).toEqual([true, false, false, true, true]);
+  expect([SIM.fits(light, seen.vip), SIM.fits(medium, seen.vip), SIM.fits(attack, seen.vip), SIM.fits(attack, seen.courier), SIM.fits(medium, seen.courier)]).toEqual([true, false, false, true, true]);
   // the base grown: the rest turn up
   S.cells.push({ i: 1, j: 0, key: 'comms', lvl: 2, job: null }, { i: 2, j: 0, key: 'medbay', lvl: 1, job: null }, { i: 3, j: 0, key: 'dock', lvl: 1, job: null }, { i: 4, j: 0, key: 'quarters', lvl: 2, job: null }, { i: 5, j: 0, key: 'refinery', lvl: 1, job: null }, { i: 6, j: 0, key: 'defence', lvl: 2, job: null });
   for (let d = 0; d < 6; d++) for (let k = 0; k < 8; k++) SIM.enlist(S, d, 5);   // every department at level 6

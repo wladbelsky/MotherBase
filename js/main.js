@@ -153,6 +153,7 @@ function addPlatform(key, lvl, i, j, o) {
   P.legs = P.legs.map(l => { const a = turn(l[0], l[1]); return [a[0] + i * GRID, a[1] + j * GRID, l[2]]; });
   // alarm beacons: red, at the deck's corners, lit only while a raid is on (updateLights), day and night
   if (P.deck) { const H = DECK_HALF - 1, Y = MAIN_Y + 5.6, al = navLights(P.group, [[H, Y, H, 0xff2a1a], [-H, Y, H, 0xff2a1a], [H, Y, -H, 0xff2a1a], [-H, Y, -H, 0xff2a1a]], { period: 0.9, duty: 0.45, phase: ((i * 7 + j * 3) % 4) / 4 }, 3.6); al.material.userData.alarm = true; P.navMats.push(al.material); }
+  P.stock = []; P.chimneys = []; P.group.traverse(n => { if (n.name === 'stock') P.stock.push(n); else if (n.name === 'chimney') P.chimneys.push(n); });
   PLATFORMS.push(P); return P;
 }
 function removePlatform(P) { disposePlatform(P); PLATFORMS.splice(PLATFORMS.indexOf(P), 1); }
@@ -373,7 +374,14 @@ function slew(s, dt, rate, lo, hi, w0, w1) {
 }
 function updatePlatform(dt) {
   let nFl = 0;
+  const matK = GAME.on ? clamp(GAME.S.res.mat / Math.max(1, SIM.cap(GAME.S).mat), 0, 1) : 1;   // how full the store is: the stacks on the storage decks follow it
   for (const P of PLATFORMS) {
+    if (P.stock.length) { const k = Math.ceil(P.stock.length * matK - 1e-6); for (let i = 0; i < P.stock.length; i++) P.stock[i].visible = i < k; }
+    if (P.chimneys.length && !P.down && P.stage == null && (P.chT = (P.chT || 0) - dt) <= 0) {   // a working refinery: smoke off its stack, downwind
+      P.chT = 0.2; const w = WEATHER.windK;
+      for (const c of P.chimneys) { const q = P.turn(c.position.x, c.position.z); _fp.set(P.group.position.x + q[0], c.position.y, P.group.position.z + q[1]);
+        FX.smoke.spawn(_fp, { s0: 1.8, s1: rand(8, 13), life: rand(4.5, 7), a0: 0.26, v: _fv.copy(WIND).multiplyScalar(rand(0.9, 1.5) * w * w).setY(rand(2.5, 4)), drag: 0.12, smoke: true }); }
+    }
     for (const r of P.radars) r.rotation.y += dt * (r.userData.spin || 1.6);
     for (const c of P.cranes) slew(c, dt, 0.09, 0.3, 1.4, 6, 22);
     for (const d of P.dishes) slew(d, dt, 0.05, 0.2, 1.0, 20, 60);

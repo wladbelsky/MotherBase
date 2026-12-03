@@ -163,7 +163,9 @@ test('cards scrap', async ({ wp }) => {
 test('guards', async ({ wp }) => {
   await wp.boot({ query: '?hour=15&zoom=120&az=120' });
   await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'boatyard', lvl: 2, job: null }, { i: 0, j: 1, key: 'dronebay', lvl: 2, job: null }); GAME.sync(); CFG.hudHide = 0; });
-  await wp.sim(6); fs.mkdirSync('test-results', { recursive: true }); await wp.snap('test-results/guards.jpg');
+  fs.mkdirSync('test-results', { recursive: true });
+  await wp.run(() => { GAME.S.cells.push({ i: -1, j: 0, key: 'refinery', lvl: 2, job: null }, { i: 0, j: -1, key: 'storage', lvl: 1, job: null }); GAME.S.res.mat = 60; GAME.sync(); GUARDS.sync(); for (const u of GUARDS.list) u.rest = 0; });
+  await wp.sim(9.5); await wp.snap('test-results/guards-launch.jpg'); await wp.sim(30); await wp.snap('test-results/guards.jpg');
 });
 for (const key of ['boatyard', 'dronebay']) test('guardrow ' + key, async ({ wp }) => {
   await wp.boot({ query: '?hour=15&base=row:' + key + '&zoom=110' }); await wp.sim(3); fs.mkdirSync('test-results', { recursive: true }); await wp.shot('test-results/row-' + key + '.jpg');

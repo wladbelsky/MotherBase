@@ -31,10 +31,11 @@ test('forty minutes of everything at once leave no more geometry, textures, obje
     }, k);
     await wp.sim(30);
   };
+  const settle = async () => { await wp.run(() => { for (const c of GAME.S.cells) if (c.job) c.job.left = 0.01; }); await wp.sim(1); };   // works on a platform (a repair after a raid) carry cranes with lights of their own: counted without them
   for (let k = 0; k < 10; k++) await minute(k);
-  const a = await count(); const seen = await wp.run(() => ({ waves: GAME.S.raid.waves, flown: GAME.S.ops.flown, t: GAME.S.t }));
+  await settle(); const a = await count(); const seen = await wp.run(() => ({ waves: GAME.S.raid.waves, flown: GAME.S.ops.flown, t: GAME.S.t }));
   for (let k = 10; k < 40; k++) await minute(k);
-  const b = await count(), done = await wp.run(() => ({ waves: GAME.S.raid.waves, flown: GAME.S.ops.flown, t: GAME.S.t, weather: WEATHER.tgtName }));
+  await settle(); const b = await count(), done = await wp.run(() => ({ waves: GAME.S.raid.waves, flown: GAME.S.ops.flown, t: GAME.S.t, weather: WEATHER.tgtName }));
   console.log('soak', JSON.stringify({ a, b, seen, done }));
   expect(done.waves, 'raids came').toBeGreaterThan(seen.waves); expect(done.flown, 'flights went').toBeGreaterThan(seen.flown + 10);
   const slack = a.helis * 5;   // a helicopter's slung container and the figures that get off it are made the first time it needs them (and again after a repaint): bounded by the fleet, and the count at ten minutes may be taken just after a repaint. The repaint itself is checked in paint.spec.js

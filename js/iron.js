@@ -49,7 +49,7 @@ const IRON = {
   },
   /* a strong low beat in a raid: a missile from the pod at a raider (RAID calls this) */
   onBeat(k) {
-    if (!this.g || !this.g.visible || k < 1.5 || this.air) return; const live = RAID.alive(); if (!live.length || RAID.missiles.length > 6) return;
+    if (!this.g || !this.g.visible || k < 1.5 || this.air) return; const live = RAID.inFrame(); if (!live.length || RAID.missiles.length > 6) return;
     this.F.pod.getWorldPosition(_ip); RAID.missile(_ip, pick(live), null, false); this.podUp = 1.2;
     FX.flame.spawn(_ip, { s0: 3, s1: 0.6, life: 0.22, a0: 0.9, color: 0xffd9a0 }); FX.smoke.spawn(_ip, { s0: 2, s1: 9, life: 2.2, a0: 0.45, color: 0xd8dde0, v: _iq.set(0, 2, 0), drag: 0.3 });
   },

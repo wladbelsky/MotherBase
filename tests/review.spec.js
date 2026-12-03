@@ -182,17 +182,58 @@ test('the base\'s own patrol: a boat for the command platform, boats and drones 
   expect(await wp.run(() => [GUARDS.list.map(u => u.kind), PLATFORMS[0].turrets.length])).toEqual([['boat'], 1]);
   const g0 = await wp.run(() => { __t.render(); return renderer.info.memory.geometries; });
   await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'boatyard', lvl: 2, job: null }, { i: -1, j: 0, key: 'dronebay', lvl: 1, job: null }); GAME.sync(); }); await wp.sim(1);
-  const u = await wp.run(() => GUARDS.list.map(u => ({ k: u.kind, y: u.g.position.y, r: Math.round(Math.hypot(u.g.position.x - u.x, u.g.position.z - u.z)), vis: u.g.visible })));
-  expect(u.map(x => x.k).sort()).toEqual(['boat', 'boat', 'boat', 'drone', 'drone']); expect(u.every(x => x.vis)).toBe(true);
+  const units = () => wp.run(() => GUARDS.list.map(u => ({ k: u.kind, st: u.st, home: !!u.home, y: u.g.position.y, r: Math.round(Math.hypot(u.g.position.x - u.x, u.g.position.z - u.z)), vis: u.g.visible, line: !!(u.line && u.line.visible) })));
+  let u = await units(); expect(u.map(x => x.k).sort()).toEqual(['boat', 'boat', 'boat', 'drone', 'drone']); expect(u.every(x => x.vis)).toBe(true);
+  // a platform's own start on it: a boat on its cradle, a quadcopter on its pad; the command platform's boat is always out
+  for (const x of u) { if (x.home) { expect(x.st).toBe('home'); expect(x.y).toBeGreaterThan(23.9); expect(x.y).toBeLessThan(26); expect(x.r).toBeLessThan(26); } else expect([x.k, x.st, x.r]).toEqual(['boat', 'patrol', 29]); }
+  // out they go: a boat hangs on its fall on the way down, a drone climbs; then all are on their rounds
+  let hung = 0, mid = 0; for (let k = 0; k < 50; k++) { await wp.sim(1); u = await units(); if (u.some(x => x.line && x.y > 5 && x.y < 28)) hung++; if (u.some(x => x.k === 'drone' && x.st === 'up' && x.y > 27 && x.y < 43)) mid++; }
+  expect(hung, 'a boat seen on its hoist').toBeGreaterThan(2); expect(mid, 'a drone seen climbing').toBeGreaterThan(0); expect(u.every(x => x.st === 'patrol'), JSON.stringify(u.map(x => x.st))).toBe(true);
   for (const x of u) { if (x.k === 'boat') { expect(Math.abs(x.y)).toBeLessThan(4); expect(x.r).toBe(29); } else { expect(x.y).toBeGreaterThan(38); expect(x.r).toBeGreaterThanOrEqual(35); } }
   // they move, and in a raid they fire
   const pos = () => wp.run(() => GUARDS.list.map(u => [u.g.position.x, u.g.position.z])); const p0 = await pos(); await wp.sim(3); const p1 = await pos(); expect(p1.every((q, k) => Math.hypot(q[0] - p0[k][0], q[1] - p0[k][1]) > 5)).toBe(true);
+  await wp.run(() => { if (RAID.phase !== 'wave') { RAID.cool = 0; RAID.wait = 0.1; } });   // the next wave now (one may have come and gone meanwhile)
   await wp.run(() => { window.__gf = 0; const f = GUARDS.fire; GUARDS.fire = function (live) { if (live.length) window.__gf++; return f.call(this, live); }; });
   for (let k = 0; k < 40 && !(await wp.run(() => window.__gf)); k++) await wp.sim(2);
   expect(await wp.run(() => window.__gf), 'fired with the turrets').toBeGreaterThan(0);
+  // and home again when their round is over (not while a raid is on)
+  await wp.run(() => { RAID.end(); window.__home = new Set(); for (const u of GUARDS.list) u.out = 0; });
+  for (let k = 0; k < 60; k++) { await wp.sim(1); await wp.run(() => { for (const u of GUARDS.list) if (u.st === 'home') window.__home.add(u.id); }); }
+  expect(await wp.run(() => [window.__home.size, GUARDS.list.filter(u => u.home).length, GUARDS.list.find(u => !u.home).st]), 'each was back on its cradle or pad; the boat of the command platform stays out').toEqual([4, 4, 'patrol']);
   // a platform knocked out or gone takes its patrol with it; nothing is left behind
   await wp.run(() => { const S = GAME.S; S.cells = S.cells.filter(c => c.key !== 'boatyard' && c.key !== 'dronebay'); GAME.sync(); }); await wp.sim(1);
   expect(await wp.run(() => GUARDS.list.map(u => u.kind))).toEqual(['boat']);
   await wp.run(() => { RAID.end(); }); await wp.sim(1);
   expect(await wp.run(() => { __t.render(); return renderer.info.memory.geometries; })).toBeLessThanOrEqual(g0 + 2);
+});
+
+test('a raid outlives a pause: the wallpaper standing still keeps the alert, a short silence does not send them away', async ({ wp }) => {
+  await wp.boot({ query: '?demo=124&raids=cosmetic' });
+  for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
+  expect(await wp.run(() => [RAID.phase, GAME.S.raid.alert])).toEqual(['wave', true]);
+  await wp.run(() => { RAID.hurt = () => {}; });   // (nobody is shot down in this test: a wave with no raiders left ends by itself)
+  // the wallpaper paused for an hour and back
+  await wp.run(() => GAME.step(0.05, Date.now() + 3600e3)); await wp.sim(0.5);
+  expect(await wp.run(() => [RAID.phase, GAME.S.raid.alert]), 'still on, the sirens too').toEqual(['wave', true]);
+  // the music stops for a while (its hold is 5 s; they stay 20 s more) and comes back: the same wave goes on
+  await wp.run(() => { window.__d = AUD.demo; AUD.demo = 0; }); await wp.sim(15);
+  expect(await wp.run(() => [RAID.phase, RAID.list.some(e => e.st === 'out')])).toEqual(['wave', false]);
+  await wp.run(() => { AUD.demo = window.__d; }); await wp.sim(8);
+  expect(await wp.run(() => [RAID.phase, GAME.S.raid.waves, RAID.quiet])).toEqual(['wave', 1, 0]);
+  // a long silence does end it
+  await wp.run(() => { AUD.demo = 0; }); await wp.sim(40);
+  expect(await wp.run(() => RAID.list.filter(e => e.st === 'in' || e.st === 'orbit').length)).toBe(0);
+});
+
+test('the stacks on a storage deck follow the store; a working refinery smokes', async ({ wp }) => {
+  await wp.boot();
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'storage', lvl: 1, job: null }, { i: 0, j: 1, key: 'refinery', lvl: 1, job: null }); GAME.sync(); });
+  const shown = async mat => { await wp.run(m => { GAME.S.res.mat = m; }, mat); await wp.sim(0.2); return wp.run(() => { const P = PLATFORMS.find(p => p.key === 'storage'); return [P.stock.filter(n => n.visible).length, P.stock.length]; }); };
+  const cap = await wp.run(() => SIM.cap(GAME.S).mat);
+  expect(await shown(0), 'an empty store: a bare yard').toEqual([0, 4]); expect(await shown(1)).toEqual([1, 4]); expect(await shown(cap / 2)).toEqual([2, 4]); expect(await shown(cap)).toEqual([4, 4]);
+  // the refinery's stack: smoke leaves its top; none while it is knocked out
+  const smoke = () => wp.run(() => { const P = PLATFORMS.find(p => p.key === 'refinery'), c = P.chimneys[0], o = P.group.position; return FX.smoke.items.filter(it => it.on && Math.hypot(it.p.x - o.x - c.position.x, it.p.z - o.z - c.position.z) < 12 && it.p.y > c.position.y - 1).length; });
+  await wp.sim(3); expect(await wp.run(() => PLATFORMS.find(p => p.key === 'refinery').chimneys.length)).toBe(1); expect(await smoke()).toBeGreaterThan(3);
+  await wp.run(() => { PLATFORMS.find(p => p.key === 'refinery').down = true; SIM.at(GAME.S, 0, 1).down = true; FX.smoke.items.forEach(it => { it.on = false; }); }); await wp.sim(1);
+  expect(await wp.run(() => { const P = PLATFORMS.find(p => p.key === 'refinery'), c = P.chimneys[0]; return FX.smoke.items.filter(it => it.on && it.s0 === 1.8).length; }), 'no stack smoke from one knocked out').toBe(0);
 });

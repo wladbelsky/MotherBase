@@ -19,7 +19,7 @@ test('silence brings nothing; five seconds of music arm the base and a wave come
   expect(await wp.run(() => { const S = GAME.S, c = { id: 1, kind: 'supply', min: 10, fuel: 16, chance: 0.9, reward: { mat: 30 } }; S.raid.mode = 'losses'; const t = SIM.sortie(S, { type: 'medium' }, c).time; S.raid.mode = 'cosmetic'; return t; }), 'with losses on, flights go out a quarter quicker').toBe(450);
   await wp.sim(0.5); expect(await wp.run(() => { let lit = 0; for (let k = 0; k < 20; k++) { __t.sim(0.1); if (NAV_MATS.find(m => m.userData.alarm).userData.obj.visible) lit++; } return lit; }), 'the beacons blink').toBeGreaterThan(3);
   let inFrame = 0;   // the base's own gun and boat shoot them down now: seen at some moment, not at a fixed one
-  for (let k = 0; k < 22; k++) { await wp.sim(1); inFrame = Math.max(inFrame, await wp.run(() => RAID.list.filter(e => e.g.visible && (e.st === 'in' || e.st === 'orbit')).filter(e => { const v = e.g.position.clone().project(camera); return Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; }).length)); }
+  for (let k = 0; k < 22; k++) { await wp.sim(1); inFrame = Math.max(inFrame, await wp.run(() => RAID.list.filter(e => e.g.visible).filter(e => { const v = e.g.position.clone().project(camera); return Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; }).length)); }
   expect(inFrame, 'raiders in the frame').toBeGreaterThanOrEqual(1);
   expect((await wp.run(() => __t.stats())).spread).toBeGreaterThan(40);
   await wp.sim(75);

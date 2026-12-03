@@ -94,9 +94,18 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   as a defence platform's bonus to contracts). Two more defence platforms: **Patrol boats** (`boatyard`, from
   Command 2; guard 1.5 / 3 / 6, `boats` 1 / 2 / 3) and **Drone station** (`dronebay`, from Command 3; guard 2.5 /
   5 / 9, `drones` 2 / 3 / 4), both Security's. **`GUARDS`** (`js/raid.js`) shows what `boats` / `drones` say:
-  units kept by cell and number, circling their platform (a boat at r 29 in the water, a drone above), firing with
-  the turrets in a raid (`GUARDS.fire` from `RAID.volley`); a view only. A platform knocked out, being built or
-  gone has none.
+  units kept by cell and number, circling their platform (a boat at r 29 in the water, a quadcopter above), firing
+  with the turrets in a raid (`GUARDS.fire` from `RAID.volley`); a view only. A platform knocked out, being built
+  or gone has none. **A platform's units live on it** (`GUARD_HOME`: a boat on its cradle, a quadcopter on its
+  pad) and go out now and then (`GUARD_OUT` / `GUARD_REST`), at once in a raid: a boat is hoisted off its cradle,
+  swung out over the +x edge and lowered to the sea (`GUARDS.hoist`), a quadcopter goes straight up; back the same
+  way. The command platform's boat has no cradle and is always out.
+- **The base fires only at raiders in the frame** (`RAID.inFrame`): shot down beyond it, a raid was never seen.
+- **A raid outlives a pause** (the user, 2026-12-03): the raiders turn away only after `RAID_QUIET` 20 s without
+  the base being armed (on top of the 5 s hold), and `GAME.back` keeps the alert of a wave still on the screen.
+- **The stacks on a storage deck follow the store** (`stockYard`: dynamic nodes `stock`; `updatePlatform` shows as
+  many as the materials fill the capacity — an empty store, a bare yard). **A working refinery smokes** (the node
+  `chimney` at its heater's stack: `P.chimneys`).
 - **Settings in a browser** (the user, 2026-12-03, on a phone: there was no way to set anything): the ⚙ button by
   the view buttons (`body.web`: only when not in Wallpaper Engine) opens the SETTINGS card — `WEB_SET` in
   `js/ui.js`, a row a setting, a click steps it; `webSet` (`js/main.js`) applies it through the property listener
@@ -795,7 +804,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=39`.
+  (WE's CEF caches aggressively). Current: `v=40`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

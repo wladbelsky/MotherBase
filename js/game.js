@@ -64,7 +64,9 @@ const GAME = {
   },
   /* back after standing still: the gap is credited as time away is at a start, with its summary */
   back(now) {
-    const a = SIM.resume(this.S, now); this.away = a; this.sync(); this.save(now, true);
+    const a = SIM.resume(this.S, now); this.away = a;
+    if (typeof RAID !== 'undefined' && RAID.phase === 'wave') SIM.raidAlert(this.S, true);   // resume drops the alert (no alert outlives its page); a wave still on the screen keeps it
+    this.sync(); this.save(now, true);
     if (typeof UI !== 'undefined' && UI.on) UI.welcome(a);
   },
   /* events for the view and the radio feed: the last 50 kept, evN counts them all */

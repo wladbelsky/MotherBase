@@ -73,7 +73,7 @@ const MODULES = {
     const cols = [[-13, -13, 1.5, 19], [-7, -14, 1.2, 23], [-13.5, -6, 1.3, 26], [-6.5, -6.5, 1.7, 30], [-14, 5.2, 1.4, 34], [-7, 5.6, 1.1, 27]], n = lvl * 2;
     const yR = Y + 5.4, zL = i => 11 + i * 0.5;                                                  // the rack: its level, a lane per line
     for (let i = 0; i < n; i += 2) stg(() => { for (const c of [cols[i], cols[i + 1]]) column(d, c[0], Y, c[1], c[2], c[3], cols.indexOf(c) % 3 === 1 ? PAL.white : PAL.pipe); });
-    stg(() => { box(d, 8, 6, 6, PAL.steel, 8, Y + 3, -11); box(d, 8.4, 0.4, 6.4, PAL.dark, 8, Y + 6.2, -11); stack(d, 10, Y + 6.4, -11, 0.8, 9 + lvl * 3, 0); flood(8, Y + 7, -7.6); });   // the heater
+    stg(() => { box(d, 8, 6, 6, PAL.steel, 8, Y + 3, -11); box(d, 8.4, 0.4, 6.4, PAL.dark, 8, Y + 6.2, -11); stack(d, 10, Y + 6.4, -11, 0.8, 9 + lvl * 3, 0); node(g, 'chimney', 10, Y + 6.9 + 9 + lvl * 3, -11, true); flood(8, Y + 7, -7.6); });   // the heater; its stack smokes (main.js)
     stg(() => {
       vessel(d, 8, Y, 17, 1.5, 9, PAL.white, 0);
       if (lvl >= 2) {
@@ -114,12 +114,12 @@ const MODULES = {
       stg(() => tankV(d, -10, Y, -10, 6.5, 9));
       stg(() => { tankV(d, 9, Y, -10, 5.2, 8, PAL.pipe); pipeRun(d, [[-3.5, Y + 5.2, -10], [3.8, Y + 5.2, -10]], 0.25, PAL.yellow); });   // tank to tank, overhead
       stg(() => crane(g, 14.5, Y, 14.5, 20), true);
-      stg(() => { stackYard(d, -9.5, Y, 12, 2, 2, 2); box(d, 4, 2.8, 3, PAL.green, 16, Y + 1.4, 5); flood(16, Y + 4, 7); });               // the yard, the pump house
+      stg(() => { stockYard(g, -9.5, Y, 12, 2, 2, 2); box(d, 4, 2.8, 3, PAL.green, 16, Y + 1.4, 5); flood(16, Y + 4, 7); });               // the yard, the pump house
     } else {
       const small = lvl === 2, r = small ? 6.3 : 6.6, hh = small ? 11 : 16;
       for (const sz of [-1, 1]) stg(() => { for (const sx of [-1, 1]) tankV(d, sx * 10.6, Y, sz * 10.6 - (sz > 0 && small ? 3 : 0), r - (sz > 0 && small ? 1.6 : 0), hh - (sx > 0 ? 1.5 : 0), sx * sz > 0 ? PAL.white : PAL.pipe); });
       stg(() => {
-        if (small) { stackYard(d, -9, Y, 16.6, 2, 1, 2); stackYard(d, 9, Y, 16.6, 2, 1, 2); }
+        if (small) { stockYard(g, -9, Y, 16.6, 2, 1, 2); stockYard(g, 9, Y, 16.6, 2, 1, 2); }
         else for (const s of [-1, 1]) {   // catwalks between the tank tops, over the walkways
           box(d, 9, 0.25, 1.4, PAL.steel, 0, Y + hh - 1.6, s * 10.6); railing(d, [[-4.5, s * 10.6 - 0.7], [4.5, s * 10.6 - 0.7]], Y + hh - 1.5);
           box(d, 1.4, 0.25, 9, PAL.steel, s * 10.6, Y + hh - (s > 0 ? 3.1 : 1.6), 0);
@@ -288,7 +288,7 @@ const MODULES = {
   boatyard: { name: 'Patrol boats', build(g, d, lvl) {
     stg(() => { shed(d, -10.5, Y, -11, 13, 12, 6.5, PAL.pipe); box(d, 0.2, 4.6, 8, PAL.dark, -3.95, Y + 2.3, -11); });                          // the boathouse, its door to the walkway
     stg(() => crane(g, 14.5, Y, 14.5, 17 + lvl * 2, PAL.orange), true);                                                                       // the davit
-    stg(() => { for (let i = 0; i < lvl; i++) boatOnDeck(d, 10.5, Y, -15.5 + i * 5.2, i % 2 ? PAL.steel : PAL.pipe); });                        // boats ashore
+    stg(() => { for (let i = 0; i < lvl; i++) boatCradle(d, 10.5, Y, -15.5 + i * 5.2); });                                                      // the cradles (GUARD_HOME): the boats are hoisted off them
     stg(() => { block(d, -12, Y, 11.5, 9, 3.4, 7, 1, PAL.white); box(d, 9.4, 0.25, 7.4, PAL.dark, -12, Y + 3.5, 11.5);
       lattice(d, [-15, Y + 3.6, 13.5], [-15, Y + 9 + lvl * 2, 13.5], 1.6, 1.0, PAL.steel, 3 + lvl, 0.08); radar(g, -15, Y + 9.4 + lvl * 2, 13.5, 2.2 + lvl * 0.4); redLight(-15, Y + 10.6 + lvl * 2, 13.5); });   // the watch office, its radar
     stg(() => { drums(d, 5, Y, 6, 4, PAL.red); drums(d, 5, Y, 9, 4); reel(d, 8.5, Y, 6.5, 0.9); lampPost(d, 4.2, Y, 17.5, 4.6); lampPost(d, -4.2, Y, -17.5, 4.6);
@@ -298,7 +298,7 @@ const MODULES = {
   /* drone station: the control building under its dishes, launch rails with drones on them (GUARDS shows those in the air) */
   dronebay: { name: 'Drone station', build(g, d, lvl) {
     stg(() => { block(d, -11, Y, -11, 12, 5.2, 11, 2, PAL.white); box(d, 12.4, 0.3, 11.4, PAL.dark, -11, Y + 5.35, -11); radome(d, -13.5, Y + 5.5, -13, 1.9); });
-    stg(() => { for (let i = 0; i < lvl + 1; i++) droneRail(d, 11, Y, i < 3 ? -15.5 + i * 5.4 : 15.5); });                                       // the rails: a drone on each
+    stg(() => { for (let i = 0; i < lvl + 1; i++) dronePad(d, 11, Y, i < 3 ? -15.5 + i * 5.4 : 15.5); });                                        // the pads (GUARD_HOME): a quadcopter on each
     stg(() => { lattice(d, [-15, Y, 14], [-15, Y + 12 + lvl * 3, 14], 2.6, 1.4, PAL.steel, 4 + lvl, 0.1); box(d, 2.8, 0.3, 2.8, PAL.dark, -15, Y + 12 + lvl * 3, 14);
       radar(g, -15, Y + 12.5 + lvl * 3, 14, 3 + lvl * 0.6); redLight(-15, Y + 14 + lvl * 3, 14); });                                               // the control mast
     stg(() => { shed(d, -9, Y, 8, 8, 6, 4.2, PAL.olive); dishBig(g, 9, Y, 9, 2.6 + lvl * 0.3); });                                                // the workshop, the link dish

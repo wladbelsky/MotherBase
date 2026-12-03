@@ -293,6 +293,12 @@ function stackYard(p, x, y, z, nx, nz, nh) {
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) for (let h = 0, n = krandi(Math.max(1, nh - 1), nh); h < n; h++)
     container(p, x + (i - (nx - 1) / 2) * 6.5, y + h * 2.6, z + (k - (nz - 1) / 2) * 2.8, krand(-0.02, 0.02), kpick(BOX_COLS));
 }
+/* a yard whose stacks come and go with the stock (the user, 2026-12-03: a full deck over an empty store looked odd):
+   each stack is a dynamic node 'stock' on the root; main.js shows as many as the store is full */
+function stockYard(root, x, y, z, nx, nz, nh) {
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const n = node(root, 'stock', x + (i - (nx - 1) / 2) * 6.5, y, z + (k - (nz - 1) / 2) * 2.8, true);
+    for (let h = 0, m = krandi(Math.max(1, nh - 1), nh); h < m; h++) container(n, 0, h * 2.6, 0, krand(-0.02, 0.02), kpick(BOX_COLS)); }
+}
 /* A vessel lying on saddles along z (ax 2) or x */
 function vessel(p, x, y, z, r, L, c, ax) {
   const g = node(p, 'vessel', x, y, z); if (ax === 0) g.rotation.y = Math.PI / 2;
@@ -375,17 +381,13 @@ function gunTub(root, p, zc) {
   for (const s of [-1, 1]) strut(p, [x0 + w - 0.4, Y - 0.4, zc + s * 2.8], [x0 - 0.3, CELLAR_Y + 0.5, zc + s * 2.8], 0.16, PAL.leg);
   turret(root, x + 0.2, Y, zc);
 }
-/* a small craft on a cradle on deck (static): a patrol boat ashore */
-function boatOnDeck(p, x, y, z, c) {
-  for (const s of [-2.2, 1.6]) box(p, 0.4, 0.9, 2.6, PAL.steel, x + s, y + 0.45, z);
-  prism(p, [[x - 4.4, z - 1.3], [x + 2.4, z - 1.3], [x + 4.8, z], [x + 2.4, z + 1.3], [x - 4.4, z + 1.3]], y + 0.9, 1.1, c || PAL.pipe);
-  box(p, 2.4, 1.2, 1.8, PAL.white, x - 1.1, y + 2.6, z); box(p, 0.1, 0.5, 1.6, PAL.glass, x + 0.14, y + 2.8, z); box(p, 6.6, 0.14, 2.7, PAL.orange, x - 1, y + 2.03, z);
+/* a cradle on deck for a patrol boat (the boat itself is GUARDS': it is hoisted off it and set back) */
+function boatCradle(p, x, y, z) {
+  for (const s of [-3, 0, 3]) { box(p, 0.4, 0.75, 3.2, PAL.steel, x + s, y + 0.38, z); box(p, 0.5, 0.2, 0.8, PAL.yellow, x + s, y + 0.85, z + 1.5); box(p, 0.5, 0.2, 0.8, PAL.yellow, x + s, y + 0.85, z - 1.5); }
+  box(p, 7, 0.16, 0.3, PAL.dark, x, y + 0.2, z);
 }
-/* a launch rail with a drone on it (static): canted up along +x */
-function droneRail(p, x, y, z) {
-  const r = box(p, 7, 0.3, 0.9, PAL.steel, x, y + 1.5, z); r.rotation.z = 0.22; cyl(p, 0.25, 0.3, 2.3, 8, PAL.dark, x + 2.2, y + 1.15, z); cyl(p, 0.25, 0.3, 0.8, 8, PAL.dark, x - 2.6, y + 0.4, z);
-  const d = prism(p, [[2.4, 0], [-1.7, -2.6], [-1.0, 0], [-1.7, 2.6]], 0, 0.22, PAL.white); d.position.set(x - 0.4, y + 1.75, z); d.rotation.z = 0.22;
-}
+/* a landing pad for a quadcopter (the drone is GUARDS': it lifts off it and comes back down) */
+function dronePad(p, x, y, z) { box(p, 4.2, 0.14, 4.2, PAL.dark, x, y + 0.07, z); deckRing(p, x, z, 1.25, 1.5, PAL.yellow, y + 0.16, 20); crossMark(p, x, y + 0.16, z, 0.5, PAL.yellow); }
 /* a box launcher on a pedestal, canted up (static) */
 function launcher(p, x, y, z, rot) {
   cyl(p, 0.9, 1.1, 1.8, 10, PAL.steel, x, y + 0.9, z);

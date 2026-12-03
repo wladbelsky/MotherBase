@@ -9,7 +9,7 @@
    (S.raid.alert) hold new sorties for the length of the wave. Waves come RAID_NEXT seconds apart at the closest,
    however often the music stops and starts. Only the leading instance raids (a follower just sees the outcome).
    Everything is pooled: the raiders are built once in init, nothing is made per wave. */
-const RAID_FIRST = [8, 15], RAID_NEXT = [240, 480], RAID_LEN = 52, RAID_PAINT = { C: 0x3a3230, C2: 0x2b2524, T: 0xb5412d };
+const RAID_FIRST = [8, 15], RAID_NEXT = [240, 480], RAID_LEN = 52, RAID_QUIET = 20, RAID_PAINT = { C: 0x3a3230, C2: 0x2b2524, T: 0xb5412d };
 const RAIDERS = {
   boat:  { speed: 17, y: 0,  hp: 5, ring: [66, 96],  n: 6 },
   drone: { speed: 30, y: 44, hp: 2, ring: [52, 80],  n: 4 },
@@ -29,13 +29,24 @@ function raidDrone(P) {
   return modelDone(g);
 }
 const _rp = new V3(), _rq = new V3(), _rv = new V3();
-/* ===== GUARDS: the base's own patrol — boats and drones round the platforms that keep them (DEFS `boats` /
+/* ===== GUARDS: the base's own patrol — boats and quadcopters round the platforms that keep them (DEFS `boats` /
    `drones`: the command platform's one boat, the patrol-boat and the drone platforms) =====
    A view only (what they add to the defence is the module's `guard` in SIM): a unit a boat or a drone, kept by its
-   cell and number, circling its platform — a boat in the water between the platforms (r 29: clear of its own legs
-   and of the neighbours' decks), a drone above. In a raid they fire with the turrets (RAID.volley). A platform
-   knocked out, still being built or gone has none. */
-const GUARD_PAINT = { C: 0x8a9399, C2: 0xd6d9d2, T: 0xe2691c }, GUARD_R = { boat: 29, drone: 35 };
+   cell and number. On patrol it circles its platform — a boat in the water between the platforms (r 29: clear of
+   its own legs and of the neighbours' decks), a drone above. **A platform's units live on it** (GUARD_HOME: a
+   boat on its cradle, a quadcopter on its pad): they go out now and then, and at once in a raid — a boat hoisted
+   off its cradle, swung out over the edge and lowered to the sea, a drone straight up — and come back the same way.
+   The command platform's boat has no cradle and is always out. On patrol they fire with the turrets (RAID.volley).
+   A platform knocked out, still being built or gone has none. */
+const GUARD_PAINT = { C: 0x8a9399, C2: 0xd6d9d2, T: 0xe2691c }, GUARD_R = { boat: 29, drone: 35 }, GUARD_OUT = [70, 140], GUARD_REST = [30, 70];
+const GUARD_HOME = { boatyard: { boat: k => [10.5, MAIN_Y + 0.95, -15.5 + k * 5.2] }, dronebay: { drone: k => [11, MAIN_Y + 0.15, k < 3 ? -15.5 + k * 5.4 : 15.5] } };
+const BOAT_UP = [3, 5, 6], DRONE_UP = [4, 4];   // s: a boat's lift / swing out / lowering; a drone's climb / run to its circle
+function guardQuad(P) {
+  const g = new THREE.Group(), b = node(g, 'body');
+  box(b, 1.5, 0.45, 1.0, P.C, 0, 0.6, 0); box(b, 0.7, 0.26, 0.8, P.T, 0.4, 0.94, 0); box(b, 0.45, 0.4, 0.45, PAL.black, 0.55, 0.28, 0);
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { strut(b, [0, 0.65, 0], [sx * 1.45, 0.78, sz * 1.45], 0.07, P.C2); cyl(b, 0.95, 0.95, 0.05, 14, PAL.dark, sx * 1.45, 0.9, sz * 1.45); cyl(b, 0.05, 0.05, 0.6, 6, PAL.dark, sx * 0.6, 0.3, sz * 0.45); }
+  modelDone(g); g.scale.setScalar(1.7); return g;
+}
 const GUARDS = {
   list: [],
   drop(u) { u.g.removeFromParent(); disposeTree(u.g); this.list.splice(this.list.indexOf(u), 1); },
@@ -46,22 +57,63 @@ const GUARDS = {
     for (const u of this.list.slice()) if (!want.has(u.id)) this.drop(u);
     for (const [id, w] of want) {
       let u = this.list.find(u => u.id === id);
-      if (!u) { const g = w.kind === 'boat' ? raidBoat(GUARD_PAINT) : raidDrone(GUARD_PAINT); scene.add(g); u = { id, kind: w.kind, g, a: (w.P.i * 2.1 + w.P.j * 1.3 + w.k * TAU / w.n) % TAU, dir: (w.P.i + w.P.j + w.k) % 2 ? 1 : -1, foamT: 0, t: w.k * 1.7 }; this.list.push(u); }
-      u.x = w.P.group.position.x; u.z = w.P.group.position.z; u.k = w.k;
+      const h = GUARD_HOME[w.P.key] && GUARD_HOME[w.P.key][w.kind] ? GUARD_HOME[w.P.key][w.kind](w.k) : null, o = w.P.group.position;
+      if (!u) {
+        const g = w.kind === 'boat' ? raidBoat(GUARD_PAINT) : guardQuad(GUARD_PAINT); scene.add(g);
+        u = { id, kind: w.kind, g, a: (w.P.i * 2.1 + w.P.j * 1.3 + w.k * TAU / w.n) % TAU, dir: (w.P.i + w.P.j + w.k) % 2 ? 1 : -1, foamT: 0, t: 0, bob: w.k * 1.7, st: h ? 'home' : 'patrol', rest: rand(4, 25), out: rand(GUARD_OUT[0], GUARD_OUT[1]), line: null, from: new V3() };
+        if (w.kind === 'boat' && h) { u.line = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 12, 5).translate(0, 8.4, 0), M(PAL.black)); u.line.visible = false; g.add(u.line); }   // the davit's fall while it hangs
+        this.list.push(u);
+      }
+      u.x = o.x; u.z = o.z; u.k = w.k; u.home = h ? new V3(o.x + h[0], h[1], o.z + h[2]) : null;
     }
+  },
+  /* where a boat leaves its hoist: the point of its circle abreast of its cradle, off the +x edge */
+  edge(u, out) { const a = Math.atan2(u.home.z - u.z, 27); u.a0 = a; return out.set(u.x + Math.cos(a) * GUARD_R.boat, 0, u.z + Math.sin(a) * GUARD_R.boat); },
+  /* a boat on its hoist at s seconds from the cradle: up, out over the edge, down to the sea */
+  hoist(u, s) {
+    const [a, b, c] = BOAT_UP, h = u.home, e = this.edge(u, _rq), top = h.y + 4.5, g = u.g;
+    if (s < a) g.position.set(h.x, lerp(h.y, top, smoothstep(0, 1, s / a)), h.z);
+    else if (s < a + b) { const k = smoothstep(0, 1, (s - a) / b); g.position.set(lerp(h.x, e.x, k), top, lerp(h.z, e.z, k)); }
+    else { const k = smoothstep(0, 1, (s - a - b) / c); g.position.set(e.x, lerp(top, waveH(e.x, e.z) * 0.8, k), e.z); }
+    g.rotation.set(0, 0, 0); u.line.visible = s > 0.3 && g.position.y > 1.5;
   },
   update(dt) {
     if ((this.syncT = (this.syncT || 0) - dt) <= 0) { this.syncT = 0.5; this.sync(); }
+    const alert = RAID.phase === 'wave';
     for (const u of this.list) {
-      const boat = u.kind === 'boat', r = GUARD_R[u.kind] + (boat ? 0 : u.k * 2), v = boat ? 7 : 16; u.t += dt; u.a += u.dir * v / r * dt;
-      const x = u.x + Math.cos(u.a) * r, z = u.z + Math.sin(u.a) * r, g = u.g;
-      g.position.set(x, boat ? waveH(x, z) * 0.8 : 44 + u.k * 3 + 2 * Math.sin(u.t * 0.7), z); g.rotation.y = -u.a - u.dir * Math.PI / 2; if (!boat) g.rotation.z = -u.dir * 0.25;
+      const boat = u.kind === 'boat', r = GUARD_R[u.kind] + (boat ? 0 : u.k * 2), v = boat ? 7 : 16, g = u.g, alt = 44 + u.k * 3; u.t += dt; u.bob += dt;
+      if (u.st === 'home') { g.position.copy(u.home); g.rotation.set(0, 0, 0); if (u.line) u.line.visible = false; if (alert || (u.rest -= dt) <= 0) { u.st = 'up'; u.t = 0; } continue; }
+      if (u.st === 'up' || u.st === 'down') {
+        const T = boat ? BOAT_UP[0] + BOAT_UP[1] + BOAT_UP[2] : DRONE_UP[0] + DRONE_UP[1], s = u.st === 'up' ? u.t : T - u.t;
+        if (boat) this.hoist(u, clamp(s, 0, T));
+        else if (u.st === 'up') {   // straight up off the pad, then over to its circle
+          const a = Math.atan2(u.home.z - u.z, u.home.x - u.x); u.a = a;
+          if (s < DRONE_UP[0]) g.position.set(u.home.x, lerp(u.home.y, alt, smoothstep(0, 1, s / DRONE_UP[0])), u.home.z);
+          else { const k = smoothstep(0, 1, (s - DRONE_UP[0]) / DRONE_UP[1]); g.position.set(lerp(u.home.x, u.x + Math.cos(a) * r, k), alt, lerp(u.home.z, u.z + Math.sin(a) * r, k)); }
+        } else {                    // back over the pad from wherever it was, then straight down
+          if (u.t < DRONE_UP[1]) { const k = smoothstep(0, 1, u.t / DRONE_UP[1]); g.position.set(lerp(u.from.x, u.home.x, k), lerp(u.from.y, alt, k), lerp(u.from.z, u.home.z, k)); }
+          else g.position.set(u.home.x, lerp(alt, u.home.y, smoothstep(0, 1, (u.t - DRONE_UP[1]) / DRONE_UP[0])), u.home.z);
+          g.rotation.z = 0;
+        }
+        if (u.t >= T) { if (u.st === 'up') { u.st = 'patrol'; u.out = rand(GUARD_OUT[0], GUARD_OUT[1]); if (boat) u.a = u.a0; } else { u.st = 'home'; u.rest = rand(GUARD_REST[0], GUARD_REST[1]); } if (u.line) u.line.visible = false; }
+        continue;
+      }
+      // on patrol: round its platform
+      u.a += u.dir * v / r * dt; u.out -= dt;
+      const x = u.x + Math.cos(u.a) * r, z = u.z + Math.sin(u.a) * r;
+      g.position.set(x, boat ? waveH(x, z) * 0.8 : alt + 2 * Math.sin(u.bob * 0.7), z);
+      g.rotation.y += angleWrap(-u.a - u.dir * Math.PI / 2 - g.rotation.y) * Math.min(1, dt * 3); g.rotation.z = boat ? 0 : -u.dir * 0.18;
       if (boat && (u.foamT -= dt) <= 0) { u.foamT = 0.09; FX.foam.emit(x + rand(-1, 1), z + rand(-1, 1), rand(-0.3, 0.3), rand(-0.3, 0.3), rand(2, 4)); }
+      if (u.home && !alert && u.out <= 0) {   // time to come in: a boat when it is abreast of its hoist, a drone from where it is
+        if (!boat) { u.from.copy(g.position); u.st = 'down'; u.t = 0; }
+        else { this.edge(u, _rq); if (Math.abs(angleWrap(u.a - u.a0)) < 0.05) { u.st = 'down'; u.t = 0; } }
+      }
     }
   },
-  /* with the turrets, on a low beat: a burst at the nearest raider within reach */
+  /* with the turrets, on a low beat: those on patrol fire a burst at the nearest raider within reach */
   fire(live) {
     for (const u of this.list) {
+      if (u.st !== 'patrol') continue;
       let e = null, bd = 240 * 240; for (const x of live) { const d = x.g.position.distanceToSquared(u.g.position); if (d < bd) { bd = d; e = x; } } if (!e) continue;
       _rp.copy(u.g.position).setY(u.g.position.y + 1.8); _rv.copy(e.g.position).setY(e.g.position.y + 1).sub(_rp); const d = _rv.length(); _rv.multiplyScalar(1 / d); _rp.addScaledVector(_rv, 4);
       for (let n = 0; n < 2; n++) { _rq.copy(_rv).multiplyScalar(280); _rq.x += rand(-5, 5); _rq.y += rand(-3, 3); _rq.z += rand(-5, 5); FX.tracers.spawn(_rp, _rq, { life: d / 280, len: 6, w: 0.26, color: 0xffd070 }); }
@@ -87,13 +139,15 @@ const RAID = {
   veiledHeli(id) { const p = this.pend; return !!p && p.type === 'heli' && p.id === id; },
   reveal() { if (!this.pend) return; this.pend = null; GAME.sync(); },
   alive() { return this.list.filter(e => e.st === 'in' || e.st === 'orbit'); },
+  /* those the base fires at: the ones in the frame (shot down beyond it, a raid would never be seen) */
+  inFrame() { return this.alive().filter(e => { _rq.copy(e.g.position).project(camera); return Math.abs(_rq.x) < 1.02 && Math.abs(_rq.y) < 1.02; }); },
   /* ---- a wave ---- */
   start() {
     const r = GAME.cmd('raidWave', Date.now()); if (!r.ok) return;
     GAME.cmd('raidAlert', true);
     RADIO.say(`Raid alert — ${r.n} contacts inbound.` + (GAME.S.raid.mode === 'losses' ? ' Flights go out hot.' : ''));
     this.plan = r; this.pend = r.loss || null; if (this.pend) GAME.sync();   // veiled until it is seen to land
-    this.phase = 'wave'; this.t = 0; this.fired = false; this.tB = rand(16, 26); this.stats.waves++;
+    this.phase = 'wave'; this.t = 0; this.quiet = 0; this.fired = false; this.tB = rand(16, 26); this.stats.waves++;
     const near = PLATFORMS.filter(P => P.stage == null).sort((a, b) => a.group.position.distanceToSquared(CAM_TGT) - b.group.position.distanceToSquared(CAM_TGT)).slice(0, 4);
     const th = SIM.threat(GAME.S), want = k => k % 4 === 3 && th > 5 ? 'heli' : k % 3 === 2 && th > 3 ? 'drone' : 'boat', base = rand(0, TAU);
     this.list.length = 0;
@@ -128,7 +182,8 @@ const RAID = {
     this.fly(dt);
   },
   wave(dt, armed) {
-    this.t += dt; const over = this.t >= RAID_LEN || !armed, guns = this.guns().length > 0 || GUARDS.list.length > 0 || HELIS.list.some(V => V.ph === 'cap' || V.cap);
+    this.quiet = armed ? 0 : (this.quiet || 0) + dt;   // the music paused: they do not turn away at once — only after RAID_QUIET s of it (the user, 2026-12-03: a pause ended the raid)
+    this.t += dt; const over = this.t >= RAID_LEN || this.quiet > RAID_QUIET, guns = this.guns().length > 0 || GUARDS.list.length > 0 || HELIS.list.some(V => V.ph === 'cap' || V.cap);
     for (const e of this.list) {
       e.t += dt;
       if (e.st === 'in' || e.st === 'orbit' || e.st === 'out') {
@@ -194,7 +249,7 @@ const RAID = {
   guns() { const out = []; for (const P of PLATFORMS) if (!P.down && P.stage == null) for (const t of P.turrets) out.push({ P, t }); return out; },
   /* every turret that has a raider within reach lays on the nearest and fires a burst */
   volley(k) {
-    const live = this.alive(); if (!live.length) return;
+    const live = this.inFrame(); if (!live.length) return;
     this.gunships(live); GUARDS.fire(live);
     for (const { P, t } of this.guns()) {
       _rp.set(P.group.position.x + t.node.position.x, t.node.position.y + 1.4, P.group.position.z + t.node.position.z);
@@ -208,7 +263,7 @@ const RAID = {
   },
   /* a missile from a defence platform with launchers (level 2 and up) */
   salvo() {
-    const P = PLATFORMS.find(P => P.key === 'defence' && P.lvl >= 2 && !P.down && P.stage == null), live = this.alive(); if (!P || !live.length || this.missiles.length > 5) return;
+    const P = PLATFORMS.find(P => P.key === 'defence' && P.lvl >= 2 && !P.down && P.stage == null), live = this.inFrame(); if (!P || !live.length || this.missiles.length > 5) return;
     this.missile(_rp.set(P.group.position.x + 12, MAIN_Y + 5, P.group.position.z - 10), pick(live), null, false);
   },
   /* the raiders' fire at the decks: sparks, no harm */

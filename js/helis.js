@@ -315,7 +315,9 @@ const HELIS = {
     const k = h.slot % P.pads.length, p = P.pads[k];
     return { key: h.i + ',' + h.j + ':' + k, x: P.group.position.x + p.x, y: p.y, z: P.group.position.z + p.z, r: p.r };
   },
-  claim(V, pad) { if (!pad) return false; const o = this.busy.get(pad.key); if (o != null && o !== V.id) { this.want.add(pad.key); return false; } this.busy.set(pad.key, V.id); V.pad = pad; return true; },
+  /* `need` false: it has nothing to do there (ready, in the hangar), so it takes a free pad and asks nobody off a taken one —
+     two idle ones on one pad used to turn each other out every other frame (the user, 2026-12-03) */
+  claim(V, pad, need = true) { if (!pad) return false; const o = this.busy.get(pad.key); if (o != null && o !== V.id) { if (need) this.want.add(pad.key); return false; } this.busy.set(pad.key, V.id); V.pad = pad; return true; },
   free(V) { if (V.pad && this.busy.get(V.pad.key) === V.id) this.busy.delete(V.pad.key); V.pad = null; },
   /* where it leaves the screen / comes from: its own bearing, well beyond the frame */
   far(V, out) { const a = V.id * 2.399 + 0.7, D = Math.min(BOUNDS.span, VIEW_FIT) * 0.5 + ENV.viewH * 1.5; return out.set(CAM_TGT.x + Math.cos(a) * D, FLY.cruise, CAM_TGT.z + Math.sin(a) * D); },   // from where the view is: the base may be far wider than the frame
@@ -344,7 +346,7 @@ const HELIS = {
               else { V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.T = Math.max(4, h.t - FLY.descend); }
               this.path(V, V.rin, V.to); if (V.T - V.Tm < 6) this.path(V, 'direct', V.to);   // no time left for it (the page came back late): straight in
               V.rin = null; V.snap = true; this.go(V, 'inbound'); } }
-          else if (this.claim(V, pad)) { this.place(V, 'parked'); V.rot = h.st === 'unload' ? 0.5 : 0; }
+          else if (this.claim(V, pad, h.st !== 'ready')) { this.place(V, 'parked'); V.rot = h.st === 'unload' ? 0.5 : 0; }
           break;
         case 'parked':
           if (!pad) { this.free(V); this.go(V, 'away'); break; }

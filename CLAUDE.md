@@ -1027,7 +1027,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=82`.
+  (WE's CEF caches aggressively). Current: `v=83`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

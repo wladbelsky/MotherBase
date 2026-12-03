@@ -94,6 +94,18 @@ test('a reload in mid-flight: gone from the screen, then home on time', async ({
   expect(await wp.run(() => [HELIS.list[0].ph, HELIS.list[0].g.visible, GAME.S.ops.flown])).toEqual(['parked', true, 1]);
 });
 
+test('two idle helicopters of one pad: one stands on it, the other stays in the hangar, they do not take turns', async ({ wp }) => {
+  await wp.boot();
+  await wp.run(() => { const S = GAME.S; GAME.cmd('setPilot', 'off'); S.res.money = 1e7; S.res.fuel = 0; S.sell.fuel = 1e9; S.helis.push(Object.assign({}, S.helis[0], { id: 99, type: 'medium', st: 'ready', c: null, t: 0 })); S.helis[0].st = 'ready'; S.helis[0].c = null; });
+  let swaps = 0, two = 0, last = null;
+  for (let k = 0; k < 120; k++) {
+    const v = await wp.run(() => { GAME.S.res.fuel = 0; __t.sim(0.05); return HELIS.list.filter(V => V.g.visible).map(V => V.id); });
+    if (v.length > 1) two++; if (last != null && v.length && v[0] !== last) swaps++; if (v.length) last = v[0];
+  }
+  expect(await wp.run(() => GAME.S.helis.map(h => h.st))).toEqual(['ready', 'ready']);
+  expect(two).toBe(0); expect(swaps).toBe(0); expect(last).not.toBe(null);
+});
+
 test('three helicopters on two pads: never two on one, all of them fly, nothing leaks', async ({ wp }) => {
   await wp.boot();
   await wp.run(() => { const S = GAME.S; S.res.money = 1e7; S.res.mat = 1e6; S.res.fuel = 1e6; S.sell.fuel = 1e9; S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 3, job: null }); GAME.sync(); for (const t of ['heavy', 'medium', 'attack']) GAME.cmd('buyHeli', 1, 0, t); __t.sim(70); S.res.fuel = 1e6; });   // a level 3 helipad with its three bought

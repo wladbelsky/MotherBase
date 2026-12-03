@@ -24,6 +24,33 @@ const CONTRACTS = {
   combat:  { name: 'Escort',        w: 1, attack: true },
   special: { name: 'Special contract', w: 0 }           // never drawn: the chain in js/glory.js puts one on the board
 };
+/* More kinds by name (the user, 2026-12-03): the same five mechanically, each variant with its own length (`len`),
+   pay (`mul`; `ppl` for the people it brings), risk, the helicopters that may fly it (`heli`) and what the base
+   must have for it to be offered (`need`: tier = the Comms tier, else a module's level). A contract on the board
+   carries its variant's key in `var` (none: the kind's stock contract, weight VAR_STOCK). Keys are saved: append,
+   never rename. */
+const VAR_STOCK = 3, VARIANTS = {
+  parts:      { kind: 'supply',  name: 'Spare parts drop',    w: 1.5, len: 0.55, mul: 0.9 },
+  salvage:    { kind: 'supply',  name: 'Salvage lift',        w: 1,   len: 1.3,  mul: 1.5, risk: -0.04, need: { tier: 1 } },
+  heavylift:  { kind: 'supply',  name: 'Heavy lift',          w: 1,   len: 1.2,  mul: 1.9, heli: ['heavy'] },
+  steel:      { kind: 'supply',  name: 'Steel from the yard', w: 1,   len: 1.6,  mul: 1.25, need: { dock: 1 } },
+  mail:       { kind: 'cash',    name: 'Mail and stores',     w: 1.5, len: 0.5,  mul: 0.8 },
+  rotation:   { kind: 'cash',    name: 'Rig crew rotation',   w: 1.5, len: 1.1,  mul: 1.15, heli: ['medium', 'heavy'] },
+  vip:        { kind: 'cash',    name: 'VIP shuttle',         w: 1,   len: 0.7,  mul: 1.7, heli: ['light'] },
+  medevac:    { kind: 'cash',    name: 'Medevac',             w: 1,   len: 0.6,  mul: 1.5, need: { medbay: 1 } },
+  rescue:     { kind: 'cash',    name: 'Sea rescue',          w: 1,   len: 0.9,  mul: 1.8, risk: -0.07, need: { tier: 1 } },
+  castaways:  { kind: 'recruit', name: 'Castaways',           w: 1,   len: 0.7,  mul: 0.5 },
+  specialist: { kind: 'recruit', name: 'Specialist transfer', w: 1,   len: 1.2,  mul: 2.5, ppl: 0.5, need: { tier: 1 } },
+  evac:       { kind: 'recruit', name: 'Evacuation',          w: 1,   len: 1.3,  mul: 0.8, ppl: 1.8, risk: -0.05, need: { quarters: 2 } },
+  weather:    { kind: 'recon',   name: 'Weather flight',      w: 1,   len: 0.6,  mul: 0.9 },
+  pipeline:   { kind: 'recon',   name: 'Pipeline inspection', w: 1,   len: 0.9,  mul: 1.3, need: { refinery: 1 } },
+  seabed:     { kind: 'recon',   name: 'Seabed mapping',      w: 1,   len: 1.7,  mul: 1.6, need: { tier: 1 } },
+  picket:     { kind: 'combat',  name: 'Picket patrol',       w: 1.5, len: 0.6,  mul: 1.0, risk: 0.05 },
+  convoy:     { kind: 'combat',  name: 'Convoy cover',        w: 1,   len: 1.5,  mul: 1.3, risk: -0.04, need: { defence: 2 } },
+  intercept:  { kind: 'combat',  name: 'Intercept',           w: 1,   len: 0.9,  mul: 1.5, risk: -0.08, need: { tier: 2 } }
+};
+/* what a contract is called: a board entry, a helicopter's `c`, or an event with kind / var */
+function contractName(c) { const v = c.var && VARIANTS[c.var]; return v ? v.name : CONTRACTS[c.kind].name; }
 /* a helicopter is bought for a free bay of a helipad or a hangar (the command platform's own comes with the game):
    what it costs, the level its platform must have, how long it is made ready */
 const HELI_COST = { light: { money: 1200, mat: 30 }, medium: { money: 3000, mat: 60 }, heavy: { money: 12000, mat: 200 }, attack: { money: 16000, mat: 250 } };
@@ -89,13 +116,24 @@ Object.assign(SIM, {
     const kinds = Object.keys(CONTRACTS).filter(k => CONTRACTS[k].w > 0).filter(k => !CONTRACTS[k].attack || S.helis.some(h => HELI[h.type].combat));
     let r = this.random(S) * kinds.reduce((s, k) => s + CONTRACTS[k].w, 0), kind = kinds[0];
     for (const k of kinds) { if ((r -= CONTRACTS[k].w) <= 0) { kind = k; break; } }
-    const tier = this.tier(S), q = this.random(S), min = Math.round((2 + q * q * 23) * (1 + tier * 0.3)), k = 1 + tier * 0.45, c = { id: S.ops.nextId++, kind, min, fuel: Math.round(min * 1.6), chance: 0.97 - q * 0.08, reward: {}, exp: S.t + BOARD_LIFE[0] + this.random(S) * (BOARD_LIFE[1] - BOARD_LIFE[0]) };
+    const tier = this.tier(S), q = this.random(S), V = this.variant(S, kind, q * 7919 % 1), vk = V ? VARIANTS[V] : null,   // the variant off the same draw: the stream is as it was
+      min = Math.max(2, Math.round((2 + q * q * 23) * (1 + tier * 0.3) * (vk ? vk.len : 1))), k = (1 + tier * 0.45) * (vk ? vk.mul : 1), c = { id: S.ops.nextId++, kind, min, fuel: Math.round(min * 1.6), chance: 0.97 - q * 0.08, reward: {}, exp: S.t + BOARD_LIFE[0] + this.random(S) * (BOARD_LIFE[1] - BOARD_LIFE[0]) };
     if (kind === 'cash') c.reward.money = Math.round(min * 55 * k * (1 + S.ops.intel * 0.02));
     else if (kind === 'supply') c.reward.mat = Math.round(min * 3.2 * k);
     else if (kind === 'recruit') { c.reward.people = 1 + Math.floor(q * (2 + tier)); c.reward.money = Math.round(min * 12 * k); }
     else if (kind === 'recon') { c.reward.intel = 1; c.reward.money = Math.round(min * 18 * k); }
     else { c.reward.money = Math.round(min * 135 * k); c.chance = 0.86 - q * 0.14; }
+    if (vk) { c.var = V; c.chance = Math.min(0.98, c.chance + (vk.risk || 0)); if (c.reward.people && vk.ppl) c.reward.people = Math.max(1, Math.round(c.reward.people * vk.ppl)); }
     return c;
+  },
+  /* which variant of a kind comes up at u (0–1): null = the stock contract; only those the base is up to, and a
+     helicopter-bound one only when such a helicopter is owned */
+  variant(S, kind, u) {
+    const ks = Object.keys(VARIANTS).filter(v => { const V = VARIANTS[v]; if (V.kind !== kind) return false; if (V.heli && !S.helis.some(h => V.heli.includes(h.type))) return false;
+      for (const n in V.need || {}) if ((n === 'tier' ? this.tier(S) : this.level(S, n)) < V.need[n]) return false; return true; });
+    let r = u * (VAR_STOCK + ks.reduce((s, v) => s + VARIANTS[v].w, 0)) - VAR_STOCK; if (r < 0) return null;
+    for (const v of ks) if ((r -= VARIANTS[v].w) < 0) return v;
+    return null;
   },
   fillBoard(S) {
     for (let k = S.board.length - 1; k >= 0; k--) if (S.board[k].exp <= S.t) S.board.splice(k, 1);
@@ -103,7 +141,7 @@ Object.assign(SIM, {
     this.sagaOffer(S);
   },
   /* may this helicopter fly this contract? */
-  fits(h, c) { const T = HELI[h.type]; if (c.kind === 'special') return SAGA[c.leg].heli.includes(h.type); return CONTRACTS[c.kind].attack ? !!T.combat : T.combat ? c.kind === 'cash' : (c.kind !== 'recruit' || T.people > 0); },
+  fits(h, c) { const T = HELI[h.type], V = c.var && VARIANTS[c.var]; if (V && V.heli && !V.heli.includes(h.type)) return false; if (c.kind === 'special') return SAGA[c.leg].heli.includes(h.type); return CONTRACTS[c.kind].attack ? !!T.combat : T.combat ? c.kind === 'cash' : (c.kind !== 'recruit' || T.people > 0); },
   /* what a contract comes to for a helicopter: { time (s), fuel, reward, chance } — the difficulty scales the time
      and the fuel, the helicopter's type the rest */
   sortie(S, h, c) {
@@ -125,11 +163,11 @@ Object.assign(SIM, {
     const r = this.canDispatch(S, hid, cid); if (!r.ok) return r;
     const h = r.heli, s = r.sortie;
     S.res.fuel -= s.fuel; S.board.splice(S.board.indexOf(r.contract), 1);
-    h.crew = S.staff ? this.crewFor(S, h) : []; h.st = 'out'; h.t = s.time; h.c = { kind: r.contract.kind, time: s.time, reward: s.reward, ok: this.random(S) < s.chance };
+    h.crew = S.staff ? this.crewFor(S, h) : []; h.st = 'out'; h.t = s.time; h.c = { kind: r.contract.kind, time: s.time, reward: s.reward, ok: this.random(S) < s.chance }; if (r.contract.var) h.c.var = r.contract.var;
     if (h.c.kind === 'special') this.sagaOut(S, s.time);
     if (S.raid && S.raid.alert) { h.c.rush = true; this.raidFlak(S, h, ev); }   // out through the raid: quicker, and it may be hit (js/threat.js)
     this.fillBoard(S);
-    if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, crew: h.crew });
+    if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, var: h.c.var, crew: h.crew });
     return r;
   },
   setAuto(S, on) { S.ops.auto = !!on; return { ok: true }; },
@@ -147,10 +185,10 @@ Object.assign(SIM, {
     for (const x of S.helis) {
       if (x.st === 'ready') continue;
       x.t -= h; if (x.t > 1e-6) continue;
-      if (x.st === 'out') { if (S.raid && S.raid.alert && x.c.ok) this.raidFlak(S, x, ev); x.st = 'unload'; x.t = UNLOAD; ev.push({ type: 'landed', id: x.id, heli: x.type, kind: x.c.kind, ok: x.c.ok, crew: x.crew || [] }); }
+      if (x.st === 'out') { if (S.raid && S.raid.alert && x.c.ok) this.raidFlak(S, x, ev); x.st = 'unload'; x.t = UNLOAD; ev.push({ type: 'landed', id: x.id, heli: x.type, kind: x.c.kind, var: x.c.var, ok: x.c.ok, crew: x.crew || [] }); }
       else if (x.st === 'unload') {
         if (x.c.ok) this.credit(S, x.c.reward, ev); else S.ops.failed++;
-        S.ops.flown++; ev.push({ type: 'unloaded', id: x.id, heli: x.type, kind: x.c.kind, ok: x.c.ok, reward: x.c.ok ? x.c.reward : {} });
+        S.ops.flown++; ev.push({ type: 'unloaded', id: x.id, heli: x.type, kind: x.c.kind, var: x.c.var, ok: x.c.ok, reward: x.c.ok ? x.c.reward : {} });
         x.st = x.c.ok ? 'service' : 'repair'; x.t = x.c.ok ? SERVICE : Math.ceil(REPAIR * this.prog(S).time / this.best(S, 'heal', 1)); if (S.staff) this.crewBack(S, x, x.c.ok, ev); if (x.c.flak) x.hit = true; x.c = null;
       } else { x.st = 'ready'; x.t = 0; delete x.hit; this.fleetSync(S); }
     }

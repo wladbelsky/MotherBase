@@ -13,7 +13,7 @@ const RADIO = {
   list(S, ids, f) { const a = ids.map(id => this.nm(S, id)).filter(Boolean).map(f); return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; },
   /* an event as a line (null: not worth one) */
   text(S, e) {
-    const H = e.heli && HELI[e.heli].name, K = e.kind && (e.kind === 'special' ? 'special contract' : CONTRACTS[e.kind].name.toLowerCase()), lead = e.crew && e.crew.length ? this.nm(S, e.crew[0]) : null;
+    const H = e.heli && HELI[e.heli].name, K = e.kind && (e.kind === 'special' ? 'special contract' : contractName(e).toLowerCase()), lead = e.crew && e.crew.length ? this.nm(S, e.crew[0]) : null;
     const more = this.rest(S, e); if (more) return more;
     switch (e.type) {
       case 'launch': return lead ? `${lead.call} is off in the ${H} — ${K}.` : `The ${H} is off — ${K}.`;
@@ -44,6 +44,7 @@ const RADIO = {
   },
   rest(S, e) {
     switch (e.type) {
+      case 'demolished': return `${DEFS[e.key].name} dismantled` + (e.money || e.mat ? `: $${fmt(e.money)} and ${e.mat} materials back.` : '.');
       case 'sold': return `The ${HELI[e.heli].name} is sold: $${fmt(e.money)}.`;
       case 'bought': return `A new ${HELI[e.heli].name} joins the fleet.`;
       case 'flak': return `The ${HELI[e.heli].name} took fire crossing the raid — coming back damaged.`;

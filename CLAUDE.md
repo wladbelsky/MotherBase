@@ -178,7 +178,7 @@ scaffolding, welding.
 | Comms | contract tiers, the offline cap |
 | Medbay | the wounded back sooner |
 | Defence (turrets, SAM, radar) | the chance to repel a raid without losses |
-| Lighthouse | one only: the base's rating, nothing else — the money sink |
+| Lighthouse | one only: the base's rating, nothing else — the money sink. Late and kept secret until then: Command 3, 16 platforms, the third special contract done |
 | Dock | the supply ship: it calls every 15 min with the dock's materials and takes oil away at a premium |
 
 Costs grow ~×1.6 per platform; pace: the second platform in ~10 min, a "full" base in some 2–3 months of ordinary PC
@@ -371,6 +371,16 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   pad on the main deck besides (2 / 3 / 4 pads). A save from before keeps the helicopters it had. The classes
   are the keys in code and saves; the player reads their names — **Blackhawk** (light), **Puma** (medium),
   **Chinook** (heavy), **Viper** (attack): the user's, 2026-12-02.
+- **Dismantling** (the user, 2026-12-03: a way out of a base built into a corner, say eight platforms and no
+  store): `SIM.canDemolish` / `demolish` (in `CMDS`) — any platform but the command one, with no job under way,
+  no helicopter based on it, and none that would cut others off from the rest; `DEMOLISH_BACK` a quarter of what
+  its levels cost today comes back, the rest leaves the base's worth. DISMANTLE on the platform's card asks once
+  more. The XO never does it.
+- **Contracts under many names** (the user, 2026-12-03): `VARIANTS` in `js/ops.js` — the same five kinds
+  mechanically, each variant with its own length, pay, risk, helicopters (`heli`) and what the base must have
+  (`need`: the Comms tier or a module's level). A board entry carries `var` (none: the kind's stock contract);
+  `contractName(c)` is what the player reads. The variant comes off the same random draw as the contract's
+  length, so the stream is unchanged. A new variant is a row in that table (keys are saved: append only).
 - Contracts: supply (materials), charter (money), crew pickup (people), survey (intel: charters pay more), escort
   (money, attack helicopters only — offered once one is based). `SIM.sortie(S, h, c)` is the only place a contract is
   turned into numbers for a helicopter. Rewards grow with the Comms tier.
@@ -494,8 +504,10 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **Its skins** (`LOOKS.frame`, the slot `frame` in `S.look`): hull / shade / frame / glow over `FRAME_PAL`
   (`buildFrame(pal)`; a change builds the model again). **Kept out of sight until the machine is home** (the user:
   no spoilers): `lookState` answers `hidden`, the PAINT card has no IRON FRAME tab before that.
-- **Kept as a surprise** (the user, 2026-12-03): a module marked `secret` in `DEFS` (the bay) is left off the BUILD
-  list until what it asks for stands (`secretKey` in `js/ui.js`); the FLIGHTS card says nothing of the special
+- **Kept as a surprise** (the user, 2026-12-03): a module marked `secret` in `DEFS` (the bay, the lighthouse) is left off the BUILD
+  list until what it asks for stands — a `need` may name `saga: n` (so many special contracts done: the bay asks for
+  the first, Cold Trail; the lighthouse for the third, Broken Tow, with Command 3 and 16 platforms, so nobody sinks
+  an early game into it) (`secretKey` in `js/ui.js`); the FLIGHTS card says nothing of the special
   contracts before the first one (Cold Trail) is on the board, and never names a secret module a later one waits
   for. The rules in `SIM` are unchanged: it is the interface that keeps quiet.
 - Not done: the machine does not leave its row, cross to another, or fight away from its stand; no arrival by barge.
@@ -719,7 +731,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=31`.
+  (WE's CEF caches aggressively). Current: `v=32`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

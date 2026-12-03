@@ -12,7 +12,7 @@
    takes the lead when the heartbeat is LOCK_STALE ms old (the leader's monitor went away). No storage events are
    relied on: both sides poll on the beat. */
 const SAVE_EVERY = 15, LOCK_BEAT = 1000, LOCK_STALE = 6000, LOCK_KEY = 'mb.lock', CMD_KEY = 'mb.cmd', PROP_KEY = 'mb.prop.';
-const CMDS = ['build', 'upgrade', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'setLook', 'buyLook', 'setRaids', 'setRaidMax', 'raidWave', 'raidAlert'];
+const CMDS = ['build', 'upgrade', 'demolish', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'setLook', 'buyLook', 'setRaids', 'setRaidMax', 'raidWave', 'raidAlert'];
 const GAME = {
   S: null, on: false, saveT: SAVE_EVERY, away: null, recovered: false, events: [], evN: 0,
   store: null, id: '', leader: true, beatAt: 0, seq: 0,

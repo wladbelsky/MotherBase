@@ -44,7 +44,10 @@ test('kept as a surprise: the bay is not on the build list, nor the first specia
   expect(await list()).not.toContain('Iron Frame bay'); let t = await ops(); expect(t).not.toContain('★'); expect(t).not.toContain('Cold Trail');
   // what the bay asks for stands: it is offered like any other module
   await wp.run(() => { const S = GAME.S; SIM.at(S, 0, 0).lvl = 3; SIM.at(S, -1, 0).lvl = 2; });
-  expect(await list()).toContain('Iron Frame bay');
+  expect(await list(), 'and the first special contract done').not.toContain('Iron Frame bay');
+  await wp.run(() => { GAME.S.saga.step = 1; }); expect(await list()).toContain('Iron Frame bay'); expect(await list(), 'the lighthouse comes later still').not.toContain('Lighthouse');
+  await wp.run(() => { const S = GAME.S; S.saga.step = 3; for (let k = 0; k < 14; k++) S.cells.push({ i: 5 + k, j: 9, key: 'rig', lvl: 1, job: null }); }); expect(await list()).toContain('Lighthouse');
+  await wp.run(() => { const S = GAME.S; S.cells = S.cells.filter(c => c.j !== 9); S.saga.step = 0; });
   // the first special contract: seen only once it is on the board; from then on the chain says what the next one waits for
   await wp.run(() => { const S = GAME.S; S.board.push({ id: S.ops.nextId++, kind: 'special', leg: 0, min: 45, fuel: 70, chance: 0.9, reward: { money: 15000, saga: 0 }, exp: 1e15 }); });
   expect(await ops()).toContain('★ ' + 'Cold Trail');

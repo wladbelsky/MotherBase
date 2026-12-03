@@ -149,6 +149,15 @@ for (const [name, q] of [['model-front', 'f=idle&ft=0&az=40'], ['model-back', 'f
     fs.writeFileSync(`test-results/frame-${name}.jpg`, Buffer.from(await page.evaluate(() => { showFrame(); return renderer.domElement.toDataURL('image/jpeg', 0.9).split(',')[1]; }), 'base64'));
   });
 
+// the cards: DISMANTLE asked once more; the contract board under its many names
+test('cards scrap', async ({ wp }) => {
+  await wp.boot({ query: '?hour=15' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'comms', lvl: 2, job: null }, { i: 0, j: 1, key: 'quarters', lvl: 2, job: null }, { i: -1, j: 0, key: 'medbay', lvl: 1, job: null }); S.board = []; for (let k = 0; k < 40 && S.board.length < 6; k++) { const c = SIM.offer(S); if (c.var && !S.board.some(x => x.var === c.var)) S.board.push(c); } GAME.sync(); CFG.hudHide = 0; });
+  await wp.sim(1); fs.mkdirSync('test-results', { recursive: true });
+  await wp.run(() => UI.open({ type: 'ops' }, 0, 0)); await wp.snap('test-results/card-contracts.jpg');
+  await wp.run(() => UI.open({ type: 'platform', i: 0, j: 1 }, 500, 200)); await wp.page.click('#card [data-act="scrap"]'); await wp.snap('test-results/card-dismantle.jpg');
+});
+
 // a supply run's container: over the deck that takes it, set down, the hop home, landed
 for (const store of [true, false]) test('sling ' + (store ? 'store' : 'command'), async ({ wp }) => {
   await wp.boot({ query: '?hour=15&az=205&zoom=230' });

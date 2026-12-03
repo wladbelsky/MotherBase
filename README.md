@@ -14,7 +14,7 @@ It is a piece of entertainment in the style of a video game, not a model of anyt
 ## What there is
 - **A base that grows.** Fourteen kinds of platform (rig, refinery, tanks, helipad, hangar, quarters, workshop,
   comms, medbay, defence, dock, lighthouse, the command platform and one more), three levels each, built stage by stage in scaffolding. Up to 80
-  platforms; the view can be moved and zoomed once the base outgrows the screen.
+  platforms (one that turned out a mistake can be dismantled); the view can be moved and zoomed once the base outgrows the screen.
 - **Helicopters and contracts.** Four types, bought for the bays of helipads and hangars; they fly supply runs,
   charters, crew pickups, surveys and escorts, and are paid when they have unloaded.
 - **People.** Recruits with names join six departments; a department's level pays a bonus and opens the third level

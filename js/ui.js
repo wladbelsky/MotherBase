@@ -16,7 +16,7 @@ const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier 
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
 /* a surprise kept back: a module marked secret is not on the list of things to build until what it asks for stands */
 function secretKey(S, k) { return !!DEFS[k].secret && !SIM.count(S, k) && SIM.missing(S, k, 1).length > 0; }
-function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
+function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : m.what === 'saga' ? `the special contract ${SAGA[m.need - 1].name}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
 
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
@@ -221,6 +221,9 @@ const UI = {
           (r.why === 'need' ? `<div class="note">${needText(r.miss)}</div>` : '');
       } else h += '<div class="note">Top level</div>';
       h += fleetHtml(S, cell, c.sure);
+      if (!d.unique && !cell.job) { const r = SIM.canDemolish(S, c.i, c.j);   // taking a platform down: asked once more
+        h += r.ok ? `<div class="sub">${c.scrap ? 'TAKE IT DOWN?' : 'PLATFORM'}<button class="mini${c.scrap ? ' on' : ''}" data-act="scrap">${c.scrap ? `YES · +$${fmt(r.back.money)} · ${r.back.mat} mat` : 'DISMANTLE'}</button>${c.scrap ? '<button class="mini" data-act="keep">NO</button>' : ''}</div>`
+          : `<div class="note">Cannot be dismantled: ${r.why === 'helis' ? 'helicopters are based here — sell them first' : r.why === 'cut' ? 'other platforms hang on it' : WHY[r.why] || 'not now'}.</div>`; }
       if (cell.key === 'command') { const R = SIM.rank(S); h += `<div class="sub">BASE RATING <b class="gold">${fmt(R.pts)}</b> — ${R.name.toUpperCase()}</div>` + (R.next ? `<div class="note">${R.next.name} at ${fmt(R.next.at)}</div>` : ''); }
       if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>` + raidHtml(S);
     } else if (c.type === 'market') {
@@ -232,13 +235,13 @@ const UI = {
     } else if (c.type === 'ops') {
       const O = S.ops, ST = Object.assign({}, HELI_ST, { service: 'refuelling' });
       h = head('FLIGHT OPERATIONS', `${O.flown} flown` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
-      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${ST[x.st]}${x.c ? ' — ' + CONTRACTS[x.c.kind].name.toLowerCase() : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
+      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? 'special contract' : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
       h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
       for (const k of S.board) {
         const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)), x = hs[0], s = x && SIM.sortie(S, x, k), ok = x && S.res.fuel >= s.fuel, can = S.helis.some(x => SIM.fits(x, k));
         const rw = r => Object.keys(r).map(q => q === 'saga' ? (SAGA[r[q]].frame ? 'the Iron Frame' : SAGA[r[q]].look ? LOOKS[SAGA[r[q]].look[0]][SAGA[r[q]].look[1]].name + ' paint' : 'a lead') : q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
-        h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}><b${k.kind === 'special' ? ' class="gold"' : ''}>${k.kind === 'special' ? '★ ' + SAGA[k.leg].name : CONTRACTS[k.kind].name}</b>` +
-          `<span class="what">${x ? `${HELI[x.type].name} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli.map(t => HELI[t].name).join(' or ') : HELI.attack.name)}</span>` +
+        h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}><b${k.kind === 'special' ? ' class="gold"' : ''}>${k.kind === 'special' ? '★ ' + SAGA[k.leg].name : contractName(k)}</b>` +
+          `<span class="what">${x ? `${HELI[x.type].name} · ${fmtTime(s.time)} · ${Math.round(s.chance * 100)} %` : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli : k.var && VARIANTS[k.var] && VARIANTS[k.var].heli || ['attack']).map(t => HELI[t].name).join(' or ')}</span>` +
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
       }
       h += '</div>';
@@ -299,6 +302,8 @@ const UI = {
     else if (d.act === 'look') { GAME.cmd(SIM.lookState(GAME.S, d.slot, d.id).open ? 'setLook' : 'buyLook', d.slot, d.id); this.draw(); }
     else if (d.act === 'sell') { if (c.sure === +d.id) { GAME.cmd('sellHeli', +d.id); c.sure = 0; } else c.sure = +d.id; this.draw(); }
     else if (d.act === 'heli') { GAME.cmd('buyHeli', c.i, c.j, d.type); this.draw(); }
+    else if (d.act === 'scrap') { if (c.scrap) { GAME.cmd('demolish', c.i, c.j); this.close(); } else { c.scrap = true; this.draw(); } }
+    else if (d.act === 'keep') { c.scrap = false; this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }
     else if (d.act === 'raids') { GAME.cmd('setRaids', RAID_MODES[(RAID_MODES.indexOf(GAME.S.raid.mode) + 1) % RAID_MODES.length]); this.draw(); }
     else if (d.act === 'raidmax') { GAME.cmd('setRaidMax', (GAME.S.raid.max + 1) % (RAID_MAX + 1)); this.draw(); }

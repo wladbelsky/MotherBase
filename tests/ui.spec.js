@@ -22,7 +22,7 @@ test('BUILD shows ghost sites; a site opens the list of modules; a click on one 
   await click(wp, 1, 0);
   let card = await wp.run(() => ({ shown: !document.getElementById('card').hidden, rows: [...document.querySelectorAll('#card .row')].map(r => [r.querySelector('b').textContent, r.disabled, r.className.replace('row', '').trim()]) }));
   expect(card.shown).toBe(true);
-  expect(card.rows.length, 'every module but Command and the secret one').toBe(12); expect(card.rows.some(r => /Iron Frame/.test(r[0]))).toBe(false);
+  expect(card.rows.length, 'every module but Command and the two kept secret').toBe(11); expect(card.rows.some(r => /Iron Frame|Lighthouse/.test(r[0]))).toBe(false);
   expect(card.rows.find(r => r[0] === 'Drilling rig')).toEqual(['Drilling rig', true, 'poor']);
   expect(card.rows.find(r => r[0] === 'Refinery')).toEqual(['Refinery', true, 'locked']);
   expect(await wp.run(() => document.querySelector('#card .row.locked .what').textContent)).toContain('Needs');
@@ -252,4 +252,20 @@ test('a helipad\'s card: its helicopters and what can be bought for a free bay; 
   // the command platform's own is listed, nothing to buy there
   await click(wp, 0, 0);
   expect(await wp.run(() => [document.getElementById('card').innerText.replace(/\s+/g, ' ').includes('HELICOPTERS 1 / 1 Blackhawk light'), document.querySelectorAll('#card [data-act="heli"]').length, document.querySelectorAll('#card [data-act="sell"]').length])).toEqual([true, 0, 0]);
+});
+
+test('DISMANTLE on a platform card asks once more, then the platform is gone and part of its price is back', async ({ wp }) => {
+  await wp.boot();
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'rig', lvl: 1, job: null }, { i: 2, j: 0, key: 'quarters', lvl: 1, job: null }); GAME.sync(); });
+  await wp.sim(0.3);
+  const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
+  await wp.run(() => UI.open({ type: 'platform', i: 0, j: 0 })); expect(await txt(), 'not the command platform').not.toContain('DISMANTLE');
+  await wp.run(() => UI.open({ type: 'platform', i: 1, j: 0 })); expect(await txt()).toContain('other platforms hang on it');
+  await wp.run(() => UI.open({ type: 'platform', i: 2, j: 0 })); expect(await txt()).toContain('DISMANTLE');
+  const before = await wp.run(() => ({ n: PLATFORMS.length, money: GAME.S.res.money }));
+  await wp.page.click('#card [data-act="scrap"]'); expect(await txt()).toContain('TAKE IT DOWN?'); expect(await wp.run(() => GAME.S.cells.length)).toBe(3);
+  await wp.page.click('#card [data-act="keep"]'); expect(await txt()).not.toContain('TAKE IT DOWN?');
+  await wp.page.click('#card [data-act="scrap"]'); await wp.page.click('#card [data-act="scrap"]'); await wp.sim(0.3);
+  const after = await wp.run(() => ({ n: PLATFORMS.length, money: GAME.S.res.money, cells: GAME.S.cells.map(c => c.key), card: !document.getElementById('card').hidden, radio: document.getElementById('radio').innerText }));
+  expect(after.n).toBe(before.n - 1); expect(after.cells).toEqual(['command', 'rig']); expect(after.money).toBeGreaterThan(before.money); expect(after.card).toBe(false);
 });

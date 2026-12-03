@@ -30,6 +30,7 @@ const REFINE = 2;                     // oil per unit of fuel
    bays (how many helicopters it can base: they are bought, js/ops.js), staff (people housed), and numbers the later stages read
    (speed / discount, offline hours, tier, heal, guard).
    need: what must stand first — { platforms, <module key>: level }. */
+const DEMOLISH_BACK = 0.25;   // of a dismantled platform's levels, at today's prices
 const DEFS = {
   command:  { name: 'Command', unique: true,
     money: [0, 5000, 90000], mat: [0, 200, 1400], time: [0, 1500, 14400],
@@ -48,11 +49,13 @@ const DEFS = {
   medbay:   { name: 'Medbay', money: [800, 6400, 42000], mat: [50, 230, 820], time: [300, 2200, 12000], heal: [1.5, 2.5, 4], need: [{ quarters: 1 }, null, null] },
   defence:  { name: 'Defence', money: [1500, 12000, 75000], mat: [120, 520, 1600], time: [420, 3100, 16000], guard: [1, 2.5, 5], need: [{ command: 2 }, null, null] },
   dock:     { name: 'Dock', money: [1100, 8800, 58000], mat: [70, 310, 1050], time: [360, 2700, 14400], pier: true, mat_in: [4, 10, 24], hold: [150, 400, 1000], need: [{ storage: 1 }, null, null] },
-  /* the lighthouse: a monument, one only, it gives nothing but rating (glory, js/glory.js) */
-  beacon:   { name: 'Lighthouse', max: 1, money: [40000, 260000, 1400000], mat: [600, 2000, 5000], time: [7200, 43200, 259200], glory: [120, 300, 700], need: [{ command: 2 }, { command: 3 }, null] },
+  /* the lighthouse: a monument, one only, it gives nothing but rating (glory, js/glory.js). A late thing, kept out of
+     sight until then (`secret`, the user 2026-12-03: nobody should sink an early game into it): a full command
+     platform, a grown base and the third special contract done (`saga`: so many of the chain) */
+  beacon:   { name: 'Lighthouse', secret: true, max: 1, money: [40000, 260000, 1400000], mat: [600, 2000, 5000], time: [7200, 43200, 259200], glory: [120, 300, 700], need: [{ command: 3, platforms: 16, saga: 3 }, { platforms: 28 }, { platforms: 40 }] },
   /* the Iron Frame's bay: one only; it keeps its +z side to the sea as a dock does (the machine stands there). `frame`:
      what the machine adds to the base's defence once it has been brought home (js/glory.js) */
-  framebay: { name: 'Iron Frame bay', secret: true, max: 1, pier: true, money: [150000, 950000, 5000000], mat: [2500, 5000, 9000], time: [28800, 172800, 864000], frame: [6, 9, 13], need: [{ command: 3, workshop: 2 }, null, null] }
+  framebay: { name: 'Iron Frame bay', secret: true, max: 1, pier: true, money: [150000, 950000, 5000000], mat: [2500, 5000, 9000], time: [28800, 172800, 864000], frame: [6, 9, 13], need: [{ command: 3, workshop: 2, saga: 1 }, null, null] }
 };
 /* a platform's base under any module: dearer with every platform standing — steeply for the first EARLY of them,
    then gently, so a base can go on growing for months (the limit is 80: js/main.js lets the camera roam) */
@@ -135,6 +138,7 @@ const SIM = {
     const need = DEFS[key].need && DEFS[key].need[lvl - 1], out = [];
     if (need) for (const k in need) {
       if (k === 'platforms') { const v = this.need(S, need[k]); if (S.cells.filter(c => c.lvl > 0).length < v) out.push({ what: 'platforms', need: v }); }
+      else if (k === 'saga') { if (!S.saga || S.saga.step < need[k]) out.push({ what: 'saga', need: need[k] }); }   // so many special contracts done
       else if (this.level(S, k) < need[k]) out.push({ what: k, need: need[k] });
     }
     if (lvl === 3 && S.staff) { const d = DEPT_I[DEPT_OF[key]], v = this.need(S, DEPT_GATE); if (this.deptLevel(S, d) < v) out.push({ what: 'dept', d, need: v }); }   // a third level: its department
@@ -161,6 +165,28 @@ const SIM = {
     this.pay(S, r.cost);
     S.cells.push({ i, j, key, lvl: 0, job: { to: 1, left: r.time, total: r.time } });
     return r;
+  },
+  /* a platform taken down (the user, 2026-12-03: a base built into a corner — eight platforms and no store — must
+     have a way out): any but the command platform, with no job under way and no helicopter based on it, and never
+     one whose going would cut others off from the rest. DEMOLISH_BACK of what its levels cost today comes back. */
+  canDemolish(S, i, j) {
+    const c = this.at(S, i, j); if (!c) return { ok: false, why: 'empty' };
+    if (DEFS[c.key].unique) return { ok: false, why: 'own' };
+    if (c.job) return { ok: false, why: 'busy' };
+    if (S.helis && S.helis.some(h => h.i === i && h.j === j)) return { ok: false, why: 'helis' };
+    const rest = S.cells.filter(x => x !== c), root = rest.find(x => DEFS[x.key].unique) || rest[0], seen = new Set(), q = root ? [root] : []; if (root) seen.add(root);
+    while (q.length) { const a = q.pop(); for (const x of rest) if (!seen.has(x) && Math.abs(x.i - a.i) + Math.abs(x.j - a.j) === 1) { seen.add(x); q.push(x); } }
+    if (seen.size < rest.length) return { ok: false, why: 'cut' };
+    let money = 0, mat = 0; for (let l = 1; l <= c.lvl; l++) { const k = this.cost(S, c.key, l, false); money += k.money; mat += k.mat; }
+    return { ok: true, cell: c, spent: { money, mat }, back: { money: Math.round(money * DEMOLISH_BACK), mat: Math.round(mat * DEMOLISH_BACK) } };
+  },
+  demolish(S, i, j, ev) {
+    const r = this.canDemolish(S, i, j); if (!r.ok) return r;
+    S.cells.splice(S.cells.indexOf(r.cell), 1);
+    S.res.money += r.back.money; S.res.mat = Math.max(S.res.mat, Math.min(this.cap(S).mat, S.res.mat + r.back.mat));
+    S.stats.spent = Math.max(0, S.stats.spent - r.spent.money - r.spent.mat * PRICE.mat);   // it no longer counts in the base's worth
+    if (ev) ev.push({ type: 'demolished', i, j, key: r.cell.key, money: r.back.money, mat: r.back.mat });
+    return { ok: true, back: r.back };
   },
   canUpgrade(S, i, j) {
     const c = this.at(S, i, j); if (!c) return { ok: false, why: 'empty' };

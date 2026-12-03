@@ -66,7 +66,9 @@ Progress is written every 15 s and when the wallpaper is paused or closed (time 
 credited like time away), to two slots in turn, with daily and
 weekly snapshots. **A local project and its Workshop copy have separate storage in Wallpaper Engine** — and so does
 every browser: progress does not move between them by itself. Clearing Wallpaper Engine's web cache deletes it.
-Several monitors show one game: one instance runs it, the others follow.
+**Several displays.** Each display's wallpaper keeps its own save, and nothing is synchronised between them. For
+one base over several displays use Wallpaper Engine's **stretch** layout (one picture across them) or **clone**
+(the same picture on each); a wallpaper set per display is a separate base per display.
 
 **Rebasing a helicopter.** On its platform's card an idle helicopter has **MOVE**: pick a platform with a free bay
 and it flies over.

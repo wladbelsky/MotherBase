@@ -213,12 +213,6 @@
 				"type": "bool",
 				"value": true
 			},
-			"spike": {
-				"order": 90,
-				"text": "Save code test (stage 1 spike)",
-				"type": "bool",
-				"value": false
-			},
 			"savecode": {
 				"order": 91,
 				"text": "Save code (paste one here to import it)",

@@ -42,7 +42,7 @@ const WEB_SET = [
    first and asked about on the wallpaper (UI.ask) before it replaces the game; GAME.importCode keeps a snapshot. */
 const SAVEIO = {
   pend: null, input: null,
-  why(e) { return { format: 'That is not a save code.', checksum: 'The save code is damaged: its checksum does not match.', state: 'The save code holds a game this version cannot run.', follower: 'Another screen runs the game: import it there.' }[e] || 'The save could not be imported.'; },
+  why(e) { return { format: 'That is not a save code.', checksum: 'The save code is damaged: its checksum does not match.', state: 'The save code holds a game this version cannot run.'}[e] || 'The save could not be imported.'; },
   name() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `motherbase-save-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`; },
   download() { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([GAME.exportCode()], { type: 'text/plain' })); a.href = url; a.download = this.name(); a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); RADIO.say(`Save exported to ${a.download}.`); return a.download; },
   async copy() { const s = GAME.exportCode(); let ok = false;
@@ -59,7 +59,7 @@ const SAVEIO = {
   },
   /* the "Save code" property of Wallpaper Engine: a code not seen before is offered (UI.update calls take once the interface is up) */
   prop(v) { this.pend = String(v == null ? '' : v); },
-  take() { const code = (this.pend || '').replace(/\s+/g, ''); this.pend = null; if (!code || !GAME.leader) return;   // a screen that only follows leaves it to the one that runs the game (every screen is sent the property)
+  take() { const code = (this.pend || '').replace(/\s+/g, ''); this.pend = null; if (!code) return;
     const key = code.length + ':' + code.slice(-8); let was = null; try { was = localStorage.getItem('mb.prop.savecode'); } catch (e) { /* asked again */ }
     if (was === key) return; try { localStorage.setItem('mb.prop.savecode', key); } catch (e) { /* asked again next time */ } this.offerAny(code); },
   /* ---- by QR code (the user, 2026-12-03: handy for a phone; in Wallpaper Engine a picture can be handed in) ----
@@ -104,7 +104,7 @@ const SAVEIO = {
   },
   pickImage() { if (!this.imgIn) { const i = this.imgIn = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.id = 'saveQr'; i.style.display = 'none'; i.onchange = () => { const f = i.files && i.files[0]; if (f) createImageBitmap(f).then(b => this.fromImage(b), () => RADIO.say('That picture could not be opened.')); }; document.body.appendChild(i); } this.imgIn.value = ''; this.imgIn.click(); },
   /* Wallpaper Engine's "Save QR image" property: a picture picked there is read once (the leading screen only) */
-  qrProp(path) { path = String(path || ''); if (!path || !GAME.leader) return; let was = null; try { was = localStorage.getItem('mb.prop.saveqr'); } catch (e) { /* read again */ } if (was === path) return; try { localStorage.setItem('mb.prop.saveqr', path); } catch (e) { /* read again next time */ }
+  qrProp(path) { path = String(path || ''); if (!path) return; let was = null; try { was = localStorage.getItem('mb.prop.saveqr'); } catch (e) { /* read again */ } if (was === path) return; try { localStorage.setItem('mb.prop.saveqr', path); } catch (e) { /* read again next time */ }
     const im = new Image(); im.onload = () => this.fromImage(im); im.onerror = () => RADIO.say('The QR picture could not be opened.'); im.src = /^(file|https?|data|blob):/.test(path) ? path : 'file:///' + path.replace(/\\/g, '/'); }
 };
 const SELL_WAIT = 10;   // s after the last click before a new "kept in stock" is put to the game (stepping 50 → 25 goes through 0: nothing is sold on the way — the user, 2026-12-03)
@@ -197,7 +197,7 @@ const UI = {
     e.querySelector('[data-a=y]').onclick = () => { e.hidden = true; fn(); }; e.querySelector('[data-a=n]').onclick = () => { e.hidden = true; };
   },
   /* the WE property "Reset progress" switched on: nothing is reset without this click */
-  askReset() { this.ask('<b>RESET ALL PROGRESS?</b><span>The base starts again from one platform. A snapshot of this game is kept.</span>', 'RESET', () => { this.close(); this.setMode(null); RADIO.say(GAME.reset() === 'done' ? 'Progress reset — a new base.' : 'Reset sent to the display that runs the game.'); }); },
+  askReset() { this.ask('<b>RESET ALL PROGRESS?</b><span>The base starts again from one platform. A snapshot of this game is kept.</span>', 'RESET', () => { this.close(); this.setMode(null); GAME.reset(); RADIO.say('Progress reset — a new base.'); }); },
   /* "while you were away": what the time away brought, shown once on return (a click or AWAY_SHOW s put it away) */
   welcome(a) {
     if (!a || a.credited < AWAY_MIN) return;
@@ -229,16 +229,37 @@ const UI = {
     if (this.mode === 'build') for (const g of this.ghosts) g.material.opacity = 0.4 + 0.2 * Math.sin(T * 3);
     if ((this.t -= dt) <= 0) { this.t = 0.25; this.refresh(); }
   },
+  /* Markup put into an element by changing what differs, node by node, instead of writing it all anew (the user,
+     2026-12-03: buttons and list rows blinked under the pointer — a card with a running number in it was written
+     again several times a second, and a new element is not hovered until the pointer moves). An element that stays
+     the same kind in the same place is kept: its hover, its scroll. */
+  morph(root, html) { const t = document.createElement('template'); t.innerHTML = html; this.alike(root, t.content); },
+  alike(a, b) {
+    let x = a.firstChild, y = b.firstChild;
+    while (y) {
+      const next = y.nextSibling;
+      if (x && x.nodeType === y.nodeType && x.nodeName === y.nodeName) {
+        if (x.nodeType === 1) {
+          for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+          for (const at of y.attributes) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+          this.alike(x, y);
+        } else if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue;
+        x = x.nextSibling;
+      } else a.insertBefore(y, x);
+      y = next;
+    }
+    while (x) { const n = x.nextSibling; a.removeChild(x); x = n; }
+  },
   refresh() {
     const S = GAME.S, r = S.res, cap = SIM.cap(S), rt = SIM.rates(S), jobs = S.cells.filter(c => c.job).length;
     const cell = (k, label, val, sub) => `<div class="res" data-res="${k}"><span class="lbl">${label}</span><b>${val}</b><i>${sub}</i></div>`;
-    this.el.bar.innerHTML = cell('money', 'FUNDS', '$' + fmt(r.money), '') + cell('oil', 'OIL', fmt(r.oil), `/ ${fmt(cap.oil)} · +${rt.oil >= 100 ? fmt(rt.oil) : +rt.oil.toFixed(1)}/min`) +
+    this.morph(this.el.bar, cell('money', 'FUNDS', '$' + fmt(r.money), '') + cell('oil', 'OIL', fmt(r.oil), `/ ${fmt(cap.oil)} · +${rt.oil >= 100 ? fmt(rt.oil) : +rt.oil.toFixed(1)}/min`) +
       cell('fuel', 'FUEL', fmt(r.fuel), `/ ${fmt(cap.fuel)}` + (rt.refine ? ` · +${fmt(rt.refine / REFINE)}/min` : '')) +
       cell('mat', 'MATERIALS', fmt(r.mat), `/ ${fmt(cap.mat)}` + (rt.mat ? ` · +${rt.mat}/min` : ' · buy')) +
       cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} building` : '')) +
       cell('crew', 'CREW', `${S.people.n}`, `/ ${SIM.staffCap(S)}` + (S.people.reserve ? ` · ${S.people.reserve} waiting` : '')) +
       cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready` + (SIM.allBays(S) > S.helis.length ? ` · ${SIM.allBays(S) - S.helis.length} free` : '')) +
-      (S.raid.alert || RAID.phase === 'wave' ? '<div class="res alert"><b>RAID</b></div>' : '');   // for as long as the raid is on the screen, not only while the sirens sound
+      (S.raid.alert || RAID.phase === 'wave' ? '<div class="res alert"><b>RAID</b></div>' : ''));   // for as long as the raid is on the screen, not only while the sirens sound
     this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops'); this.el.crew.classList.toggle('on', !!this.card && this.card.type === 'crew'); this.el.paint.classList.toggle('on', !!this.card && this.card.type === 'paint');
     this.el.build.classList.toggle('on', this.mode === 'build'); this.roam(); document.body.classList.toggle('web', !CFG.we);   // the settings button: in a browser only
     // something affordable to build: a mark on the button
@@ -464,7 +485,7 @@ const UI = {
       }
     }
     e.classList.toggle('wide', c.type === 'paint');
-    if (this.cardHtml !== h) { const was = e.offsetHeight; this.cardHtml = h; e.innerHTML = h;   // compared with what was last put in, not with the DOM's own spelling of it (disabled → disabled="": a card with a greyed button was written again four times a second and blinked under the pointer)
+    if (this.cardHtml !== h) { const was = e.offsetHeight; this.cardHtml = h; this.morph(e, h);   // compared with what was last put in, not with the DOM's own spelling of it (disabled → disabled="": a card with a greyed button was written again four times a second and blinked under the pointer)
       if (shrink) { const R = this.room(); e.style.maxHeight = ''; if (e.offsetHeight > R.h - R.top - R.up && (c.fits = (c.fits || 0) + 1) < 14 && shrink()) return this.draw(); c.fits = 0; }   // as long as the card has room for, between the bar and the buttons: a step shorter until it fits
       this.fit(); if (c.again || e.offsetHeight !== was) { c.again = false; this.place(c.px || 0, c.py || 0); } }   // c.again: the window changed (a phone turned) — its height's cap and its place are taken again   // its buttons are pressed through the card itself (UI.press)
   },

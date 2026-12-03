@@ -32,13 +32,12 @@ test('a click lands even when the bar or the card was drawn again between press 
   expect(await wp.run(() => GAME.S.res.mat)).toBe(mat + 20);
 });
 
-test('RESET asked on a monitor that only follows reaches the one that leads; nothing is claimed that did not happen', async ({ wp }) => {
+test('RESET resets here and says so', async ({ wp }) => {
   await wp.boot();
-  const r = await wp.run(() => { const S = GAME.S; S.cells.push({ i: 1, j: 0, key: 'rig', lvl: 1, job: null }); GAME.sync(); GAME.leader = false; const q0 = RADIO.q.length;
+  const r = await wp.run(() => { const S = GAME.S; S.cells.push({ i: 1, j: 0, key: 'rig', lvl: 1, job: null }); GAME.sync(); const q0 = RADIO.q.length;
     UI.askReset(); document.querySelector('#ask [data-a=y]').click();
-    return { cells: GAME.S.cells.length, said: RADIO.q.slice(q0).join('|'), cmd: localStorage.getItem('mb.cmd') }; });
-  expect(r.cells, 'not reset here').toBe(2); expect(r.said).not.toContain('Progress reset'); expect(r.cmd).toContain('reset');
-  expect(await wp.run(() => { GAME.leader = true; GAME.beat(Date.now() + 2000); return GAME.S.cells.length; }), 'the leader carries it out').toBe(1);
+    return { cells: GAME.S.cells.length, said: RADIO.q.slice(q0).join('|') }; });
+  expect(r.cells).toBe(1); expect(r.said).toContain('Progress reset');
 });
 
 test('two helicopters with loads never hover over the same cargo deck at once', async ({ wp }) => {
@@ -305,7 +304,7 @@ test('in a browser the page is installable as an app: a manifest, icons, a servi
   expect(m).toEqual({ name: 'Motherbase', start: './', scope: './', display: 'standalone', icons: [[true, true, '192x192'], [true, true, '512x512']], sw: true, on: true, vp: true });
   await page.click('#view [data-v="set"]');
   expect(await wp.run(() => { const b = document.querySelector('#card [data-act="install"]'); return b ? b.disabled : null; }), 'the row is there; the browser has not handed the question over').toBe(true);
-  expect(await wp.run(() => { let asked = 0; APP.ask = { prompt() { asked++; } }; UI.draw(); const b = document.querySelector('#card [data-act="install"]'); UI.act({ act: 'install' }); return [b.disabled, asked, APP.ask]; })).toEqual([false, 1, null]);
+  expect(await wp.run(() => { let asked = 0; APP.ask = { prompt() { asked++; } }; UI.draw(); const was = document.querySelector('#card [data-act="install"]').disabled; UI.act({ act: 'install' }); return [was, asked, APP.ask]; })).toEqual([false, 1, null]);
 });
 test('no manifest and no service worker inside Wallpaper Engine', async ({ wp }) => {
   await wp.boot({ query: '?app=1' });
@@ -446,10 +445,9 @@ test('MOVE on a platform card lists where the helicopter can go; it lifts, flies
   expect(seen.filter((p, i) => i || p !== 'parked')).toEqual(['spool', 'lift', 'hop', 'descend', 'parked']); expect(end.pad).toBe('1,0:0'); expect(end.x - x0, 'a platform over').toBeGreaterThan(50); expect(maxY).toBeGreaterThan(40);
   await wp.sim(30); expect(await wp.run(() => GAME.S.helis[0].st)).toBe('ready');
 });
-test('review 4: a way home picked for a sortie never shown is not the next sortie\'s; the save code of the property is left to the leading screen; a stock mark is its own game\'s', async ({ wp }) => {
+test('review 4: a way home picked for a sortie never shown is not the next sortie\'s; a stock mark is its own game\'s', async ({ wp }) => {
   await wp.boot(); await wp.sim(0.3);
   expect(await wp.run(() => { const V = HELIS.list[0]; V.rin = 'bridges'; __t.sim(0.2); return V.rin; }), 'at home: forgotten').toBe(null);
-  expect(await wp.run(() => { const code = GAME.exportCode(); GAME.leader = false; SAVEIO.prop(code); SAVEIO.take(); const a = [localStorage.getItem('mb.prop.savecode'), document.getElementById('ask').hidden]; GAME.leader = true; return a; })).toEqual([null, true]);
   expect(await wp.run(() => { UI.sellPend.fuel = { v: 0, t: 5, game: GAME.S.created - 1 }; __t.sim(6); return [GAME.S.sell.fuel, Object.keys(UI.sellPend).length]; })).toEqual([0.5, 0]);
   expect(await wp.run(() => { UI.sellPend.fuel = { v: 0.25, t: 9, game: GAME.S.created }; dispatchEvent(new Event('pagehide')); return [GAME.S.sell.fuel, Object.keys(UI.sellPend).length]; }), 'the page going: put to the game now').toEqual([0.25, 0]);
 });
@@ -596,4 +594,11 @@ test('a derrick\'s hoist works: the block rides down and up under the crown on t
   expect(r.keys).toEqual(['command', 'rig']); expect(r.hi).toBeGreaterThan(5); expect(r.lo - r.hi, 'a stroke of some metres').toBeGreaterThan(6);
   expect(r.max, 'up to the top of its stroke').toBeGreaterThan(-r.hi - 0.6); expect(r.min, 'down to the drill floor').toBeLessThan(-r.lo + 0.6); expect(r.min).toBeGreaterThanOrEqual(-r.lo - 0.01); expect(r.gap, 'the line ends at the block').toBeLessThan(0.01); expect(r.still).toBe(true);
   expect(r.up, 'hauled up slowly').toBeLessThan(1.5); expect(r.dn, 'it drops: far faster down than up').toBeGreaterThan(r.up * 6);
+});
+
+test('perfReport measures the running wallpaper: frames, their times, what was drawn', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.page.evaluate(async () => { const p = perfReport(1.2); for (let i = 0; i < 12; i++) { frame(performance.now()); await new Promise(f => setTimeout(f, 60)); } return p; });
+  expect(r.frames).toBeGreaterThan(5); expect(r.frameMs).toBeGreaterThan(0); expect(r.simMs).not.toBeNull(); expect(r.drawCalls).toBeGreaterThan(0); expect(r.platforms).toBe(1);
+  expect(await wp.run(() => [PERF.recs.length, typeof perfFlags({})]), 'the record is dropped when done').toEqual([0, 'string']);
 });

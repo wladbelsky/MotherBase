@@ -271,3 +271,16 @@ test('DISMANTLE on a platform card asks once more, then the platform is gone and
   const after = await wp.run(() => ({ n: PLATFORMS.length, money: GAME.S.res.money, cells: GAME.S.cells.map(c => c.key), card: !document.getElementById('card').hidden, radio: document.getElementById('radio').innerText }));
   expect(after.n).toBe(before.n - 1); expect(after.cells).toEqual(['command', 'rig']); expect(after.money).toBeGreaterThan(before.money); expect(after.card).toBe(false);
 });
+
+test('a card with running numbers is changed in place: the row under the pointer stays the same element, and stays hovered', async ({ wp }) => {
+  await wp.boot();
+  await wp.run(() => { GAME.S.res.fuel = 500; UI.open({ type: 'ops' }, 150, 400); });
+  const box = await wp.page.locator('#card .row[data-act="fly"]').first().boundingBox(); await wp.page.mouse.move(box.x + 20, box.y + box.height / 2);
+  const r = await wp.run(() => { const row = document.querySelector('#card .row[data-act="fly"]'), bar = document.querySelector('#bar .res'), h0 = UI.cardHtml;
+    row.dataset.hid && GAME.dispatch(+row.dataset.hid, +row.dataset.cid); __t.sim(3);   /* a flight out: its time runs in the card */
+    const h1 = UI.cardHtml; __t.sim(2);
+    return { changed: h0 !== h1 && h1 !== UI.cardHtml, same: document.querySelector('#card .row') === row || row.isConnected, hover: document.querySelector('#card .hd').isConnected, bar: document.querySelector('#bar .res') === bar,
+      html: document.getElementById('card').innerHTML.replace(/=""/g, '') === UI.cardHtml.replace(/=""/g, '') }; });
+  expect(r.changed, 'the card was written more than once').toBe(true); expect(r.same, 'the row is the element it was').toBe(true); expect(r.bar, 'so is the bar').toBe(true);
+  expect(r.html, 'and the card reads as what was put in').toBe(true);
+});

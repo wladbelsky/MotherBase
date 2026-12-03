@@ -51,9 +51,8 @@ window.wallpaperPropertyListener = {
     if (has('audiosensitivity')) CFG.sens = p.audiosensitivity.value;
     if (has('interface')) { CFG.hud = p.interface.value; applyHud(); }
     if (has('resetprogress')) resetProp(p.resetprogress.value);
-    if (has('savecode')) { SPIKE.code(p.savecode.value); if (!web) SAVEIO.prop(p.savecode.value); }   // a save code pasted into the property: offered on the wallpaper (js/ui.js SAVEIO)
+    if (has('savecode') && !web) SAVEIO.prop(p.savecode.value);   // a save code pasted into the property: offered on the wallpaper (js/ui.js SAVEIO)
     if (has('saveqr') && !web) SAVEIO.qrPend = p.saveqr.value;   // a picture of a save's QR code picked in the property (js/ui.js SAVEIO)
-    if (has('spike')) SPIKE.show(p.spike.value);
     applySettings();
   },
   applyGeneralProperties(p) { if (p.fps !== undefined) fpsLimit = p.fps; },
@@ -105,7 +104,7 @@ function applySettings() {
 function init() {
   const canvas = document.getElementById('c');
   // WebGPU where the browser has it, WebGL 2 otherwise (or with ?gl=webgl2): the same node materials either way
-  renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: QS.get('gl') === 'webgl2' });
+  renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: QS.get('gl') === 'webgl2', trackTimestamp: GPU.timing });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // hex colours as they are (see core.js)
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -148,7 +147,20 @@ function init() {
     console.error('renderer could not start', e); const s = document.querySelector('#splash .s'); if (s) s.textContent = 'NO WEBGPU / WEBGL 2 — CANNOT RENDER';
   });
 }
-const GPU = { webgpu: false };   // the backend WebGPURenderer ended up with (set once renderer.init() is done)
+// perfReport() state and the flags kept in localStorage (see perfReport, below frame())
+const PERF = { recs: [],
+  flags: (() => { try { return JSON.parse(localStorage.getItem('mb.perf') || '{}') || {}; } catch (e) { return {}; } })(),
+  sample(ms, sim, draw) {   // into every report running (each perfReport() call has its own record)
+    for (const r of this.recs) {
+      if (r.last) r.frame.push(ms - r.last); r.last = ms;
+      r.sim.push(sim); r.draw.push(draw); r.calls.push(renderer.info.render.drawCalls); r.tris.push(renderer.info.render.triangles);
+      if (GPU.timing) { r.gpu.push(GPU.ms.render); r.comp.push(GPU.ms.compute); }
+    }
+  }
+};
+const GPU = { webgpu: false,   // the backend WebGPURenderer ended up with (set once renderer.init() is done)
+  // ?gputime=1 (debug): GPU time of the last frame's render / compute passes in ms, measured twice a second (GPU.ms)
+  timing: QS.get('gputime') === '1' || PERF.flags.gputime === true, ms: { render: 0, compute: 0 }, tsT: 0 };
 /* Shader warm-up: compileAsync instead of compiling everything on the first render. compile() only walks visible
    objects: everything hidden is shown during its synchronous part. */
 let shadersAll = false;
@@ -478,9 +490,48 @@ function frame(ms) {
   // simulate the real elapsed time in sub-steps of at most 50 ms: low FPS limits don't slow the world down
   const el = clamp((ms - lastMs) / 1000, 0, 0.25); lastMs = ms;
   const n = Math.max(1, Math.ceil(el / 0.05)), dt = el / n;
+  const t0 = PERF.recs.length ? performance.now() : 0;
   for (let i = 0; i < n * TIME_SCALE; i++) step(dt);
+  const t1 = t0 && performance.now();
   if (CFG.shadows) fitShadow();
   renderFrame();
+  if (t0) PERF.sample(ms, t1 - t0, performance.now() - t1);
+  if (GPU.timing && ms - GPU.tsT > 500) {
+    GPU.tsT = ms;
+    renderer.resolveTimestampsAsync(THREE.TimestampQuery.RENDER).then(v => { GPU.ms.render = v; });
+    renderer.resolveTimestampsAsync(THREE.TimestampQuery.COMPUTE).then(v => { GPU.ms.compute = v; });
+  }
+}
+/* ---- performance report on a real GPU (as in the sibling wallpapers). In Wallpaper Engine: Settings → General →
+   "CEF devtools port" (e.g. 8080), open http://localhost:8080 in Chrome, pick the wallpaper, then in its console:
+     perfFlags({ gputime: true })   — once: GPU timing (WebGPU timestamp queries), needs a reload (F5 in the devtools)
+     perfReport(60)                 — measures 60 s and logs a summary (frame times; CPU: the simulation's steps and the
+                                      frame's drawing; GPU; draw calls, triangles; what stands and flies)
+     perfFlags({})                  — back to normal
+   The flags live in localStorage (WE passes no URL parameters); ?gputime=1 does the same in a browser. ---- */
+function perfFlags(f) { try { localStorage.setItem('mb.perf', JSON.stringify(f || {})); } catch (e) { return 'localStorage unavailable'; } return 'saved — reload to apply: ' + JSON.stringify(f || {}); }
+function perfReport(sec = 30) {
+  const r = { frame: [], sim: [], draw: [], gpu: [], comp: [], calls: [], tris: [], last: 0, T0: T, t0: performance.now() }; PERF.recs.push(r);
+  console.log(`perfReport: measuring ${sec} s…`);
+  return new Promise(res => setTimeout(() => {
+    PERF.recs.splice(PERF.recs.indexOf(r), 1);
+    const avg = a => a.length ? +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2) : null;
+    const p95 = a => a.length ? +[...a].sort((x, y) => x - y)[Math.floor(a.length * 0.95)].toFixed(2) : null;
+    const top = a => a.length ? +a.reduce((x, y) => Math.max(x, y), 0).toFixed(1) : null;
+    const out = {
+      backend: GPU.webgpu ? 'WebGPU' : 'WebGL 2', bloom: CFG.bloom, shadows: CFG.shadows, fpsLimit, size: `${renderer.domElement.width}x${renderer.domElement.height}`,
+      night: +ENV.night.toFixed(2), weather: WEATHER.kind, raid: RAID.phase, platforms: PLATFORMS.length, helis: HELIS.list.length, zoom: +VIEW.k.toFixed(2), frames: r.sim.length,
+      // simulated seconds per real second: 1 at any frame rate (below 1 only when frames take over 0.25 s, or paused)
+      simRate: +((T - r.T0) / Math.max(1e-3, (performance.now() - r.t0) / 1000)).toFixed(3), fps: r.frame.length ? +(1000 / avg(r.frame)).toFixed(1) : 0,
+      frameMs: avg(r.frame), frameMsP95: p95(r.frame), frameMsMax: top(r.frame),
+      hitches: r.frame.filter(t => t > 33.4).length,   // frames longer than two vsyncs: visible stutter
+      simMs: avg(r.sim), simMsP95: p95(r.sim), simMsMax: top(r.sim), drawMs: avg(r.draw), drawMsP95: p95(r.draw), drawMsMax: top(r.draw),
+      gpuMs: GPU.timing ? avg(r.gpu) : 'perfFlags({ gputime: true }) + reload', gpuComputeMs: GPU.timing ? avg(r.comp) : null,
+      drawCalls: avg(r.calls), triangles: avg(r.tris),
+      programs: renderer.info.memory.programs, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures
+    };
+    console.log('perfReport ' + JSON.stringify(out)); res(out);
+  }, sec * 1000));
 }
 /* The sun's shadow camera covers just the visible sea: the light-space bounds of the screen corners at sea level and
    at the height of the tallest structure. Follows zoom, window size and the turning camera. */

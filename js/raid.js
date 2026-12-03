@@ -7,7 +7,7 @@
    off: they are shot down or turn away. A breach: one of them (it cannot be killed before) puts a missile into what
    SIM says was hit — until that lands the loss is veiled (RAID.veiled: the module does not smoke yet). The sirens
    (S.raid.alert) hold new sorties for the length of the wave. Waves come RAID_NEXT seconds apart at the closest,
-   however often the music stops and starts. Only the leading instance raids (a follower just sees the outcome).
+   however often the music stops and starts.
    Everything is pooled: the raiders are built once in init, nothing is made per wave. */
 /* RAID_MANY: raiders on the screen for each the game counts; RAID_SELF: a raid by itself (a browser's AUTO RAIDS): s to the first, between two, the length of one */
 const RAID_FIRST = [8, 15], RAID_NEXT = [240, 480], RAID_LEN = 52, RAID_QUIET = 20, RAID_MANY = 2, RAID_SELF = { first: [8, 25], calm: [150, 420], on: [70, 160] }, RAID_PAINT = { C: 0x3a3230, C2: 0x2b2524, T: 0xb5412d };
@@ -176,7 +176,7 @@ const RAID = {
     }
     this.on = true; AUD.listeners.push((b, k) => this.onBeat(b, k));
   },
-  ready() { return this.on && GAME.leader && GAME.S.raid.mode !== 'off'; },
+  ready() { return this.on && GAME.S.raid.mode !== 'off'; },
   /* raids by themselves (a browser's AUTO RAIDS switch: no music needed): armed for a while, calm for a while, at random */
   self: false, selfT: -1, selfOn: false,
   setSelf(on) { this.self = !!on; this.selfOn = false; this.selfT = on ? rand(RAID_SELF.first[0], RAID_SELF.first[1]) : -1; },

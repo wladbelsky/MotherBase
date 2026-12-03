@@ -14,7 +14,7 @@ Original work in the base-management genre. No names, logos, characters, rank na
 games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
 Status: **all eleven stages done (the plan is finished) — the scene, the models, the economy's core, saving, building, helicopters and contracts,
-the people, time away, the autopilot, several monitors, music and raids, the paint shop, the supply ship, the properties and the README.** The game can be played, or left to play itself
+the people, time away, the autopilot, music and raids, the paint shop, the supply ship, the properties and the README.** The game can be played, or left to play itself
 (`autopilot: full`): platforms go up, helicopters fly contracts, recruits join the six departments, the radio feed
 tells what goes on, a summary greets whoever comes back, music brings raids, colour schemes and camouflage are unlocked and worn, a supply ship calls at the dock. The endgame comes next.
 
@@ -23,8 +23,8 @@ tells what goes on, a summary greets whoever comes back, music brings raids, col
 Commits and pushes only when asked. Update the status here when a stage is finished.
 
 1. **Scene**: water, one platform, camera (static / orbit / drift), day and night — done. The spike in Wallpaper
-   Engine (does the clipboard work, how long may a text property be: see "Save and backup") is built (`js/spike.js`,
-   properties `spike` / `savecode`) but **not yet run in WE by the user**; remove it once answered.
+   Engine (does the clipboard work, how long may a text property be) **was run by the user (2026-12-03) and removed**:
+   both ways of copying work there, and the `savecode` text property takes 8000 characters whole.
 2. **Platform kit and module models**: the kit (`js/platform.js`), 11 modules × 3 levels (`js/modules.js`), the grid,
    gangways, the camera framing the base, `showroom.html` — done.
    Weather (asked for early by the user, done with stage 2): `js/weather.js` — off / auto / clear / overcast / rain /
@@ -38,9 +38,9 @@ Commits and pushes only when asked. Update the status here when a stage is finis
    flights), the FLIGHTS card.
 6. **Personnel**: departments, the name generator, the roster, the radio feed — done: `js/staff.js` (in `SIM`),
    `js/radio.js`, the CREW card.
-7. **Offline catch-up, autopilot, the multi-monitor lock** — done: the "while you were away" summary (`UI.welcome`),
-   `js/xo.js` (in `SIM`: modes and the executive officer), the leader lock and the followers' commands in `GAME`.
-   **Not yet seen in Wallpaper Engine**: whether its per-monitor instances really share one `localStorage`.
+7. **Offline catch-up, autopilot** — done: the "while you were away" summary (`UI.welcome`), `js/xo.js` (in `SIM`:
+   modes and the executive officer). The multi-monitor lock built here **was taken out** (the user, 2026-12-03:
+   Wallpaper Engine gives every display its own storage, so there was nothing to share — see "Several displays").
 8. **Music**: alert, raids, losses within the daily budget, rewards — done: `js/audio.js`, `js/threat.js` (in `SIM`),
    `js/raid.js` (the view). **Not heard with real music yet** (only the synthetic beat), nor seen in WE.
 9. **Cosmetics**: unlockable camouflage for everything (platforms, helicopters) and colour schemes chosen from a list
@@ -61,7 +61,12 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 - time the wallpaper stood still (WE paused, the PC asleep, a hidden tab) is credited as time away: `GAME.step` sees
   `now − lastSeen` over `STALL` 1.5 s (a throttled window's frames, seconds apart, lost the time between them) and calls `GAME.back` (`SIM.resume`, the summary);
 - a game just made (a first start, a reset) takes every WE property (`GAME.applyProps(true)`), whatever `mb.prop.*`
-  remembers; RESET on a follower is sent to the leader (`@reset` in `mb.cmd`) and says so;
+  remembers;
+- **markup is changed in place, never written anew** (`UI.morph` → `alike`, the card and the bar; the user,
+  2026-12-03: buttons and rows blinked under the pointer in Wallpaper Engine — a card with a running number was
+  rewritten several times a second, and a new element is not hovered until the pointer moves). An element of the
+  same kind in the same place is kept, with its hover and scroll; a test holding an element of the card across a
+  redraw now holds the live one;
 - **clicks are taken on the container** (`UI.press`: the same `data-*` under the pointer at mouse down and at mouse
   up), because the bar is drawn again four times a second and a card whenever its text changes — an element pressed
   may be gone before the button comes up. **A new clickable thing in the bar or a card is an element with `data-act`
@@ -191,11 +196,10 @@ resize re-clamps the zoom; a stock mark still waiting belongs to its game and is
 **After the plan — what is still open** (none of it is a stage; do it when the user asks):
 - the Save card's other half — snapshots listed and restored. **Export / import is there** (the user, 2026-12-03;
   `SAVEIO` in `js/ui.js`, the SAVE card: from the SETTINGS card in a browser, from the command platform's card
-  anywhere): in a browser a file down and up and the clipboard both ways; in Wallpaper Engine COPY (the clipboard,
-  **not known to work there**) and the text property `savecode` — a code pasted into it is offered on the wallpaper
+  anywhere): in a browser a file down and up and the clipboard both ways; in Wallpaper Engine COPY (the clipboard:
+  **works there**, the user, 2026-12-03) and the text property `savecode` (8000 characters came through whole) — a code pasted into it is offered on the wallpaper
   once (`mb.prop.savecode` remembers it). Every import is looked at (`SAVE.importCode`), asked about (`UI.ask`)
-  and keeps a snapshot. The stage 1 spike (`js/spike.js`) still waits for the user's run in WE: how long a text
-  property may be decides whether a big base's code (some kilobytes) gets through. **By QR code** (the user,
+  and keeps a snapshot. **By QR code** (the user,
   2026-12-03): SHOW AS A QR CODE draws the game's address with the save in its `#save=` fragment as the short code
   `MB3.<digits>` — the deflated JSON and its checksum's four bytes as decimal digits (`QR.digits`: seven bytes are
   seventeen digits), the address in the code's byte mode and the digits in its **numeric mode**, which holds them
@@ -208,8 +212,10 @@ resize re-clamps the zoom; a stock mark still waiting belongs to its game and is
   edit it): our own maker had the alignment patterns in the wrong places from version 7 up and no phone read its
   codes, while our own reader shared the mistake (the user, 2026-12-03). The tests now hold our reader's layout to
   the library's, module for module. **A phone's built-in scanner reads the new codes** (the user, 2026-12-03, the demo base's: version 20);
-- everything about Wallpaper Engine itself is unverified: shared storage between monitors, mouse drags, a real GPU
-  with a large base, real music;
+- **Seen working in Wallpaper Engine by the user (2026-12-03)**: the save over a restart, the pause, dragging and the
+  view buttons, music and raids, every property, the interface's fade, the picture on a real GPU, the GIF preview,
+  the QR code, copying a save code and pasting one into the property. Not seen there: a card too tall for the screen
+  (the pages), a large base's frame times — `perfReport()` (js/main.js) is there to measure them;
 - balance is by eye throughout (prices, thresholds, the ship, the rating, the Iron Frame);
 - left out on purpose: the tempo speeding the sea, the tutorial hints of the first ten minutes, an arrival of the
   Iron Frame by barge, the machine leaving its row;
@@ -414,10 +420,12 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   loaded.
 - **Export / import** as a code (base64 + checksum). In a browser: download / upload a file. WE has no keyboard, so
   import goes through a text property ("save code" + a confirming click in the scene) and export to the clipboard.
-  **Risk, unverified**: whether the clipboard works in WE's CEF and how long a text property may be — the stage 1
-  spike; the fallback is reading a local file through `window.wallpaperRequestRegisteredFile`.
-- **Several monitors**: WE may run an instance per monitor over one `localStorage`. A leader lock (a heartbeat key):
-  one instance simulates and writes, the others only show the state (the `storage` event).
+  Both work in WE's CEF (the user, 2026-12-03); reading a local file through
+  `window.wallpaperRequestRegisteredFile` was the fallback and is not needed.
+- **Several displays**: Wallpaper Engine gives each display's wallpaper its own storage, so a wallpaper set per
+  display is a separate base per display. Nothing is synchronised. **One base over several displays: only the
+  engine's stretch (one picture across them) or clone (the same picture on each) layout** — say so wherever
+  displays are mentioned (the README does).
 - A local project and its Workshop copy have separate storage: progress moves only through export (in the README).
 - Resetting progress: a property + a confirmation in the scene, a snapshot taken first.
 
@@ -431,7 +439,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   × `LIGHT_K`**, `PCFShadowMap`, bloom + `rolloff()` in a `RenderPipeline` (`PIPE`).
 - **1 unit = 1 m**, y = 0 the sea. CarrierWallpaper's world is ~2.5× smaller: its wave table is stretched by `WAVE_S`
   (k / S, amplitude × S: the same slopes, so the same shading).
-- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → glory → save → game → helis → ship → frame → iron → paint → audio → raid → radio → qr → ui → spike → main`.
+- Load order: `core → models → effects → weather → platform → modules → sim → ops → staff → xo → threat → looks → glory → save → game → helis → ship → frame → iron → paint → audio → raid → radio → qr → ui → main`.
 
 | File | Contents |
 |---|---|
@@ -448,8 +456,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/threat.js` | **raids as the game counts them, part of `SIM`** (pure): `RAID_MODES`, `RAID_DAY`, `RAID_SHARE`, `REPAIR_K`, `HELI_PRICE`; `SIM.raidInit`, `setRaids`, `raidMax`, `raidAlert`, `threat` / `defence` / `repelChance`, `raidBudget`, **`raidWave`** (a wave decided), `raidLoss`, `repairCost` / `canRepair` / `repair`, `fixStep` (damage control), `MIGRATE[4]` |
 | `js/looks.js` | **looks, part of `SIM`** (pure): `LOOK_SLOTS` (base, heli, camo, camoH), `LOOKS` (every scheme: how it opens, its colours; every camouflage: its pattern and tones), `camoTones`, `LOOK_NEED`; `SIM.lookInit`, `lookStat`, `lookState`, `lookPrice`, `setLook`, `buyLook`, `grantLook`, `MIGRATE[5]` |
 | `js/glory.js` | **the long game, part of `SIM`** (pure): `RATING`, `RANKS`, `SAGA` (the special contracts), `SAGA_WAIT`, `SAGA_RETRY`; `SIM.ratingParts` / `rating` / `rank`, `sagaInit`, `sagaMissing`, `sagaOffer`, `sagaOut`, `sagaDone`, `MIGRATE[6]` |
-| `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `peek` (the newest slot, read without touching anything), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
-| `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, **`cmd(fn, …args)`** (every action of the player: a SIM action by name, `CMDS`), `prop` (a WE property applied when it changes), the instances' lock (`claim`, `beat`, `follow`, `post`, `leave`; `leader`, `id`), `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
+| `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
+| `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, **`cmd(fn, …args)`** (every action of the player: a SIM action by name, `CMDS`), `prop` (a WE property applied when it changes), `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
 | `js/helis.js` | the models: `HELI_PAINT`, the parts (`hLoft` a body lofted through stations with glazing set in, `hLoftAt`, `hSkin`, `hSlab`, `hFin`, `hTube`, `hWheel`, `hRotor`, `hTailRotor`), `heliLight` / `heliMedium` / `heliHeavy` / `heliAttack`, `buildHeli(type)` (dynamic nodes `rotor` → `blades` / `disc`, `trotor`; the heavy one has `rotor2` → `blades2` / `disc2` and no tail rotor), `FLY` (the flight's timings), `HELIS`: a view per helicopter in the state (`sync`), `padOf` / `claim` / `free` (one helicopter a pad), the phases in `update` (away → spool → lift → depart → away → inbound → descend → parked; `cap`: an attack helicopter over the base during a raid), the slung container and the people getting off (`cargoOn` / `cargoDown` / `unload`) |
 | `js/ship.js` | `SHIPS`: the supply ship of each dock (`supplyShip` the model, `SHIP_FLY`), following `SIM.shipAt`: the run in, alongside with its load going ashore, the run out; `berth`, `far`, `sync`, `update` |
 | `js/paint.js` | `PAINT`: the look the state asks for put on the scene — `PAL0`, `PAINT_ROLES`, `roles` (fills `PAINT_OF`), `heliPaint`, `sync(look)` (called first thing in `GAME.sync`) |
@@ -459,8 +467,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market, flight operations, the crew: departments and the roster in pages), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
 | `js/qrcode.js` | vendored: Kazuhiko Arase's qrcode-generator 1.4.4 (MIT), the global `qrcode`; loaded just before `js/qr.js`; never edit it |
 | `js/qr.js` | `QR`: `make` (the library, level L; byte and numeric segments), `digits` / `bytes` (bytes as decimal digits and back), and our own reader of a square-on picture of such a code (`read`: no error correction; `layout`, `align`, `path`, `order`) |
-| `js/spike.js` | the stage 1 save-code spike (temporary) |
-| `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`; the view: `VIEW`, `viewPlace`, `viewPan`, `viewZoom`, `viewHome`, `viewKeep`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
+| `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`; the view: `VIEW`, `viewPlace`, `viewPan`, `viewZoom`, `viewHome`, `viewKeep`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame`, `PERF` / `perfFlags` / `perfReport` (frame times on a real GPU, as in the sibling wallpapers) |
 | `js/iron.js` | `IRON`: the Iron Frame at the base — `bay`, `here`, `make` / `drop` (a skin: the model again), `plan` (the cells of a walk: walk / vault / duck), `go(dir, from)`, `onBeat` (a missile from the pod), `splash`, `update`; `IRON_OFF`, `IRON_REACH`, `IRON_REST`, `IRON_ARM` |
 | `js/frame.js` | **the Iron Frame's model and moves** (the game and the showroom): `buildFrame` (a tree of joints), `FRAME.pose(F, kind, t)` — idle, walk, duck, vault, strike; `FRAME_SEA`, `FRAME_DIM`, `FRAME_MOVES` |
 | `js/showroom.js`, `showroom.html` | one model on a plain background: buttons for module, level, helicopter (`?h=heavy`), view, night, `spin`; `SHOW.info` |
@@ -745,8 +752,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   the game runs the same); `resetprogress` — a box that, **when it goes from off to on while the wallpaper runs**
   (`resetProp`: the last value is kept in `mb.prop.resetprogress`; WE sends every property at each start), puts a
   question on the wallpaper (`UI.ask`, `#ask`: shown whatever `interface` says); RESET there calls `GAME.reset`
-  (a snapshot first). Still to come with the Save card: listing and restoring snapshots, export / import (waiting
-  for the stage 1 spike in WE).
+  (a snapshot first). Still to come with the Save card: listing and restoring snapshots.
 - **The long run** (`tests/soak.spec.js`, ~40 min of the scene: every kind of thing at once, music on, weather
   turning, paint changed, cards opened): geometries, textures, scene objects, light materials, the shared
   vertex-colour materials and DOM nodes are counted after 10 minutes and again after 40 and must not have grown (but for the helicopters' slung containers, made once each: three objects a helicopter of slack).
@@ -852,7 +858,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   autopilot's), `?raids=`, `?demo=124`.
 - Left out for now: the tempo speeding the sea.
 
-### Time away, the autopilot, several monitors (stage 7)
+### Time away, the autopilot (stage 7)
 - **Back after a while**: `GAME.away` (what `SIM.resume` returned) is summed up by `UI.welcome` in the `#away` panel
   when at least `AWAY_MIN` 600 s were credited — money earned, stock changes, jobs finished, helicopters home,
   recruits, and whether the cap cut it. It stays outside the interface's fade and is put away by a click or
@@ -869,16 +875,11 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   platform limit is near. It saves up for the best unless something nearly as good (60 %) can be paid for now, buys
   the materials it is short of at the market price, and only ever calls `SIM.build` / `upgrade` / `buy`: the same
   prices, requirements and department gates as the player. An order is the event `ordered { act, key, i, j, lvl }`.
-- **Several instances over one storage** (WE runs one per monitor): the **leader** holds `mb.lock { id, t }` (a
-  heartbeat every `LOCK_BEAT` 1 s of real time), owns the state and writes the save. A **follower** loads the
-  leader's save (`SAVE.peek`) whenever its `seq` moves, runs the same `SIM` on its copy in between so its picture
-  keeps moving, never writes a slot, and sends its own clicks as `{ fn, args }` into `mb.cmd`; the leader carries out
-  those that are in `CMDS`. A heartbeat `LOCK_STALE` 6 s old → a follower takes the lead from the last save; a leader
-  leaving (`pagehide`) removes the lock. Both sides poll on the beat (no storage events relied on). Restore, import
-  and reset are the leader's. **Everything the player does goes through `GAME.cmd`** — a new action must be a `SIM`
-  method listed in `CMDS`, or a follower's click will not reach the game.
-- The tests hold the clock still, so a beat happens only when a test calls `GAME.beat(now)`; a second page over the
-  same storage is `new Wallpaper(page2).boot({ keep: true })`.
+- **One game per storage, nothing shared** (the user, 2026-12-03: the displays turned out to have separate saves in
+  Wallpaper Engine, so the leader lock, the followers and `mb.cmd` were removed). Two browser tabs on one address
+  each run their own copy and both write the save: the last one wins. **Everything the player does still goes
+  through `GAME.cmd`** — a `SIM` method listed in `CMDS`. A second page over the same storage in a test is
+  `new Wallpaper(page2).boot({ keep: true })`.
 
 ### The view (the user, 2026-12-02: a movable camera, so the base need not fit the screen)
 - The frame follows the base while it is small (`BOUNDS.viewH`); past `VIEW_FIT` 400 m of height (about 5 × 5
@@ -954,7 +955,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 ## Running & testing
 - Browser preview: `python -m http.server 8769` in this folder → `http://localhost:8769/` (and `/showroom.html`). URL
   parameters: `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit` / `drift`, `?camspeed=3`, `?waves=150`, `?weather=storm` / `?wint=150`, `?bloom=0`,
-  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?prog=long`, `?auto=full` / `?doctrine=economy`, `?raids=cosmetic`, `?demo=124` (a synthetic beat: music), `?base=` / `?lvl=` (above), `?spike` (the save-code overlay).
+  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?prog=long`, `?auto=full` / `?doctrine=economy`, `?raids=cosmetic`, `?demo=124` (a synthetic beat: music), `?base=` / `?lvl=` (above), `?gputime=1` (GPU times for `perfReport`).
 - WE: "Open from File" → `project.json`.
 - Tests: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]` (Playwright in Docker, no
   local Node; `$env:SEED = N`). The harness (`tests/support/harness.js`): seeded `Math.random`, fixed date, no
@@ -965,7 +966,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=79`.
+  (WE's CEF caches aggressively). Current: `v=80`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

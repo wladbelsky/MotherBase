@@ -17,14 +17,6 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 @keyframes splashBlink { 50% { opacity: .35; } }
 @keyframes splashFailsafe { to { opacity: 0; visibility: hidden; } }
 
-/* stage 1 spike overlay (js/spike.js) */
-#spike {
-  position: fixed; left: 18px; top: 18px; z-index: 20; padding: 10px 12px; min-width: 380px; color: #e0b45a;
-  font: 12px/1.4 Consolas, 'Lucida Console', 'Courier New', monospace; background: rgba(8,14,20,.85); border: 1px solid rgba(224,180,90,.45); border-radius: 4px;
-}
-#spike .btns { display: flex; gap: 8px; margin: 8px 0; }
-#spike button { font: inherit; color: inherit; background: rgba(224,180,90,.12); border: 1px solid rgba(224,180,90,.5); padding: 4px 10px; cursor: pointer; }
-#spike pre { margin: 0; white-space: pre-wrap; color: #cfd6dc; }
 
 /* ===== HUD (js/ui.js): the top bar, BUILD, the cards. --hs scales it; it fades away while the mouse is still ===== */
 #hud { --ui: 224,180,90; --hs: 1; position: fixed; inset: 0; pointer-events: none; z-index: 10; font: calc(12px * var(--hs))/1.35 Consolas, 'Lucida Console', 'Courier New', monospace;

@@ -83,38 +83,14 @@ test('a broken save is set aside and the snapshot comes back; the save code roun
   expect(await wp.run(() => GAME.S.res.money)).toBeGreaterThanOrEqual(777);
 });
 
-test('two monitors over one storage: one leads and saves, the other follows, sends its clicks, and takes over when the leader is gone', async ({ wp, page }) => {
+test('nothing is shared between instances: no lock, no commands in the storage; a second page over one storage runs its own copy', async ({ wp, page }) => {
   await wp.boot();
   const p2 = await page.context().newPage(), errs = []; p2.on('pageerror', e => errs.push(String(e))); p2.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   const w2 = new Wallpaper(p2, errs); await w2.boot({ keep: true });
-  const slots = () => wp.run(() => [localStorage.getItem('mb.a'), localStorage.getItem('mb.b')].join('|').length + ':' + JSON.parse(localStorage.getItem('mb.a')).seq + ':' + JSON.parse(localStorage.getItem('mb.b') || '{"seq":0}').seq);
-  expect(await wp.run(() => [GAME.leader, GAME.id.length > 4])).toEqual([true, true]);
-  expect(await w2.run(() => [GAME.leader, PLATFORMS.length, GAME.S.staff.length])).toEqual([false, 1, 4]);
-  expect(await w2.run(() => GAME.id)).not.toBe(await wp.run(() => GAME.id));
-  expect(await w2.run(() => GAME.S.created), 'the same game').toBe(await wp.run(() => GAME.S.created));
-  // the follower plays along and writes no save
-  const s0 = await slots();
-  await w2.sim(40); expect(await slots(), 'a follower leaves the slots alone').toBe(s0);
-  expect(await w2.run(() => [GAME.save(Date.now(), true), HELIS.list.length])).toEqual([false, 1]);
-  // the leader's save reaches the follower on its beat
-  await wp.run(() => { GAME.S.res.money = 5000; GAME.S.res.mat = 500; GAME.save(Date.now(), true); });
-  expect(await w2.run(() => { GAME.beat(Date.now()); return [Math.round(GAME.S.res.money), GAME.leader]; })).toEqual([5000, false]);
-  // a click on the follower's monitor: done on its copy at once, carried out by the leader
-  const r = await w2.run(() => { const r = GAME.build(1, 0, 'rig'); return [r.ok, PLATFORMS.length, JSON.parse(localStorage.getItem('mb.cmd')).length]; });
-  expect(r).toEqual([true, 2, 1]);
-  expect(await wp.run(() => { GAME.beat(Date.now()); return [PLATFORMS.length, SIM.at(GAME.S, 1, 0).key, localStorage.getItem('mb.cmd'), Math.round(GAME.S.res.money)]; })).toEqual([2, 'rig', null, 4500]);
-  expect(await w2.run(() => { GAME.beat(Date.now()); return [PLATFORMS.length, Math.round(GAME.S.res.money)]; })).toEqual([2, 4500]);
-  // a command that is not one is not run
-  await w2.run(() => localStorage.setItem('mb.cmd', JSON.stringify([{ fn: 'reset', args: [] }, { fn: 'constructor', args: [] }, 'x'])));
-  expect(await wp.run(() => { GAME.beat(Date.now()); return [PLATFORMS.length, localStorage.getItem('mb.cmd')]; })).toEqual([2, null]);
-  // the leader's heartbeat stops (its monitor went away): the follower takes the lead from the last save
-  await p2.clock.setFixedTime(new Date('2026-06-21T12:00:10Z'));
-  expect(await w2.run(() => { GAME.beat(Date.now()); return [GAME.leader, PLATFORMS.length, GAME.save(Date.now(), true)]; })).toEqual([true, 2, true]);
-  await wp.page.clock.setFixedTime(new Date('2026-06-21T12:00:11Z'));
-  expect(await wp.run(() => { GAME.beat(Date.now()); return [GAME.leader, GAME.save(Date.now(), true)]; }), 'the old leader, back, follows').toEqual([false, false]);
-  // on its way out a leader gives the lead up
-  await w2.run(() => GAME.leave(Date.now()));
-  expect(await wp.run(() => { const free = localStorage.getItem('mb.lock'); GAME.beat(Date.now()); return [free, GAME.leader]; })).toEqual([null, true]);
+  expect(await w2.run(() => GAME.S.created), 'loaded from the same save').toBe(await wp.run(() => GAME.S.created));
+  expect(await w2.run(() => { GAME.S.res.money = 5000; GAME.S.res.mat = 500; const r = GAME.build(1, 0, 'rig'); return [r.ok, PLATFORMS.length, GAME.save(Date.now(), true)]; }), 'it builds and saves by itself').toEqual([true, 2, true]);
+  await wp.sim(3);
+  expect(await wp.run(() => [PLATFORMS.length, GAME.save(Date.now(), true), localStorage.getItem('mb.lock'), localStorage.getItem('mb.cmd')]), 'the first page is not told, and saves too').toEqual([1, true, null, null]);
   expect(errs).toEqual([]);
   await p2.close();
 });

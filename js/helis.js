@@ -335,7 +335,7 @@ const HELIS = {
         case 'lower': {   // over the deck that takes the load: down until the container stands on it, and let go
           if (!PLATFORMS.some(P => P.i === V.drop.i && P.j === V.drop.j && P.drop && P.stage == null)) { V.drop = null; V.from.copy(g.position); V.to.set(V.pad.x, V.pad.y + FLY.rise, V.pad.z); this.go(V, 'hop'); break; }   // the deck is gone (dismantled meanwhile): home with the load
           const k = smoothstep(0, 1, V.t / FLY.lower); g.position.y = V.from.y - FLY.over * k; g.rotation.z = 0.1 * (1 - k);
-          if (V.t >= FLY.lower) { V.cargo.userData.slung = false; V.restAt = V.drop.i + ',' + V.drop.j; V.cargo.position.set(V.drop.x, V.drop.y, V.drop.z); V.from.copy(g.position); V.to.set(V.pad.x, V.pad.y + FLY.rise, V.pad.z); this.go(V, 'hop'); }
+          if (V.t >= FLY.lower) { this.unsling(V); V.restAt = V.drop.i + ',' + V.drop.j; V.cargo.position.set(V.drop.x, V.drop.y, V.drop.z); V.from.copy(g.position); V.to.set(V.pad.x, V.pad.y + FLY.rise, V.pad.z); this.go(V, 'hop'); }
           break; }
         case 'hop': {     // light again: a moment's hover, then over to its own pad
           const e = smoothstep(0, 1, clamp((V.t - 1.2) / (V.hopT - 1.2), 0, 1)); g.position.lerpVectors(V.from, V.to, e); g.position.y += Math.sin(Math.PI * e) * 5;
@@ -350,7 +350,11 @@ const HELIS = {
       // rotors, the lights
       for (const o of V.rotors) { o.r.rotation.y += o.r.userData.dir * V.rot * dt * 26; o.disc.visible = V.rot > 0.55; o.blades.visible = V.rot < 0.85; }
       if (V.tr) V.tr.rotation.z += V.rot * dt * 40;
-      if (V.cargo && V.cargo.userData.slung) V.cargo.position.set(g.position.x, g.position.y - FLY.hang, g.position.z);
+      if (V.cargo && V.cargo.userData.slung) {   // the load swings a little under its hook (more at speed), and steadies as it is lowered onto a deck
+        V.swing = (V.swing || 0) + dt; const L = FLY.hang, still = V.ph === 'lower' ? 1 - smoothstep(0, 0.8, V.t / FLY.lower) : V.ph === 'descend' ? 1 - smoothstep(0, 0.7, V.t / FLY.descend) : 1;
+        const amp = (V.ph === 'inbound' ? 0.085 : 0.05) * still, ax = amp * Math.sin(V.swing * 1.9 + V.id), az = amp * 0.7 * Math.sin(V.swing * 1.3 + V.id * 2.1);
+        V.cargo.rotation.set(ax, 0, az); V.cargo.position.set(g.position.x + L * Math.sin(az), g.position.y - L * Math.cos(az) * Math.cos(ax), g.position.z - L * Math.sin(ax));
+      }
     }
   },
   go(V, ph) { V.ph = ph; V.t = 0; if (ph === 'away') { V.g.visible = false; V.rot = 0; } },
@@ -376,10 +380,13 @@ const HELIS = {
   },
   cargoOn(V) {
     if (V.kind !== 'supply' || !V.ok || V.type === 'attack') return;
-    if (!V.cargo) { const c = new THREE.Group(); container(c, 0, 0, 0, 0, kpick(BOX_COLS), V.type === 'light' ? 3.0 : 6.1); strut(c, [0, 2.6, 0], [0, 6.5, 0], 0.04, PAL.black); modelDone(c); scene.add(c); V.cargo = c; V.extra.push(c); }
-    V.cargo.visible = true; V.cargo.userData.slung = true; V.cargo.scale.setScalar(1);
+    if (!V.cargo) { const c = new THREE.Group(); container(c, 0, 0, 0, 0, kpick(BOX_COLS), V.type === 'light' ? 3.0 : 6.1); modelDone(c);
+      const l = strut(c, [0, 2.6, 0], [0, FLY.hang, 0], 0.04, PAL.black); c.userData.line = l; scene.add(c); V.cargo = c; V.extra.push(c); }   // the sling: a mesh of its own — it goes when the load is let go
+    V.cargo.visible = true; V.cargo.userData.slung = true; V.cargo.userData.line.visible = true; V.cargo.scale.setScalar(1); V.cargo.rotation.set(0, 0, 0); V.swing = 0;
   },
-  cargoDown(V) { if (!V.cargo || !V.cargo.visible || !V.cargo.userData.slung) return; V.cargo.userData.slung = false; V.cargo.position.set(V.pad.x + V.pad.r * 0.5, V.pad.y, V.pad.z + V.pad.r * 0.45); },
+  /* let go: the load stands, level, and the sling is gone with the helicopter */
+  unsling(V) { const c = V.cargo; c.userData.slung = false; c.userData.line.visible = false; c.rotation.set(0, 0, 0); },
+  cargoDown(V) { if (!V.cargo || !V.cargo.visible || !V.cargo.userData.slung) return; this.unsling(V); V.cargo.position.set(V.pad.x + V.pad.r * 0.5, V.pad.y, V.pad.z + V.pad.r * 0.45); },
   /* on the pad after a sortie: people walk off towards the pad's edge, the container is taken away */
   unload(V, h, dt) {
     if (V.unloaded || h.st === 'out') return;

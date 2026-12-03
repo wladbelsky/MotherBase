@@ -55,22 +55,24 @@ for (const store of [true, false]) test('a supply run sets its container down on
       S.board = [{ id: S.ops.nextId++, kind: 'supply', min: 2, fuel: 5, chance: 1, reward: { mat: 50 }, exp: 1e15 }]; GAME.sync(); }, store);
     await wp.sim(0.3);
     expect(await wp.run(() => { const S = GAME.S, r = GAME.cmd('dispatch', S.helis[0].id, S.board[0].id); S.helis[0].c.ok = true; return r.ok; })).toBe(true);
-    const seen = []; let sunk = 0, down = null, early = false, hopFar = 0;
+    const seen = []; let sunk = 0, down = null, early = false, hopFar = 0, swing = 0, lineLeft = 0;
     for (let t = 0; t < 400; t++) {
       await wp.sim(0.5);
       const s = await wp.run(() => { const V = HELIS.list[0], h = GAME.S.helis[0], c = V.cargo, p = V.pad;
         // the container against what stands under it: any platform's deck it is over
         let over = null; if (c && c.visible) for (const P of PLATFORMS) if (Math.abs(c.position.x - P.group.position.x) < DECK_HALF && Math.abs(c.position.z - P.group.position.z) < DECK_HALF) over = P.key; if (c && c.visible) for (const P of PLATFORMS) if (P.drop && Math.hypot(c.position.x - P.group.position.x - P.drop.x, c.position.z - P.group.position.z - P.drop.z) < 6) over = P.key;
-        return { ph: V.ph, st: h.st, cargo: c && c.visible ? { x: c.position.x, y: c.position.y, z: c.position.z, slung: c.userData.slung, over } : null, gy: V.g.position.y, pad: p && { x: p.x, y: p.y, z: p.z }, hx: V.g.position.x, hz: V.g.position.z }; });
+        return { ph: V.ph, st: h.st, cargo: c && c.visible ? { x: c.position.x, y: c.position.y, z: c.position.z, slung: c.userData.slung, over, line: c.userData.line.visible, tilt: Math.abs(c.rotation.x) + Math.abs(c.rotation.z) } : null, gy: V.g.position.y, pad: p && { x: p.x, y: p.y, z: p.z }, hx: V.g.position.x, hz: V.g.position.z }; });
       if (seen[seen.length - 1] !== s.ph) seen.push(s.ph);
       if (s.cargo && s.cargo.over && s.cargo.y < 24 - 0.05) sunk++;
       if (s.cargo && !s.cargo.slung && !down) down = s.cargo;
+      if (s.cargo) { swing = Math.max(swing, s.cargo.tilt); if (!s.cargo.slung) { if (s.cargo.line) lineLeft++; if (s.cargo.tilt > 1e-9) lineLeft++; } else if (!s.cargo.line) lineLeft++; }
       if (s.ph === 'hop') hopFar = Math.max(hopFar, s.gy);
       if (s.ph === 'parked' && s.st === 'out' && seen.includes('inbound')) early = true;
       if (s.st === 'ready' && s.ph === 'parked' && seen.includes('descend')) break;
     }
     expect(seen, store ? 'with a store' : 'without').toEqual(['spool', 'lift', 'depart', 'away', 'inbound', 'lower', 'hop', 'descend', 'parked']);
     expect(sunk, 'the container never goes through a deck').toBe(0); expect(early).toBe(false);
+    expect(swing, 'it swings a little under the helicopter').toBeGreaterThan(0.03); expect(swing).toBeLessThan(0.2); expect(lineLeft, 'set down it stands level and the sling is gone; slung it has its sling').toBe(0);
     expect(down, 'it was set down').not.toBe(null); expect(down.y, 'on the cargo deck').toBeCloseTo(24, 1); expect(Math.abs(down.z - Math.round(down.z / 76) * 76), 'the ledge off the deck').toBeGreaterThan(20); expect(down.over).toBe(store ? 'storage' : 'command');
     if (store) expect(await wp.run(d => { const p = HELIS.list[0].pad, far = P => { const q = P.drop; return !q ? 1e9 : Math.hypot(P.group.position.x + q.x - p.x, P.group.position.z + q.z - p.z); }; return PLATFORMS.filter(P => P.key === 'storage').every(P => far(P) >= Math.hypot(d.x - p.x, d.z - p.z) - 0.01); }, down), 'the store nearest its pad').toBe(true);
     // where it stands is flat and bare: nothing of the platform (a turning crane aside) over the container's footprint

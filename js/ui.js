@@ -300,11 +300,27 @@ const UI = {
   /* ---- cards ---- */
   /* the buttons back to full at once (a card or a mode has just been opened: not a frame later) */
   wake() { for (const d of this.dims || []) { d.t = 0; d.el.classList.remove('dim'); } },
-  open(card, x, y) { this.wake(); this.card = card; this.el.card.hidden = false; this.refresh(); this.place(x, y); },
+  open(card, x, y) { this.wake(); this.card = card; card.px = x; card.py = y; this.el.card.scrollTop = 0; this.el.card.hidden = false; this.refresh(); this.place(x, y); },
   close() { this.card = null; this.cardHtml = null; this.el.card.hidden = true; },
   /* the room a docked card has: under the bar (three or four rows of it on a phone), over the buttons (two rows of them there); low: the taskbar's room, Wallpaper Engine only */
   room() { const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, b = this.el.bar, r = this.el.hud.getBoundingClientRect();   // w, h, x, y: the interface's own box — the window less a phone's safe area (cards are placed in it)
     return { top: narrow ? Math.max(100, b.offsetTop + b.offsetHeight + 4) : 44, up: (narrow ? 118 : 64) + low, w: r.width || innerWidth, h: r.height || innerHeight, x: r.left, y: r.top }; },
+  /* how tall a card may be: docked ones between the bar and the buttons, the others down to the window's foot */
+  tall(c) { const R = this.room(), docked = ['settings', 'save', 'ops', 'crew', 'paint'].includes(c.type); return Math.max(160, R.h - R.top - (docked ? R.up : (CFG.we ? CFG.hudBottom : 0) + 8)); },
+  /* A card taller than its room (the user, 2026-12-03: the build list and the command platform's card ran off a
+     phone's screen). In a browser it scrolls (a finger, a wheel: `body.web #card`, its height capped here). Wallpaper
+     Engine passes neither, so there it is cut into pages: its rows (the children of its lists, and what stands between
+     them) are dealt out by height, those of other pages hidden, a ◀ n / m ▶ row put under them (`c.cp`). */
+  fit() {
+    const e = this.el.card, c = this.card, max = this.tall(c); e.style.maxHeight = CFG.we ? '' : max + 'px'; e.classList.remove('paged');
+    if (!CFG.we || e.scrollHeight <= max + 1) return;
+    const items = []; for (const k of e.children) { if (k.classList.contains('hd')) continue; if (k.classList.contains('list') || k.classList.contains('sws')) items.push(...k.children); else items.push(k); }
+    const head = e.querySelector('.hd'), room = max - (head ? head.offsetHeight : 0) - 34, pages = [[]]; let sum = 0;
+    for (const k of items) { const hh = k.offsetHeight; if (sum + hh > room && pages[pages.length - 1].length) { pages.push([]); sum = 0; } pages[pages.length - 1].push(k); sum += hh; }
+    c.cp = clamp(c.cp || 0, 0, pages.length - 1); pages.forEach((p, i) => { if (i !== c.cp) for (const k of p) k.style.display = 'none'; });
+    for (const k of e.children) if ((k.classList.contains('list') || k.classList.contains('sws')) && ![...k.children].some(x => x.style.display !== 'none')) k.style.display = 'none';
+    const pg = document.createElement('div'); pg.className = 'sub pager'; pg.innerHTML = `PAGE<button class="mini" data-act="cpage" data-p="-1">◀</button><span class="pg">${c.cp + 1} / ${pages.length}</span><button class="mini" data-act="cpage" data-p="1">▶</button>`; e.appendChild(pg); e.classList.add('paged');
+  },
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
     const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, { top, up, w: W, h: H, x: ox, y: oy } = this.room(); x -= ox; y -= oy;
@@ -446,8 +462,8 @@ const UI = {
     }
     e.classList.toggle('wide', c.type === 'paint');
     if (this.cardHtml !== h) { const was = e.offsetHeight; this.cardHtml = h; e.innerHTML = h;   // compared with what was last put in, not with the DOM's own spelling of it (disabled → disabled="": a card with a greyed button was written again four times a second and blinked under the pointer)
-      if (shrink) { const R = this.room(); if (e.offsetHeight > R.h - R.top - R.up && (c.fits = (c.fits || 0) + 1) < 14 && shrink()) return this.draw(); c.fits = 0; }   // as long as the card has room for, between the bar and the buttons: a step shorter until it fits
-      if ((c.type === 'ops' || c.type === 'crew' || c.type === 'paint') && e.offsetHeight !== was) this.place(0, 0); }   // its buttons are pressed through the card itself (UI.press)
+      if (shrink) { const R = this.room(); e.style.maxHeight = ''; if (e.offsetHeight > R.h - R.top - R.up && (c.fits = (c.fits || 0) + 1) < 14 && shrink()) return this.draw(); c.fits = 0; }   // as long as the card has room for, between the bar and the buttons: a step shorter until it fits
+      this.fit(); if (e.offsetHeight !== was) this.place(c.px || 0, c.py || 0); }   // its buttons are pressed through the card itself (UI.press)
   },
   act(d) {
     const c = this.card;
@@ -459,6 +475,7 @@ const UI = {
     else if (d.act === 'auto') { GAME.cmd('setAuto', !GAME.S.ops.auto); this.draw(); }
     else if (d.act === 'dept') { c.dept = c.dept === +d.d ? null : +d.d; c.page = 0; this.draw(); }
     else if (d.act === 'page') { c.page += +d.p; this.draw(); }
+    else if (d.act === 'cpage') { c.cp = (c.cp || 0) + +d.p; this.cardHtml = null; this.draw(); }
     else if (d.act === 'ppart') { c.part = !c.part; c.pg = 0; this.draw(); }
     else if (d.act === 'ppage') { c.pg = (c.pg || 0) + +d.p; this.draw(); }
     else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }

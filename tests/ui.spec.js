@@ -153,6 +153,7 @@ test('CREW: the departments, the roster a page at a time, a department picked, a
 
 test('back after hours: "while you were away" sums it up and the radio says welcome; the command card holds the autopilot', async ({ wp }) => {
   await wp.boot();
+  await wp.page.setViewportSize({ width: 1280, height: 1100 }); await wp.run(() => resize());   // tall enough for the command platform's whole card on one page
   expect(await wp.run(() => document.getElementById('away').hidden), 'nothing to say on a first start').toBe(true);
   await wp.run(() => { GAME.S.res.money = 1e5; GAME.S.res.mat = 1e4; GAME.build(1, 0, 'rig'); GAME.build(0, 1, 'quarters'); });
   await wp.sim(8);

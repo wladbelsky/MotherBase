@@ -40,6 +40,7 @@ test('silence brings nothing; five seconds of music arm the base and a wave come
 
 test('the guns answer on the beat; a breach is seen before the module smokes; repair from its card; nothing piles up over waves', async ({ wp }) => {
   await wp.boot({ query: '?raids=losses&demo=124' });
+  await wp.page.setViewportSize({ width: 1280, height: 1100 }); await wp.run(() => resize());   // tall enough for the command platform's whole card on one page
   await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.res.money = 1e6; S.res.mat = 1e5; S.cells.push({ i: 1, j: 0, key: 'defence', lvl: 2, job: null }, { i: 0, j: 1, key: 'rig', lvl: 1, job: null }); S.stats.spent = 60000; GAME.sync(); __t.sim(1); __t.render(); });
   const geo0 = await wp.run(() => renderer.info.memory.geometries);
   // a wave that is held: every turret fires, raiders go down

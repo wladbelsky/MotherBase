@@ -521,3 +521,24 @@ test('a turret turns after its raider at a steady rate, never in a jump, and fir
     return { maxStep, first, off: Math.abs(angleWrap(a - t.yaw)), el: t.gun.rotation.z > el0, shots: RAID.stats.shots - s0 }; });
   expect(r.maxStep, 'no more than its rate in a step').toBeLessThan(0.13); expect(r.first, 'not before it has come round').toBeGreaterThan(10); expect(r.off).toBeLessThan(0.05); expect(r.shots).toBeGreaterThan(3); expect(r.el, 'the barrel up to it').toBe(true);
 });
+
+test('a card taller than its room: it scrolls in a browser, it is paged in Wallpaper Engine; nothing is lost either way', async ({ wp, page }) => {
+  // a browser, a phone's size: the build list
+  await wp.boot({ we: false }); await page.setViewportSize({ width: 390, height: 640 }); await wp.run(() => { resize(); GAME.S.res.money = 1e7; GAME.S.res.mat = 1e5; UI.refresh(); UI.open({ type: 'site', i: 1, j: 0 }, 200, 300); });
+  const a = await wp.run(() => { const e = document.getElementById('card'), r = e.getBoundingClientRect(), s = getComputedStyle(e); return { fits: r.bottom <= innerHeight && r.top >= 0, scrolls: e.scrollHeight > e.clientHeight + 20, oy: s.overflowY, ta: s.touchAction, rows: e.querySelectorAll('[data-act="build"]').length, paged: !!e.querySelector('.pager') }; });
+  expect(a).toMatchObject({ fits: true, scrolls: true, oy: 'auto', ta: 'pan-y', paged: false }); expect(a.rows).toBeGreaterThan(8);
+  expect(await wp.run(() => { const e = document.getElementById('card'); e.scrollTop = 200; UI.refresh(); return e.scrollTop; }), 'a redraw keeps the place').toBeGreaterThan(20);
+  // the last row, scrolled to, can be pressed
+  await wp.run(() => { const b = [...document.querySelectorAll('#card [data-act="build"]:not([disabled])')].pop(); b.scrollIntoView(); window.__k = b.dataset.key; }); await page.click(`#card [data-act="build"][data-key="${await wp.run(() => window.__k)}"]`);
+  expect(await wp.run(() => !!SIM.at(GAME.S, 1, 0))).toBe(true);
+});
+test('in Wallpaper Engine a card too tall is paged: every row is on some page, the pager turns them', async ({ wp, page }) => {
+  await wp.boot(); await page.setViewportSize({ width: 900, height: 420 }); await wp.run(() => { resize(); GAME.S.res.money = 1e7; GAME.S.res.mat = 1e5; UI.refresh(); UI.open({ type: 'site', i: 1, j: 0 }, 200, 200); });
+  const seen = new Set(); let pages = 0, fits = true;
+  for (let k = 0; k < 8; k++) { const s = await wp.run(() => { const e = document.getElementById('card'), r = e.getBoundingClientRect(); return { vis: [...e.querySelectorAll('[data-act="build"]')].filter(b => b.offsetHeight > 0).map(b => b.dataset.key), all: e.querySelectorAll('[data-act="build"]').length, pg: (e.querySelector('.pager .pg') || {}).textContent, fits: r.bottom <= innerHeight - 40 && r.top >= 0, oy: getComputedStyle(e).overflowY }; });
+    expect(s.oy).not.toBe('auto'); fits = fits && s.fits; s.vis.forEach(x => seen.add(x)); pages = +s.pg.split('/')[1]; expect(s.pg.startsWith(k + 1 + ' ')).toBe(true); if (k + 1 >= pages) { expect(seen.size, 'every module on some page').toBe(s.all); break; } await page.click('#card [data-act="cpage"][data-p="1"]'); }
+  expect(pages).toBeGreaterThan(1); expect(fits).toBe(true);
+  await page.click('#card [data-act="cpage"][data-p="-1"]'); expect(await wp.run(() => document.querySelector('#card .pager .pg').textContent)).toBe(`${pages - 1} / ${pages}`);
+  // a card that fits has no pager
+  await page.setViewportSize({ width: 1280, height: 1100 }); await wp.run(() => { resize(); UI.close(); UI.open({ type: 'platform', i: 0, j: 0 }, 300, 300); }); expect(await wp.run(() => !!document.querySelector('#card .pager'))).toBe(false);
+});

@@ -410,7 +410,7 @@ function boat(p, x, z, L, rot) {
   prism(g, [[-L / 2 + 0.4, -b + 0.4], [L * 0.26, -b + 0.4], [L / 2 - 1.4, 0], [L * 0.26, b - 0.4], [-L / 2 + 0.4, b - 0.4]], 1.8, 0.2, PAL.rust);
   box(g, L * 0.2, 4.6, b * 1.5, PAL.white, L * 0.18, 4.2, 0); box(g, L * 0.2 + 0.1, 0.9, b * 1.5 + 0.1, WIN_LIT, L * 0.18, 5.6, 0);
   box(g, L * 0.16, 0.3, b * 1.3, PAL.steel, L * 0.18, 6.6, 0); strut(g, [L * 0.18, 6.7, 0], [L * 0.18, 10, 0], 0.08, PAL.white);
-  container(g, -L * 0.2, 2.0, 0, 0, kpick(BOX_COLS)); container(g, -L * 0.2, 2.0, 2.7 - b, 0, kpick(BOX_COLS), 3.0);
+  container(g, -L * 0.2, 2.0, 0, 0, kpick(BOX_COLS)); container(g, -L * 0.2 - 1.2, 4.6, 0, 0, kpick(BOX_COLS), 3.0);   // the short one on top of the long one: side by side they ran into each other and their roofs flickered (the user, 2026-12-03)
   navLights(g, [[L * 0.18, 10.2, 0, 0xfff0d0], [L * 0.3, 3.2, b * 0.8, 0x40ff60], [L * 0.3, 3.2, -b * 0.8, 0xff3020]], null, 1.8);
 }
 /* A boat landing: a low deck w along x, d out from the platform's +z edge, on piles, with fenders and stairs up */

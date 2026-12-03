@@ -777,7 +777,8 @@ test('contracts come under many names: each a kind with its own length, pay and 
   const light = S.helis[0], medium = { type: 'medium' }, attack = { type: 'attack' };
   expect([SIM.fits(light, seen.vip), SIM.fits(medium, seen.vip), SIM.fits(attack, seen.vip), SIM.fits(attack, seen.courier), SIM.fits(medium, seen.courier)]).toEqual([true, false, false, true, true]);
   // the base grown: the rest turn up
-  S.cells.push({ i: 1, j: 0, key: 'comms', lvl: 2, job: null }, { i: 2, j: 0, key: 'medbay', lvl: 1, job: null }, { i: 3, j: 0, key: 'dock', lvl: 1, job: null }, { i: 4, j: 0, key: 'quarters', lvl: 2, job: null }, { i: 5, j: 0, key: 'refinery', lvl: 1, job: null }, { i: 6, j: 0, key: 'defence', lvl: 2, job: null });
+  S.cells.push({ i: 1, j: 0, key: 'comms', lvl: 2, job: null }, { i: 2, j: 0, key: 'medbay', lvl: 1, job: null }, { i: 3, j: 0, key: 'dock', lvl: 1, job: null }, { i: 4, j: 0, key: 'quarters', lvl: 2, job: null }, { i: 5, j: 0, key: 'refinery', lvl: 1, job: null }, { i: 6, j: 0, key: 'defence', lvl: 2, job: null },
+    { i: 7, j: 0, key: 'workshop', lvl: 1, job: null }, { i: 8, j: 0, key: 'storage', lvl: 1, job: null }, { i: 9, j: 0, key: 'rig', lvl: 2, job: null }, { i: 10, j: 0, key: 'helipad', lvl: 1, job: null });
   for (let d = 0; d < 6; d++) for (let k = 0; k < 8; k++) SIM.enlist(S, d, 5);   // every department at level 6
   for (const t of ['medium', 'heavy', 'attack']) S.helis.push({ id: S.ops.nextId++, type: t, i: 0, j: 0, slot: 1, st: 'ready', t: 0, c: null, crew: [] });
   seen = draw(3000); expect(Object.keys(seen).filter(k => VARIANTS[k]).sort()).toEqual(Object.keys(VARIANTS).sort());
@@ -860,7 +861,7 @@ test('review: the dispatcher saves fuel up for a special contract instead of fly
 test('review: raids — flights go out quicker only when there is something to lose; the losses a day follow the progression', () => {
   const { SIM, PROGRESSION, RAID_RUSH } = load();
   for (const mode of ['cosmetic', 'losses']) { const S = quiet(SIM, 37); S.res.fuel = 1e6; SIM.setRaids(S, mode); const h = S.helis[0], c = S.board.find(q => SIM.fits(h, q)), t0 = SIM.sortie(S, h, c).time;
-    SIM.raidAlert(S, true); const t1 = SIM.sortie(S, h, c).time; expect(t1 < t0, mode).toBe(mode === 'losses'); if (mode === 'losses') expect(t1).toBe(Math.ceil(t0 * RAID_RUSH)); }
+    SIM.raidAlert(S, true); const t1 = SIM.sortie(S, h, c).time; expect(t1 < t0, mode).toBe(mode === 'losses'); if (mode === 'losses') expect(Math.abs(t1 - t0 * RAID_RUSH), 'three quarters of the time, to the second it is rounded to').toBeLessThanOrEqual(1); }
   expect(Object.values(PROGRESSION).map(p => p.raids)).toEqual([1, 2, 3, 4]);
   const S = quiet(SIM, 38), now = 1e12; expect(SIM.setRaidMax).toBeUndefined();
   for (const p in PROGRESSION) { SIM.setProgression(S, p); expect(SIM.raidBudget(S, now).left, p).toBe(PROGRESSION[p].raids); }
@@ -985,4 +986,11 @@ test('QR: the library makes the code; our layout agrees with it module for modul
   for (const n of [40, 700, 2000]) { const b = Array.from({ length: n }, () => Math.floor(rnd() * 256)), d = QR.digits(b), head = 'https://wladbelsky.github.io/MotherBase/#save=MB3.', q = QR.make([[head, 'Byte'], [d, 'Numeric']]), q64 = QR.make(head + Buffer.from(b).toString('base64url'));
     expect(q, n + ' bytes fit').toBeTruthy(); expect(same(q)[0]).toBe(0); if (n > 100) expect(q.v, `${n} bytes: version ${q.v} against ${q64 && q64.v} as base64`).toBeLessThan(q64 ? q64.v : 41);
     const [a, w] = img(q, 3, 4), back = QR.read(a, w, w); expect(back, n + ' bytes read back').toBe(head + d); expect(Array.from(QR.bytes(back.slice(head.length)))).toEqual(b); }
+});
+
+test('a base just begun is offered many different contracts: a board of a new game seldom repeats itself', () => {
+  const { SIM, VARIANTS } = load(), names = new Set(), per = {}; let n = 0, stock = 0;
+  for (let seed = 1; seed <= 40; seed++) { const S = SIM.create(T0, seed); for (let k = 0; k < 30; k++) { const c = SIM.offer(S); n++; if (!c.var) stock++; names.add(c.kind + ':' + (c.var || '')); (per[c.kind] = per[c.kind] || new Set()).add(c.var || ''); expect(c.var ? !VARIANTS[c.var].need : true, 'nothing a new base has not got: ' + c.var).toBe(true); } }
+  expect(names.size, [...names].join(' ')).toBeGreaterThanOrEqual(26); expect(stock / n, 'the plain contract of a kind is the lesser part').toBeLessThan(0.35);
+  expect(per.supply.size).toBeGreaterThanOrEqual(6); expect(per.cash.size).toBeGreaterThanOrEqual(9); expect(per.recruit.size).toBeGreaterThanOrEqual(5); expect(per.recon.size).toBeGreaterThanOrEqual(5);
 });

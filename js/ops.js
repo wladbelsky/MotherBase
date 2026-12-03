@@ -30,7 +30,7 @@ const CONTRACTS = {
    so the difficulty scales it —, else a module's level; `intel`: the intel a survey brings instead of 1). A contract on the board
    carries its variant's key in `var` (none: the kind's stock contract, weight VAR_STOCK). Keys are saved: append,
    never rename. */
-const VAR_STOCK = 3, VARIANTS = {
+const VAR_STOCK = 2, VARIANTS = {
   parts:      { kind: 'supply',  name: 'Spare parts drop',    w: 1.5, len: 0.55, mul: 0.9 },
   salvage:    { kind: 'supply',  name: 'Salvage lift',        w: 1,   len: 1.3,  mul: 1.5, risk: -0.04, need: { tier: 1 } },
   heavylift:  { kind: 'supply',  name: 'Heavy lift',          w: 1,   len: 1.2,  mul: 1.9, heli: ['heavy'] },
@@ -70,7 +70,36 @@ const VAR_STOCK = 3, VARIANTS = {
   refit:      { kind: 'cash',    name: 'Platform refit',      w: 1,   len: 1.3,  mul: 1.6,  need: { eng: 3 } },
   section:    { kind: 'supply',  name: 'Tower section lift',  w: 1,   len: 1.1,  mul: 2.4,  heli: ['heavy'], need: { eng: 4 } },
   mercy:      { kind: 'cash',    name: 'Hospital ship run',   w: 1,   len: 0.8,  mul: 1.6,  need: { med: 2 } },
-  relief:     { kind: 'recruit', name: 'Relief mission',      w: 1,   len: 1.4,  mul: 1.5,  ppl: 1.5, need: { med: 4 } }
+  relief:     { kind: 'recruit', name: 'Relief mission',      w: 1,   len: 1.4,  mul: 1.5,  ppl: 1.5, need: { med: 4 } },
+  /* more of them, most for a base just begun (the user, 2026-12-03: the early board repeated itself): nothing asked
+     for, or only a module an early base has */
+  rations:    { kind: 'supply',  name: 'Provisions run',      w: 1,   len: 0.6,  mul: 0.8 },
+  tools:      { kind: 'supply',  name: 'Tool crib restock',   w: 1,   len: 0.45, mul: 0.7 },
+  pipes:      { kind: 'supply',  name: 'Pipe delivery',       w: 1,   len: 0.9,  mul: 1.1 },
+  cement:     { kind: 'supply',  name: 'Mud and cement',      w: 1,   len: 1.0,  mul: 1.15 },
+  flotsam:    { kind: 'supply',  name: 'Flotsam recovery',    w: 1,   len: 0.8,  mul: 1.05, risk: -0.02 },
+  genset:     { kind: 'supply',  name: 'Generator swap',      w: 1,   len: 1.1,  mul: 1.3,  need: { workshop: 1 } },
+  bulk:       { kind: 'supply',  name: 'Bulk materials lift', w: 1,   len: 1.3,  mul: 1.4,  need: { storage: 1 } },
+  sister:     { kind: 'supply',  name: 'Sister rig handover', w: 1,   len: 1.0,  mul: 1.3,  need: { rig: 2 } },
+  mail:       { kind: 'cash',    name: 'Mail and parcels',    w: 1,   len: 0.4,  mul: 0.7 },
+  rush:       { kind: 'cash',    name: 'Rush delivery',       w: 1,   len: 0.35, mul: 0.95, risk: -0.03 },
+  pilot:      { kind: 'cash',    name: 'Harbour pilot transfer', w: 1, len: 0.6, mul: 1.0 },
+  geologists: { kind: 'cash',    name: 'Survey team taxi',   w: 1,   len: 0.8,  mul: 1.05 },
+  buoys:      { kind: 'cash',    name: 'Buoy maintenance',    w: 1,   len: 0.9,  mul: 1.15 },
+  trawlers:   { kind: 'cash',    name: 'Fishing fleet resupply', w: 1, len: 0.9, mul: 1.1 },
+  film:       { kind: 'cash',    name: 'Film crew',           w: 1,   len: 1.0,  mul: 1.3 },
+  lightship:  { kind: 'cash',    name: 'Lightship relief',    w: 1,   len: 1.2,  mul: 1.3 },
+  fuelstop:   { kind: 'cash',    name: 'Fuel stop for a guest', w: 1,  len: 0.5,  mul: 1.1,  need: { helipad: 1 } },
+  hands:      { kind: 'recruit', name: 'Deckhands from port', w: 1,   len: 0.8,  mul: 0.8 },
+  trainees:   { kind: 'recruit', name: 'Trainee intake',      w: 1,   len: 1.0,  mul: 0.6,  ppl: 1.4 },
+  oldhand:    { kind: 'recruit', name: 'An old hand',         w: 1,   len: 0.6,  mul: 1.2,  ppl: 0.5 },
+  stranded:   { kind: 'recruit', name: 'Stranded survey team', w: 1,  len: 1.1,  mul: 1.2 },
+  lanes:      { kind: 'recon',   name: 'Shipping lane watch', w: 1,   len: 0.7,  mul: 1.0 },
+  sheen:      { kind: 'recon',   name: 'Oil sheen check',     w: 1,   len: 0.5,  mul: 0.8 },
+  wildlife:   { kind: 'recon',   name: 'Whale and bird count', w: 1,  len: 0.9,  mul: 1.1 },
+  driftbuoy:  { kind: 'recon',   name: 'Drift buoy hunt',     w: 1,   len: 1.1,  mul: 1.3 },
+  showforce:  { kind: 'combat',  name: 'Show of force',       w: 1,   len: 0.5,  mul: 0.9,  risk: 0.06 },
+  tanker:     { kind: 'combat',  name: 'Tanker escort',       w: 1,   len: 1.2,  mul: 1.2 }
 };
 /* what a contract is called: a board entry, a helicopter's `c`, or an event with kind / var */
 function contractName(c) { const v = c.var && VARIANTS[c.var]; return v ? v.name : CONTRACTS[c.kind].name; }

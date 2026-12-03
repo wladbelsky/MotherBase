@@ -51,7 +51,7 @@ window.wallpaperPropertyListener = {
     if (has('audiosensitivity')) CFG.sens = p.audiosensitivity.value;
     if (has('interface')) { CFG.hud = p.interface.value; applyHud(); }
     if (has('resetprogress')) resetProp(p.resetprogress.value);
-    if (has('savecode')) SPIKE.code(p.savecode.value);
+    if (has('savecode')) { SPIKE.code(p.savecode.value); if (!web) SAVEIO.prop(p.savecode.value); }   // a save code pasted into the property: offered on the wallpaper (js/ui.js SAVEIO)
     if (has('spike')) SPIKE.show(p.spike.value);
     applySettings();
   },

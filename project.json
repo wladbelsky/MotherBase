@@ -221,10 +221,9 @@
 			},
 			"savecode": {
 				"order": 91,
-				"text": "Save code",
+				"text": "Save code (paste one here to import it)",
 				"type": "textinput",
-				"value": "",
-				"condition": "spike.value == true"
+				"value": ""
 			},
 			"autopilot": {
 				"order": 33,

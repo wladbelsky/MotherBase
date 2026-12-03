@@ -167,8 +167,13 @@ is a drag `TOUCH_SLOP` 12 px from where it came down, and only when the view can
 follows the window.
 
 **After the plan — what is still open** (none of it is a stage; do it when the user asks):
-- the Save card (snapshots listed and restored, export / import): waits for the user's run of the stage 1 spike in
-  Wallpaper Engine (clipboard, text property length), after which `js/spike.js` goes;
+- the Save card's other half — snapshots listed and restored. **Export / import is there** (the user, 2026-12-03;
+  `SAVEIO` in `js/ui.js`, the SAVE card: from the SETTINGS card in a browser, from the command platform's card
+  anywhere): in a browser a file down and up and the clipboard both ways; in Wallpaper Engine COPY (the clipboard,
+  **not known to work there**) and the text property `savecode` — a code pasted into it is offered on the wallpaper
+  once (`mb.prop.savecode` remembers it). Every import is looked at (`SAVE.importCode`), asked about (`UI.ask`)
+  and keeps a snapshot. The stage 1 spike (`js/spike.js`) still waits for the user's run in WE: how long a text
+  property may be decides whether a big base's code (some kilobytes) gets through;
 - everything about Wallpaper Engine itself is unverified: shared storage between monitors, mouse drags, a real GPU
   with a large base, real music;
 - balance is by eye throughout (prices, thresholds, the ship, the rating, the Iron Frame);
@@ -872,7 +877,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=56`.
+  (WE's CEF caches aggressively). Current: `v=57`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

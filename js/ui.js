@@ -35,6 +35,33 @@ const WEB_SET = [
   ['raids', 'RAIDS', RAID_MODES, () => GAME.S.raid.mode],
   ['demo', 'TEST MUSIC (A BEAT)', [0, 124], () => AUD.demo ? 124 : 0, onOff]
 ];
+/* A save out of the wallpaper and into it (the user, 2026-12-03): the code GAME.exportCode makes (MB1.<base64>.<sum>).
+   In a browser: a file down and a file up, or the clipboard both ways. In Wallpaper Engine (no file dialog, no
+   keyboard): COPY tries the clipboard, and a code pasted into the wallpaper's "Save code" property is taken in — once
+   a code, remembered in mb.prop.savecode, since WE sends every property at each start. A code is always looked at
+   first and asked about on the wallpaper (UI.ask) before it replaces the game; GAME.importCode keeps a snapshot. */
+const SAVEIO = {
+  pend: null, input: null,
+  why(e) { return { format: 'That is not a save code.', checksum: 'The save code is damaged: its checksum does not match.', state: 'The save code holds a game this version cannot run.', follower: 'Another screen runs the game: import it there.' }[e] || 'The save could not be imported.'; },
+  name() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `motherbase-save-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`; },
+  download() { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([GAME.exportCode()], { type: 'text/plain' })); a.href = url; a.download = this.name(); a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); RADIO.say(`Save exported to ${a.download}.`); return a.download; },
+  async copy() { const s = GAME.exportCode(); let ok = false;
+    try { await navigator.clipboard.writeText(s); ok = true; } catch (e) { try { const t = document.createElement('textarea'); t.value = s; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e2) { ok = false; } }
+    RADIO.say(ok ? `Save code copied: ${fmt(s.length)} characters.` : 'The save code could not be copied here.'); return ok; },
+  pick() { if (!this.input) { const i = this.input = document.createElement('input'); i.type = 'file'; i.accept = '.txt,text/plain'; i.id = 'saveFile'; i.style.display = 'none'; i.onchange = () => { const f = i.files && i.files[0]; if (f) f.text().then(t => this.offer(t), () => RADIO.say('That file could not be read.')); }; document.body.appendChild(i); } this.input.value = ''; this.input.click(); },
+  async paste() { let t = null; try { t = await navigator.clipboard.readText(); } catch (e) { RADIO.say('The clipboard cannot be read here: import a file instead.'); return null; } return this.offer(t); },
+  /* a code looked at; a good one is asked about before it replaces the game */
+  offer(code) {
+    const r = SAVE.importCode(code, s => SIM.valid(s)); if (!r.state) { RADIO.say(this.why(r.error)); return r; }
+    const S = r.state, days = Math.floor((S.stats.played + S.stats.offline) / 86400);
+    UI.ask(`<b>IMPORT THIS SAVE?</b><span>${S.cells.length} ${S.cells.length === 1 ? 'platform' : 'platforms'}, $${fmt(S.res.money)}, ${S.staff ? S.staff.length : 0} aboard, ${days} ${days === 1 ? 'day' : 'days'} of running. The game on now is kept as a snapshot.</span>`, 'IMPORT', () => { const q = GAME.importCode(code); RADIO.say(q.state ? 'Save imported.' : this.why(q.error)); UI.close(); UI.setMode(null); });
+    return r;
+  },
+  /* the "Save code" property of Wallpaper Engine: a code not seen before is offered (UI.update calls take once the interface is up) */
+  prop(v) { this.pend = String(v == null ? '' : v); },
+  take() { const code = (this.pend || '').replace(/\s+/g, ''); this.pend = null; if (!code) return; const key = code.length + ':' + code.slice(-8); let was = null; try { was = localStorage.getItem('mb.prop.savecode'); } catch (e) { /* asked again */ }
+    if (was === key) return; try { localStorage.setItem('mb.prop.savecode', key); } catch (e) { /* asked again next time */ } this.offer(code); }
+};
 const TOUCH_SLOP = 12;   // px a finger may wander and still be a tap
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
 const AWAY_SHOW = 40, AWAY_IDLE = 300;   // (AWAY_MIN, js/game.js: time away worth a summary;) how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
@@ -137,6 +164,7 @@ const UI = {
   /* ---- frame ---- */
   update(dt) {
     if (!this.on) return;
+    if (SAVEIO.pend != null) SAVEIO.take();
     if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) this.el.away.hidden = true;   // counted from the first mouse movement: somebody is there to read it
     else if (this.awayT > 0 && !this.awaySeen && (this.awayIdle = (this.awayIdle || 0) + dt) > AWAY_IDLE) { this.awayT = 0; this.el.away.hidden = true; }   // nobody came: it does not stay on the wallpaper for ever
     this.idle += dt; if (!this.hidden && CFG.we && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
@@ -226,7 +254,7 @@ const UI = {
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
     const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, { top, up, w: W, h: H, x: ox, y: oy } = this.room(); x -= ox; y -= oy;
-    if (this.card.type === 'settings') { e.style.left = Math.max(6, W - w - (narrow ? 6 : 18)) + 'px'; e.style.top = Math.max(top, H - h - up) + 'px'; return; }   // over its button, at the right
+    if (this.card.type === 'settings' || this.card.type === 'save') { e.style.left = Math.max(6, W - w - (narrow ? 6 : 18)) + 'px'; e.style.top = Math.max(top, H - h - up) + 'px'; return; }   // over its button, at the right
     if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = (narrow ? 6 : 18) + 'px'; e.style.top = Math.max(top, H - h - up) + 'px'; return; }   // docked over its button, never on top of it
     e.style.left = clamp(x + 18, 6, Math.max(6, W - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, top, Math.max(top, H - h - low - 8)) + 'px';
   },
@@ -272,14 +300,19 @@ const UI = {
         h += r.ok ? `<div class="sub">${c.scrap ? 'TAKE IT DOWN?' : 'PLATFORM'}<button class="mini${c.scrap ? ' on' : ''}" data-act="scrap">${c.scrap ? `YES · +$${fmt(r.back.money)} · ${r.back.mat} mat` : 'DISMANTLE'}</button>${c.scrap ? '<button class="mini" data-act="keep">NO</button>' : ''}</div>`
           : `<div class="note">Cannot be dismantled: ${r.why === 'helis' ? 'helicopters are based here — sell them first' : r.why === 'cut' ? 'other platforms hang on it' : WHY[r.why] || 'not now'}.</div>`; }
       if (cell.key === 'command') { const R = SIM.rank(S); h += `<div class="sub">BASE RATING <b class="gold">${fmt(R.pts)}</b> — ${R.name.toUpperCase()}</div>` + (R.next ? `<div class="note">${R.next.name} at ${fmt(R.next.at)}</div>` : ''); }
-      if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>` + raidHtml(S);
+      if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>` + raidHtml(S) + '<div class="sub">SAVE<button class="mini" data-act="savecard">EXPORT / IMPORT</button></div>';
     } else if (c.type === 'settings') {
       h = head('SETTINGS', 'this browser') + '<div class="list">';
       for (const [k, label, vals, now, say] of WEB_SET) { const v = now(); h += `<button class="row" data-act="set" data-k="${k}"><b>${label}</b><span class="cost">${String(say ? say(v) : v).toUpperCase()}</span></button>`; }
       const nm = MUSIC.name.length > 22 ? MUSIC.name.slice(0, 21) + '…' : MUSIC.name;   // music from a file: what Wallpaper Engine hears from the system, a browser must be given
       h += `<button class="row" data-act="music"><b>MUSIC FROM A FILE</b><span class="cost">${MUSIC.name ? (MUSIC.playing ? '❚❚ ' : '▶ ') + nm.replace(/[<>&]/g, '') : 'CHOOSE…'}</span></button>` + (MUSIC.name ? '<button class="row" data-act="musicpick"><b>ANOTHER FILE</b><span class="cost">CHOOSE…</span></button>' : '');
+      h += '<button class="row" data-act="savecard"><b>SAVE</b><span class="cost">EXPORT / IMPORT ▶</span></button>';
       if (APP.on && !APP.installed) h += `<button class="row${APP.ask ? '' : ' locked'}" data-act="install"${APP.ask ? '' : ' disabled'}><b>INSTALL AS AN APP</b><span class="cost">${APP.ask ? 'INSTALL' : 'IN THE BROWSER\'S MENU'}</span></button>`;   // a browser that hands the question over: here; another: its own menu (Add to Home Screen, Install)
       h += '</div><div class="note">A click steps a setting on. In Wallpaper Engine these are the wallpaper\'s properties; music there is whatever the PC plays.</div>';
+    } else if (c.type === 'save') {   // the save out and in: files and the clipboard in a browser, the clipboard and a property in Wallpaper Engine
+      const row = (act, a, b) => `<button class="row" data-act="${act}"><b>${a}</b><span class="cost">${b}</span></button>`;
+      h = head('SAVE', 'export / import') + '<div class="list">' + (CFG.we ? '' : row('savefile', 'EXPORT TO A FILE', 'DOWNLOAD') + row('loadfile', 'IMPORT FROM A FILE', 'CHOOSE…')) + row('savecopy', 'COPY THE SAVE CODE', 'COPY') + (CFG.we ? '' : row('loadpaste', 'IMPORT A COPIED CODE', 'PASTE')) + '</div>' +
+        `<div class="note">${CFG.we ? 'To import here: paste a save code into the wallpaper\'s “Save code” property, then confirm on the wallpaper.' : 'A save moves between browsers, the installed app and Wallpaper Engine as a file or as a code.'} Importing keeps the game on now as a snapshot.</div>`;
     } else if (c.type === 'res') {   // oil / fuel: where it comes from, what is sold and for how much, the stock kept
       const F = SIM.flow(S), oil = c.res === 'oil', f = F[c.res], cap = SIM.cap(S)[c.res], n1 = v => v >= 100 ? fmt(v) : String(+v.toFixed(1)), row = (a, b, k) => `<div class="row heli"><b>${a}</b><span class="what">${b || ''}</span><span class="cost">${k}</span></div>`;
       h = head(oil ? 'OIL' : 'FUEL', `${fmt(S.res[c.res])} / ${fmt(cap)}`) + `<div class="sub">${oil ? 'DRAWN' : 'REFINED'}<span class="pg">+${n1(oil ? f.drawn : f.made)} / min</span></div><div class="list">`;
@@ -385,6 +418,8 @@ const UI = {
     else if (d.act === 'set') { const r = WEB_SET.find(x => x[0] === d.k), i = r[2].indexOf(r[3]()); webSet(d.k, r[2][(i + 1) % r[2].length]); this.draw(); }
     else if (d.act === 'music') { MUSIC.toggle(); this.draw(); }
     else if (d.act === 'musicpick') { MUSIC.pick(); }
+    else if (d.act === 'savecard') { this.open({ type: 'save' }, innerWidth, 0); }
+    else if (d.act === 'savefile') SAVEIO.download(); else if (d.act === 'loadfile') SAVEIO.pick(); else if (d.act === 'savecopy') SAVEIO.copy(); else if (d.act === 'loadpaste') SAVEIO.paste();
     else if (d.act === 'install') { const a = APP.ask; if (a) { APP.ask = null; a.prompt(); if (a.userChoice) a.userChoice.then(() => this.draw(), () => {}); } }
     else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }
     else if (d.act === 'keepstock') { const k = SELL_STEPS.findIndex(v => v > GAME.S.sell[c.res] + 1e-9); GAME.cmd('setSell', c.res, SELL_STEPS[k < 0 ? 0 : k]); this.draw(); }

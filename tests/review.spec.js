@@ -390,3 +390,35 @@ for (const kind of ['orbit', 'bridges', 'spiral']) test('a sortie flown out and 
   expect(seen.filter((p, i) => i || p !== 'parked')).toEqual(['spool', 'lift', 'depart', 'away', 'inbound', 'descend', 'parked']); expect(early, 'never down before the sortie ends').toBe(false);
   expect([...routes]).toEqual([kind === 'bridges' ? expect.stringMatching(/bridges|skim/) : kind]); expect(minY).toBeGreaterThan(9); if (kind !== 'bridges') expect(far, 'banked in its turns').toBeGreaterThan(0.1);
 });
+
+test('a save goes out and comes in: a file and the clipboard in a browser, asked about first, a bad code refused', async ({ wp, page }) => {
+  await wp.boot({ we: false });
+  await page.click('#view [data-v="set"]'); await page.click('#card [data-act="savecard"]');
+  expect(await wp.run(() => [...document.querySelectorAll('#card [data-act]')].map(b => b.dataset.act).filter(a => a !== 'close'))).toEqual(['savefile', 'loadfile', 'savecopy', 'loadpaste']);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#card [data-act="savefile"]')]);
+  expect(dl.suggestedFilename()).toMatch(/^motherbase-save-\d{8}-\d{4}\.txt$/);
+  const code = require('fs').readFileSync(await dl.path(), 'utf8'); expect(code).toMatch(/^MB1\./); expect(await wp.run(() => GAME.exportCode())).toBe(code);
+  // the game moves on; the file brings the old one back, after a question
+  await wp.run(() => { GAME.S.res.money += 77777; GAME.S.cells.push({ i: 1, j: 0, key: 'rig', lvl: 1, w: 0 }); GAME.sync(); });
+  const before = await wp.run(() => [GAME.S.res.money, GAME.S.cells.length, SAVE.snapshots().length]);
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#card [data-act="loadfile"]')]);
+  await fc.setFiles({ name: 'save.txt', mimeType: 'text/plain', buffer: Buffer.from(code) }); await page.waitForFunction(() => !document.getElementById('ask').hidden);
+  expect(await wp.run(() => [document.getElementById('ask').innerText.includes('IMPORT THIS SAVE'), GAME.S.cells.length])).toEqual([true, before[1]]);
+  await page.click('#ask [data-a="y"]');
+  const after = await wp.run(() => [GAME.S.res.money, GAME.S.cells.length, SAVE.snapshots().length, PLATFORMS.length]);
+  expect(after[0]).toBeLessThan(before[0] - 70000); expect(after[1]).toBe(before[1] - 1); expect(after[2], 'the game replaced is kept').toBe(before[2] + 1); expect(after[3]).toBe(after[1]);
+  // a code that is not one, and one that is damaged: refused, nothing asked
+  const bad = await wp.run(code => { const a = SAVEIO.offer('hello'), b = SAVEIO.offer(code.slice(0, -1) + (code.slice(-1) === '0' ? '1' : '0')); return [a.error, b.error, document.getElementById('ask').hidden]; }, code);
+  expect(bad).toEqual(['format', 'checksum', true]);
+});
+test('in Wallpaper Engine a code pasted into the "Save code" property is offered on the wallpaper, once; the SAVE card has COPY only', async ({ wp, page }) => {
+  await wp.boot();
+  const code = await wp.run(() => { const c = GAME.exportCode(); GAME.S.res.money += 5000; return c; });
+  await wp.run(code => window.wallpaperPropertyListener.applyUserProperties({ savecode: { value: code } }), code); await wp.sim(0.2);
+  expect(await wp.run(() => document.getElementById('ask').hidden)).toBe(false);
+  const m0 = await wp.run(() => GAME.S.res.money); await page.click('#ask [data-a="y"]'); expect(await wp.run(() => GAME.S.res.money)).toBeLessThan(m0 - 4000);
+  await wp.run(code => window.wallpaperPropertyListener.applyUserProperties({ savecode: { value: code } }), code); await wp.sim(0.2);
+  expect(await wp.run(() => document.getElementById('ask').hidden), 'the same code at the next start: not asked again').toBe(true);
+  expect(await wp.run(() => { UI.open({ type: 'save' }, 0, 0); return [...document.querySelectorAll('#card [data-act]')].map(b => b.dataset.act).filter(a => a !== 'close'); })).toEqual(['savecopy']);
+  expect(await wp.run(() => { UI.close(); UI.open({ type: 'platform', i: 0, j: 0 }, 300, 300); return !!document.querySelector('#card [data-act="savecard"]'); })).toBe(true);
+});

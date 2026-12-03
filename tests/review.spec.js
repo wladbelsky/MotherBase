@@ -157,3 +157,21 @@ test('no settings button inside Wallpaper Engine', async ({ wp }) => {
   await wp.boot();
   expect(await wp.run(() => { UI.refresh(); return getComputedStyle(document.querySelector('#view [data-v="set"]')).display; })).toBe('none');
 });
+
+test('music from a file in a browser: the settings row opens the file dialog, the file is taken and its spectrum is Wallpaper Engine\'s', async ({ wp, page }) => {
+  await wp.boot({ we: false });
+  await page.click('#view [data-v="set"]');
+  expect(await wp.run(() => document.querySelector('#card [data-act="music"] .cost').textContent)).toBe('CHOOSE…');
+  // a second of a 60 Hz tone as a WAV file
+  const rate = 8000, n = rate, buf = Buffer.alloc(44 + n * 2); buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin(i / rate * 2 * Math.PI * 60) * 20000), 44 + i * 2);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#card [data-act="music"]')]);
+  await chooser.setFiles({ name: 'a very long name of a track indeed.wav', mimeType: 'audio/wav', buffer: buf });
+  await page.waitForFunction(() => MUSIC.name !== '');
+  expect(await wp.run(() => { UI.refresh(); return [MUSIC.name, !!MUSIC.el, !!MUSIC.an, document.querySelector('#card [data-act="music"] .cost').textContent.length < 28, !!document.querySelector('#card [data-act="musicpick"]')]; })).toEqual(['a very long name of a track indeed.wav', true, true, true, true]);
+  // the spectrum: 128 values, both channels alike, a low tone in the low bands only
+  const sp = await wp.run(() => { const bins = new Uint8Array(1024); bins[3] = 255; return MUSIC.spectrum(bins, 44100, 2048); });
+  expect(sp.length).toBe(128); expect(sp.slice(0, 64)).toEqual(sp.slice(64)); expect(Math.max(...sp.slice(0, 8))).toBeCloseTo(1, 5); expect(Math.max(...sp.slice(12, 64))).toBe(0);
+  expect(await wp.run(() => { MUSIC.toggle(); MUSIC.toggle(); return true; }), 'play and pause do not throw').toBe(true);
+});

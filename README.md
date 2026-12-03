@@ -40,7 +40,8 @@ Everything is done with clicks (Wallpaper Engine passes no keyboard and no mouse
   stock (a click changes it). **MATERIALS**: the market.
 - A dock (and one more platform) keeps a side to the sea: **TURN** on its card picks which.
 - A big base: drag the scene or use the arrows at the bottom right; **+ / −** zoom, **◎** comes home.
-- In a browser **⚙** (bottom right) opens the settings that Wallpaper Engine has as properties.
+- In a browser **⚙** (bottom right) opens the settings that Wallpaper Engine has as properties, a test beat, and
+  **MUSIC FROM A FILE**: pick an audio file and the base hears it as it would the PC's sound in Wallpaper Engine.
 
 ## Wallpaper Engine properties
 | Property | What it does |

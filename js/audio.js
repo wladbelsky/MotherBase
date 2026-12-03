@@ -41,7 +41,7 @@ const AUD = {
   beat(band, k) { if (band === 'low') this.pulse = Math.min(1, 0.5 + 0.25 * k); for (const f of this.listeners) f(band, k); },
   update(dt) {
     this.t += dt; this.pulse = Math.max(0, this.pulse - dt * 3.5);
-    if (this.demo) this.feed(this.demoFrame(this.t));
+    if (this.demo && !MUSIC.playing) this.feed(this.demoFrame(this.t));
     const hot = this.since >= 0 && this.active && this.t - this.since >= ARM;
     if (!this.armed) { this.armed = hot; this.hold = 0; }
     else if (this.active) this.hold = 0;
@@ -55,5 +55,40 @@ const AUD = {
     return arr;
   }
 };
+/* Music from a file, in a browser (the siblings' audio-file player; Wallpaper Engine hands over the system's sound
+   instead, and there the wallpaper itself never plays any): the file is played aloud and analysed with Web Audio
+   into the same 128 values WE gives — 64 log-spaced bands from 40 Hz to 14 kHz, both channels alike, 0..1, some 30
+   times a second. Chosen from the SETTINGS card (js/ui.js): pick() opens the file dialog, toggle() plays / pauses. */
+const MUSIC = {
+  el: null, ctx: null, an: null, bins: null, playing: false, name: '', input: null,
+  pick() {
+    if (!this.input) { const i = this.input = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*'; i.id = 'musicFile'; i.style.display = 'none'; i.onchange = () => { const f = i.files && i.files[0]; if (f) this.load(f); }; document.body.appendChild(i); }
+    this.input.value = ''; this.input.click();
+  },
+  load(f) {
+    if (this.el) { this.el.pause(); URL.revokeObjectURL(this.el.src); this.playing = false; }
+    try {
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const a = new Audio(URL.createObjectURL(f)); a.loop = true;
+      this.an = this.ctx.createAnalyser(); Object.assign(this.an, { fftSize: 2048, smoothingTimeConstant: 0.3, minDecibels: -90, maxDecibels: -10 });
+      this.ctx.createMediaElementSource(a).connect(this.an); this.an.connect(this.ctx.destination);
+      this.bins = new Uint8Array(this.an.frequencyBinCount); this.el = a; this.name = f.name || 'audio';
+      a.onplay = () => { this.playing = true; }; a.onpause = a.onended = () => { this.playing = false; };
+      this.ctx.resume(); const p = a.play(); if (p && p.catch) p.catch(() => { /* not allowed to start by itself: the row plays it on a click */ });
+    } catch (e) { this.name = ''; this.el = null; console.warn('audio file: cannot play', e); }
+  },
+  toggle() { if (!this.el) return this.pick(); this.ctx.resume(); if (this.el.paused) { const p = this.el.play(); if (p && p.catch) p.catch(() => {}); } else this.el.pause(); },
+  /* the analyser's bins as Wallpaper Engine's spectrum */
+  spectrum(bins, rate, fft) {
+    const bw = rate / fft, arr = new Array(128);
+    for (let i = 0; i < 64; i++) {
+      const b0 = Math.floor(40 * Math.pow(350, i / 64) / bw), b1 = Math.max(b0 + 1, Math.ceil(40 * Math.pow(350, (i + 1) / 64) / bw));
+      let m = 0; for (let b = b0; b < b1 && b < bins.length; b++) m = Math.max(m, bins[b]);
+      arr[i] = arr[64 + i] = Math.pow(m / 255, 2.2);
+    }
+    return arr;
+  }
+};
+setInterval(() => { if (!MUSIC.playing || !MUSIC.an || typeof ready === 'undefined' || !ready) return; MUSIC.an.getByteFrequencyData(MUSIC.bins); AUD.feed(MUSIC.spectrum(MUSIC.bins, MUSIC.ctx.sampleRate, MUSIC.an.fftSize)); }, 33);
 { const q = new URLSearchParams(location.search); if (q.has('demo')) AUD.demo = clamp(parseFloat(q.get('demo')) || 124, 60, 200); }
 if (window.wallpaperRegisterAudioListener) window.wallpaperRegisterAudioListener(arr => { if (typeof ready !== 'undefined' && ready && !AUD.demo) AUD.feed(arr); });

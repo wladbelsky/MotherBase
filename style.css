@@ -118,6 +118,7 @@ body.hud-radio #hud > :not(#radio):not(#ask), body.hud-none #hud > :not(#ask) { 
 #view { position: absolute; right: 18px; bottom: 58px; display: flex; gap: 6px; }
 #view button { font: inherit; font-size: 1.25em; line-height: 1; width: 2.1em; height: 2.1em; color: inherit; cursor: pointer; background: rgba(8,14,20,.84); border: 1px solid rgba(var(--ui), .55); border-radius: 4px; box-shadow: 0 4px 18px rgba(0,0,0,.4); }
 #view button:hover { background: rgb(var(--ui)); color: #0a1220; }
+#view .web { display: none; } body.web #view .web { display: block; margin-left: 8px; }
 #view .pan { display: none; } body.roam #view .pan { display: block; } #view .pan + :not(.pan) { margin-left: 8px; }
 body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
 /* raids: the alert in the top bar, a knocked-out module on its card */
@@ -137,3 +138,14 @@ body.roam #c { cursor: grab; } body.roam #c:active { cursor: grabbing; }
 #card .sw.on { background: rgba(var(--ui), .28); } #card .sw.on b { color: rgb(var(--ui)); }
 #card .sw.locked { cursor: default; } #card .sw.locked b, #card .sw.locked .chips { opacity: .45; }
 #card .sw.buy .what { color: rgb(var(--ui)); opacity: 1; } #card .sw.poor .what { color: #ff8a70; opacity: 1; }
+
+/* a narrow screen (a phone's browser): the bar wraps instead of running off both sides, the view buttons sit above
+   the main ones instead of on them */
+@media (max-width: 760px) {
+  #bar { left: 6px; right: 6px; transform: none; flex-wrap: wrap; font-size: .8em; }
+  #bar .res { flex: 1 1 auto; justify-content: center; padding: .35em .5em; }
+  #btns { left: 6px; right: 6px; gap: 6px; }
+  #btns button { flex: 1 1 0; min-width: 0; padding-left: .3em; padding-right: .3em; letter-spacing: .06em; }
+  #view { right: 6px; bottom: 112px; }
+  #card { max-width: calc(100vw - 12px); }
+}

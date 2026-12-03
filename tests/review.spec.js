@@ -138,3 +138,22 @@ test('the summary of the time away does not stay for ever with nobody there', as
   await wp.sim(200); expect(await wp.run(() => !document.getElementById('away').hidden), 'still up after a few minutes').toBe(true);
   await wp.sim(120); expect(await wp.run(() => !document.getElementById('away').hidden), 'gone after five').toBe(false);
 });
+
+test('in a browser a SETTINGS button opens a card that steps each setting and keeps it; in Wallpaper Engine there is none', async ({ wp, page }) => {
+  await wp.boot({ we: false });
+  expect(await wp.run(() => { UI.refresh(); const b = document.querySelector('#view [data-v="set"]'), r = b.getBoundingClientRect(); return [getComputedStyle(b).display !== 'none', r.bottom < innerHeight && r.top > innerHeight / 2 && r.right <= innerWidth]; }), 'shown, at the bottom of the screen').toEqual([true, true]);
+  await page.click('#view [data-v="set"]');
+  const val = k => wp.run(k => document.querySelector(`#card [data-act="set"][data-k="${k}"] .cost`).textContent, k);
+  expect(await wp.run(() => document.querySelectorAll('#card [data-act="set"]').length)).toBeGreaterThanOrEqual(10);
+  expect([await val('weather'), await val('time'), await val('cameramode')]).toEqual(['OFF', 'PC CLOCK', 'STATIC']);
+  await page.click('#card [data-k="time"]'); await page.click('#card [data-k="cameramode"]'); await page.click('#card [data-k="weather"]'); await page.click('#card [data-k="raids"]'); await page.click('#card [data-k="demo"]');
+  expect([await val('time'), await val('cameramode'), await val('weather'), await val('demo')]).toEqual(['06:00', 'ORBIT', 'CLEAR', 'ON']);
+  expect(await wp.run(() => [CFG.timeMode, CFG.fixedHour, CFG.camMode, CFG.weather, GAME.S.raid.mode, AUD.demo, CFG.we])).toEqual(['fixed', 6, 'orbit', 'clear', 'off', 124, false]);
+  // kept: a reload has them again (but for what the address itself names: the harness asks for weather=off)
+  await wp.reload();
+  expect(await wp.run(() => [CFG.timeMode, CFG.fixedHour, CFG.camMode, CFG.weather, AUD.demo])).toEqual(['fixed', 6, 'orbit', 'off', 124]);
+});
+test('no settings button inside Wallpaper Engine', async ({ wp }) => {
+  await wp.boot();
+  expect(await wp.run(() => { UI.refresh(); return getComputedStyle(document.querySelector('#view [data-v="set"]')).display; })).toBe('none');
+});

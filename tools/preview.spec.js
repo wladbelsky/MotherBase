@@ -159,6 +159,15 @@ test('cards scrap', async ({ wp }) => {
   await wp.run(() => UI.open({ type: 'platform', i: 0, j: 0 }, 500, 120)); await wp.snap('test-results/card-command.jpg');
 });
 
+// a phone's browser: the settings button and its card
+test('phone settings', async ({ wp, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await wp.boot({ we: false, query: '?hour=15' }); await wp.sim(1); fs.mkdirSync('test-results', { recursive: true });
+  await wp.snap('test-results/phone.jpg');
+  await page.click('#view [data-v="set"]'); await wp.snap('test-results/phone-settings.jpg');
+  await page.click('#opsBtn'); await wp.snap('test-results/phone-flights.jpg');
+});
+
 // a dock and the Iron Frame's bay turned by the player; the fuel card
 test('turned piers', async ({ wp }) => {
   await wp.boot({ query: '?hour=15&zoom=75' });

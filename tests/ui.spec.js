@@ -214,9 +214,10 @@ test('the view: a drag pans within the base, + and − zoom, ◎ comes home; a b
   await wp.run(() => UI.refresh()); expect(await shown()).toEqual(['block', true]);
   // the arrows: a third of the frame a click, the way they point on the screen
   const scr = () => wp.run(() => { const v = new V3(0, 22, 0).project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; });
-  const s0 = await scr(); await wp.page.click('#view [data-v="r"]'); const s1 = await scr(); await wp.page.click('#view [data-v="u"]'); const s2 = await scr();
+  const s0 = await scr(); await wp.page.click('#view [data-v="r"]'); const mid = await scr(); await wp.sim(0.15); const part = await scr(); await wp.sim(2); const s1 = await scr(); await wp.page.click('#view [data-v="u"]'); await wp.sim(2); const s2 = await scr();
+  expect(mid[0], 'it glides: nothing at the click itself').toBe(s0[0]); expect(s0[0] - part[0], 'part of the way a moment later').toBeGreaterThan(20); expect(part[0] - s1[0]).toBeGreaterThan(20);
   expect(s0[0] - s1[0], 'the view went right: the base slid left').toBeGreaterThan(200); expect(s2[1] - s1[1], 'the view went up').toBeGreaterThan(40);
-  const s3 = await scr(); await wp.page.click('#view [data-v="l"]'); expect((await scr())[0] - s3[0], 'and back left').toBeGreaterThan(200);
+  const s3 = await scr(); await wp.page.click('#view [data-v="l"]'); await wp.sim(2); expect((await scr())[0] - s3[0], 'and back left').toBeGreaterThan(200);
   for (let k = 0; k < 6; k++) await wp.page.click('#view [data-v="out"]');
   expect((await tgt())[2]).toBe(760);
   await wp.page.click('#view [data-v="home"]');

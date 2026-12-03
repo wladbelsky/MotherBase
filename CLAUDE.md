@@ -88,6 +88,13 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   module, Extraction's bonus, what goes to the refineries, what is sold a minute and for how much, sold in all, and
   the stock kept — a button steps `S.sell[res]` through `SELL_STEPS` (0 / 10 / 25 / 50 / 75 / 100 % of the
   capacity; what comes over it is sold at once — fuel always was, at $9, over half the store).
+- **Settings in a browser** (the user, 2026-12-03, on a phone: there was no way to set anything): the ⚙ button by
+  the view buttons (`body.web`: only when not in Wallpaper Engine) opens the SETTINGS card — `WEB_SET` in
+  `js/ui.js`, a row a setting, a click steps it; `webSet` (`js/main.js`) applies it through the property listener
+  and keeps it in `mb.web`, `webLoad` puts them back at a start unless the address names that setting.
+- **A narrow screen** (`@media (max-width: 760px)` in `style.css`, `narrow` in `UI.place`): the bar wraps, the
+  view buttons sit a row above the main ones, cards keep inside the screen.
+- **The arrow buttons glide**: `viewStep` adds to `VIEW_GO`, `viewEase` eases it off each step.
 - The summary of the time away goes by itself: `AWAY_SHOW` 40 s after the mouse first moves, or `AWAY_IDLE` 5 min
   with nobody there at all.
 
@@ -774,7 +781,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=36`.
+  (WE's CEF caches aggressively). Current: `v=37`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

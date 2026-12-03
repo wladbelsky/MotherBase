@@ -27,8 +27,8 @@ if (QS.has('shadows')) CFG.shadows = QS.get('shadows') !== '0';
 
 /* ---- Wallpaper Engine properties ---- */
 window.wallpaperPropertyListener = {
-  applyUserProperties(p) {
-    CFG.we = true;
+  applyUserProperties(p, web) {   // web: from the browser's own settings card (webSet), not from Wallpaper Engine
+    if (!web) CFG.we = true;
     const has = k => p[k] !== undefined && p[k] !== null;
     if (has('zoom')) CFG.zoom = p.zoom.value;
     if (has('cameramode')) CFG.camMode = p.cameramode.value;
@@ -58,6 +58,16 @@ window.wallpaperPropertyListener = {
   applyGeneralProperties(p) { if (p.fps !== undefined) fpsLimit = p.fps; },
   setPaused(v) { paused = v; if (v) GAME.save(Date.now()); }
 };
+/* Settings in a browser (no Wallpaper Engine to set properties in): the SETTINGS card (js/ui.js) changes one at a time
+   through the same listener; they are kept in localStorage (mb.web) and put back at the next start — unless the
+   address names that setting itself (?hour=, ?weather=…). 'time' is the clock or a fixed hour, 'demo' the test beat. */
+const WEB_KEY = 'mb.web', WEB_QS = { time: 'hour', weather: 'weather', cameramode: 'cam', cameraangle: 'az', waveheight: 'waves', progression: 'prog', raids: 'raids', bloom: 'bloom', shadows: 'shadows', demo: 'demo' };
+function webSet(k, v, keep) {
+  if (k === 'demo') AUD.demo = v;
+  else window.wallpaperPropertyListener.applyUserProperties(k === 'time' ? { timemode: { value: v === 'real' ? 'real' : 'fixed' }, fixedhour: { value: v === 'real' ? CFG.fixedHour : v } } : { [k]: { value: v } }, true);
+  if (keep !== false) try { const m = JSON.parse(localStorage.getItem(WEB_KEY) || '{}'); m[k] = v; localStorage.setItem(WEB_KEY, JSON.stringify(m)); } catch (e) { /* not kept */ }
+}
+function webLoad() { if (CFG.we) return; try { const m = JSON.parse(localStorage.getItem(WEB_KEY) || '{}'); for (const k in m) if (!QS.has(WEB_QS[k] || k)) webSet(k, m[k], false); } catch (e) { /* nothing kept */ } }
 function applyHud() { document.body.classList.toggle('hud-radio', CFG.hud === 'radio'); document.body.classList.toggle('hud-none', CFG.hud === 'none'); }
 /* "Reset progress" asks only when it goes from off to on while we watch: WE sends every property at each start, and a
    box left ticked must not ask again (nor must the very first value seen) */
@@ -262,10 +272,23 @@ function viewPan(dx, dy) {
   groundAt(0, 0, 22, _va); groundAt(-dx / innerWidth * 2, dy / innerHeight * 2, 22, _vb);
   VIEW.px += _vb.x - _va.x; VIEW.pz += _vb.z - _va.z; viewPlace(); updateCameraPose(); return true;
 }
-/* a third of the frame towards a side of the screen (sx, sy: −1 / 0 / 1): the arrow buttons, for where a drag is not to be had */
-function viewStep(sx, sy) { if (viewPan(-sx * innerWidth * 0.3, sy * innerHeight * 0.3)) viewKeep(); }
+/* a third of the frame towards a side of the screen (sx, sy: −1 / 0 / 1): the arrow buttons, for where a drag is not to be had.
+   The view glides there (the user, 2026-12-03): the way to go is kept in VIEW_GO and eased off by viewEase each step. */
+const VIEW_GO = { x: 0, z: 0, on: false };
+function viewStep(sx, sy) {
+  if (!viewRoam()) return;
+  groundAt(0, 0, 22, _va); groundAt(sx * 0.6, sy * 0.6, 22, _vb);
+  VIEW_GO.x += _vb.x - _va.x; VIEW_GO.z += _vb.z - _va.z; VIEW_GO.on = true;
+}
+function viewEase(dt) {
+  if (!VIEW_GO.on) return;
+  const k = 1 - Math.exp(-dt * 6), dx = VIEW_GO.x * k, dz = VIEW_GO.z * k, x0 = VIEW.px, z0 = VIEW.pz;
+  VIEW.px += dx; VIEW.pz += dz; viewPlace(); updateCameraPose();
+  VIEW_GO.x = Math.abs(VIEW.px - x0 - dx) > 1e-6 ? 0 : VIEW_GO.x - dx; VIEW_GO.z = Math.abs(VIEW.pz - z0 - dz) > 1e-6 ? 0 : VIEW_GO.z - dz;   // stopped at the base's edge: no further that way
+  if (Math.hypot(VIEW_GO.x, VIEW_GO.z) < 0.05) { VIEW_GO.x = VIEW_GO.z = 0; VIEW_GO.on = false; viewKeep(); }
+}
 function viewZoom(dir) { VIEW.k *= dir > 0 ? 0.8 : 1.25; viewPlace(); updateCamera(); viewKeep(); }
-function viewHome() { VIEW.px = VIEW.pz = 0; VIEW.k = 1; viewPlace(); updateCamera(); viewKeep(); }
+function viewHome() { VIEW_GO.x = VIEW_GO.z = 0; VIEW_GO.on = false; VIEW.px = VIEW.pz = 0; VIEW.k = 1; viewPlace(); updateCamera(); viewKeep(); }
 let camAz = CFG.camAngle * DEG, camT = 0;
 function resize() { renderer.setSize(window.innerWidth, window.innerHeight, false); updateCamera(); }
 /* the frame follows the base's extent (BOUNDS.viewH at zoom 100; narrow windows get more height), the haze the frame */
@@ -445,7 +468,7 @@ function step(dt) {
   waveAdvance(dt);
   waterUniforms.uPh.value.set(WAVE.phase[0], WAVE.phase[1], WAVE.phase[2], WAVE.phase[3]); waterUniforms.uAmp.value = WAVE.amp;
   if (!warming) { AUD.update(dt); GAME.step(dt, Date.now()); HELIS.update(dt); SHIPS.update(dt); IRON.update(dt); RAID.update(dt); UI.update(dt); RADIO.update(dt); }
-  moveCamera(dt);
+  moveCamera(dt); viewEase(dt);
   updatePlatform(dt);
   FX.flame.update(dt);
   FX.smoke.update(dt, ENV.smokeTint, camera);
@@ -457,3 +480,4 @@ function step(dt) {
 }
 
 init();
+webLoad();

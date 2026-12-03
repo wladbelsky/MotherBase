@@ -19,6 +19,22 @@ function secretKey(S, k) { return !!DEFS[k].secret && !SIM.count(S, k) && SIM.mi
 function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : m.what === 'saga' ? `the special contract ${SAGA[m.need - 1].name}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
 
+/* the browser's SETTINGS card (a wallpaper in Wallpaper Engine has its properties there instead): a row a setting,
+   a click steps it through its values — [key for webSet, label, values, what it is now, how a value reads] */
+const onOff = v => v ? 'ON' : 'OFF', pct = v => v + ' %';
+const WEB_SET = [
+  ['cameramode', 'CAMERA', ['static', 'orbit', 'drift'], () => CFG.camMode],
+  ['cameraangle', 'CAMERA ANGLE', [0, 45, 90, 135, 180, 225, 270, 315], () => CFG.camAngle, v => v + '°'],
+  ['time', 'TIME OF DAY', ['real', 6, 9, 12, 15, 18, 21, 0], () => CFG.timeMode === 'real' ? 'real' : CFG.fixedHour, v => v === 'real' ? 'PC CLOCK' : String(v).padStart(2, '0') + ':00'],
+  ['weather', 'WEATHER', ['auto', 'off', 'clear', 'overcast', 'rain', 'fog', 'storm'], () => CFG.weather],
+  ['waveheight', 'WAVES', [50, 100, 150, 200], () => CFG.waves, pct],
+  ['shadows', 'SHADOWS', [true, false], () => !!CFG.shadows, onOff],
+  ['bloom', 'BLOOM', [true, false], () => !!CFG.bloom, onOff],
+  ['hudscale', 'INTERFACE SIZE', [80, 100, 120, 150], () => CFG.hudScale, pct],
+  ['progression', 'PROGRESSION', Object.keys(PROGRESSION), () => GAME.S.prog],
+  ['raids', 'RAIDS', RAID_MODES, () => GAME.S.raid.mode],
+  ['demo', 'TEST MUSIC (A BEAT)', [0, 124], () => AUD.demo ? 124 : 0, onOff]
+];
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
 const AWAY_MIN = 60, AWAY_SHOW = 40, AWAY_IDLE = 300;   // time away worth a summary (s); how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
 const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
@@ -63,7 +79,7 @@ const UI = {
     addEventListener('mousemove', e => { const d = this.drag; if (!d) return; if (!(e.buttons & 1)) { this.drag = null; return; }
       d.far += Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y); if (d.far > 6) { if (!this.dragged) { this.dragged = true; this.close(); } viewPan(e.clientX - d.x, e.clientY - d.y); } d.x = e.clientX; d.y = e.clientY; });
     addEventListener('mouseup', () => { if (this.drag && this.dragged) viewKeep(); this.drag = null; });
-    for (const b of document.querySelectorAll('#view button')) b.onclick = e => { e.stopPropagation(); const v = b.dataset.v, P = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[v]; if (P) viewStep(P[0], P[1]); else if (v === 'home') viewHome(); else viewZoom(v === 'in' ? 1 : -1); this.roam(); };
+    for (const b of document.querySelectorAll('#view button')) b.onclick = e => { e.stopPropagation(); const v = b.dataset.v, P = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[v]; if (P) viewStep(P[0], P[1]); else if (v === 'set') { if (this.card && this.card.type === 'settings') this.close(); else { this.setMode(null); this.open({ type: 'settings' }, innerWidth, 0); } } else if (v === 'home') viewHome(); else viewZoom(v === 'in' ? 1 : -1); this.roam(); };
     addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
     this.el.paint.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'paint') this.close(); else { this.setMode(null); this.open({ type: 'paint', tab: 'base' }, 0, 0); } };
     this.el.away.onclick = e => { e.stopPropagation(); this.awayT = 0; this.el.away.hidden = true; };
@@ -127,7 +143,7 @@ const UI = {
       cell('fleet', 'FLEET', `${S.helis.filter(h => h.st === 'ready').length}`, `/ ${S.helis.length} ready` + (SIM.allBays(S) > S.helis.length ? ` · ${SIM.allBays(S) - S.helis.length} free` : '')) +
       (S.raid.alert ? '<div class="res alert"><b>RAID</b></div>' : '');
     this.el.ops.classList.toggle('on', !!this.card && this.card.type === 'ops'); this.el.crew.classList.toggle('on', !!this.card && this.card.type === 'crew'); this.el.paint.classList.toggle('on', !!this.card && this.card.type === 'paint');
-    this.el.build.classList.toggle('on', this.mode === 'build'); this.roam();
+    this.el.build.classList.toggle('on', this.mode === 'build'); this.roam(); document.body.classList.toggle('web', !CFG.we);   // the settings button: in a browser only
     // something affordable to build: a mark on the button
     this.el.build.classList.toggle('can', this.mode !== 'build' && this.sites().length > 0 && MODULE_KEYS.some(k => { const c = SIM.cost(S, k, 1, true); return !DEFS[k].unique && !SIM.missing(S, k, 1).length && SIM.afford(S, c); }));
     if (this.card) this.draw();
@@ -194,8 +210,10 @@ const UI = {
   close() { this.card = null; this.el.card.hidden = true; },
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
-    if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = '18px'; e.style.top = Math.max(44, innerHeight - h - 112) + 'px'; return; }   // docked over its button, never on top of it
-    e.style.left = clamp(x + 18, 8, innerWidth - w - 8) + 'px'; e.style.top = clamp(y - h / 2, 44, innerHeight - h - CFG.hudBottom - 8) + 'px';
+    const narrow = innerWidth <= 760, up = narrow ? 166 : 112;   // a phone: the view buttons sit a row higher, the bar is three rows
+    if (this.card.type === 'settings') { e.style.left = Math.max(6, innerWidth - w - (narrow ? 6 : 18)) + 'px'; e.style.top = Math.max(narrow ? 100 : 44, innerHeight - h - up) + 'px'; return; }   // over its button, at the right
+    if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = (narrow ? 6 : 18) + 'px'; e.style.top = Math.max(narrow ? 100 : 44, innerHeight - h - up) + 'px'; return; }   // docked over its button, never on top of it
+    e.style.left = clamp(x + 18, 6, Math.max(6, innerWidth - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, narrow ? 100 : 44, Math.max(narrow ? 100 : 44, innerHeight - h - CFG.hudBottom - 8)) + 'px';
   },
   draw() {
     const S = GAME.S, c = this.card, e = this.el.card; let h = '';
@@ -239,6 +257,10 @@ const UI = {
           : `<div class="note">Cannot be dismantled: ${r.why === 'helis' ? 'helicopters are based here — sell them first' : r.why === 'cut' ? 'other platforms hang on it' : WHY[r.why] || 'not now'}.</div>`; }
       if (cell.key === 'command') { const R = SIM.rank(S); h += `<div class="sub">BASE RATING <b class="gold">${fmt(R.pts)}</b> — ${R.name.toUpperCase()}</div>` + (R.next ? `<div class="note">${R.next.name} at ${fmt(R.next.at)}</div>` : ''); }
       if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>` + raidHtml(S);
+    } else if (c.type === 'settings') {
+      h = head('SETTINGS', 'this browser') + '<div class="list">';
+      for (const [k, label, vals, now, say] of WEB_SET) { const v = now(); h += `<button class="row" data-act="set" data-k="${k}"><b>${label}</b><span class="cost">${String(say ? say(v) : v).toUpperCase()}</span></button>`; }
+      h += '</div><div class="note">A click steps a setting on. In Wallpaper Engine these are the wallpaper\'s properties.</div>';
     } else if (c.type === 'res') {   // oil / fuel: where it comes from, what is sold and for how much, the stock kept
       const F = SIM.flow(S), oil = c.res === 'oil', f = F[c.res], cap = SIM.cap(S)[c.res], n1 = v => v >= 100 ? fmt(v) : String(+v.toFixed(1)), row = (a, b, k) => `<div class="row heli"><b>${a}</b><span class="what">${b || ''}</span><span class="cost">${k}</span></div>`;
       h = head(oil ? 'OIL' : 'FUEL', `${fmt(S.res[c.res])} / ${fmt(cap)}`) + `<div class="sub">${oil ? 'DRAWN' : 'REFINED'}<span class="pg">+${n1(oil ? f.drawn : f.made)} / min</span></div><div class="list">`;
@@ -331,6 +353,7 @@ const UI = {
     else if (d.act === 'heli') { GAME.cmd('buyHeli', c.i, c.j, d.type); this.draw(); }
     else if (d.act === 'scrap') { if (c.scrap) { GAME.cmd('demolish', c.i, c.j); this.close(); } else { c.scrap = true; this.draw(); } }
     else if (d.act === 'keep') { c.scrap = false; this.draw(); }
+    else if (d.act === 'set') { const r = WEB_SET.find(x => x[0] === d.k), i = r[2].indexOf(r[3]()); webSet(d.k, r[2][(i + 1) % r[2].length]); this.draw(); }
     else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }
     else if (d.act === 'keepstock') { const k = SELL_STEPS.findIndex(v => v > GAME.S.sell[c.res] + 1e-9); GAME.cmd('setSell', c.res, SELL_STEPS[k < 0 ? 0 : k]); this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }

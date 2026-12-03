@@ -192,13 +192,17 @@ resize re-clamps the zoom; a stock mark still waiting belongs to its game and is
   and keeps a snapshot. The stage 1 spike (`js/spike.js`) still waits for the user's run in WE: how long a text
   property may be decides whether a big base's code (some kilobytes) gets through. **By QR code** (the user,
   2026-12-03): SHOW AS A QR CODE draws the game's address with the save in its `#save=` fragment as the short code
-  `MB2.<base64url of the deflated JSON>.<sum>` (`SAVEIO.short` / `expand`, CompressionStream); a phone's camera
-  opens the page, which takes the save out of the address and offers it (`fromLink`). A base whose short code is
-  over `QR.MAX` 2953 bytes is told to use a file. Back in: IMPORT FROM A QR IMAGE (a saved image or a screenshot;
-  `QR.read`, or `BarcodeDetector` where the browser has it), and in Wallpaper Engine the file property `saveqr`
-  (`qrProp`: **not known to work there** — a local picture may not be readable by the page). **The first codes no phone read** (the user, 2026-12-03): the alignment patterns stood in the wrong places from
-  version 7 up (`QR.align`: fixed, held to the standard's table by the tests) — our own reader shared the mistake
-  and read them. **Whether a phone reads them now is not yet known**;
+  `MB3.<digits>` — the deflated JSON and its checksum's four bytes as decimal digits (`QR.digits`: seven bytes are
+  seventeen digits), the address in the code's byte mode and the digits in its **numeric mode**, which holds them
+  at under 2 % over their size (base64, the first try — `MB2`, still taken — cost a third: a code some four
+  versions bigger). A phone's camera opens the page, which takes the save out of the address and offers it
+  (`fromLink`). A base that does not fit one code (version 40) is told to use a file. Back in: IMPORT FROM A QR
+  IMAGE (a saved image or a screenshot; `QR.read`, or `BarcodeDetector` where the browser has it), and in Wallpaper
+  Engine the file property `saveqr` (`qrProp`: **not known to work there** — a local picture may not be readable
+  by the page). **The code is made by a library** (`js/qrcode.js`: qrcode-generator 1.4.4, MIT, vendored — never
+  edit it): our own maker had the alignment patterns in the wrong places from version 7 up and no phone read its
+  codes, while our own reader shared the mistake (the user, 2026-12-03). The tests now hold our reader's layout to
+  the library's, module for module. **Whether a phone reads the new codes is not yet known**;
 - everything about Wallpaper Engine itself is unverified: shared storage between monitors, mouse drags, a real GPU
   with a large base, real music;
 - balance is by eye throughout (prices, thresholds, the ship, the rating, the Iron Frame);
@@ -448,7 +452,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/raid.js` | `RAID`: a wave on the screen — the pooled raiders (`RAIDERS`, `raidBoat`, `raidDrone`, an attack helicopter in `RAID_PAINT`), `start` / `wave` / `end`, `volley` (turrets on the low beats), `salvo` (a launcher's missile on a strong one), `incoming`, `missile` / `fly` / `blast`, the veil over a loss not yet seen (`veiled`, `reveal`) |
 | `js/radio.js` | `RADIO`: the feed at the bottom — `text(S, e)` turns an event into a line with names, a queue shown a line every 1.4 s, three at most, 9 s each; stays when the interface fades |
 | `js/ui.js` | `UI`: the top bar (`refresh`, 4 Hz), BUILD mode (`sites`, `setMode`, `ghost`), picking (`cellAt`, `click`), the cards (`open` / `draw` / `act`: a site's module list, a platform's level / job / upgrade, the materials market, flight operations, the crew: departments and the roster in pages), the fade while the mouse is still; `fmt`, `fmtTime`, `GIVES` (a level's effects as text), `WHY` |
-| `js/qr.js` | `QR`: a QR code made from a text (`make`: byte mode, level L, versions 1–40, the mask by penalty) and one read back from a square-on picture of it (`read`: no error correction); pure, our own after the standard |
+| `js/qrcode.js` | vendored: Kazuhiko Arase's qrcode-generator 1.4.4 (MIT), the global `qrcode`; loaded just before `js/qr.js`; never edit it |
+| `js/qr.js` | `QR`: `make` (the library, level L; byte and numeric segments), `digits` / `bytes` (bytes as decimal digits and back), and our own reader of a square-on picture of such a code (`read`: no error correction; `layout`, `align`, `path`, `order`) |
 | `js/spike.js` | the stage 1 save-code spike (temporary) |
 | `js/main.js` | WE properties, `init`, the base (`PLATFORMS`, `BRIDGES`, `BOUNDS`, `addPlatform`, `removePlatform`, `linkBase`, `layoutBase`), `PIPE`, `buildWater`, the camera (`updateCamera`, `moveCamera`, `groundAt`; the view: `VIEW`, `viewPlace`, `viewPan`, `viewZoom`, `viewHome`, `viewKeep`), `updateEnvironment`, `updateLights`, `updatePlatform` (flares, cranes, radars, dishes, turrets, foam), `fitShadow`, `step`, `frame` |
 | `js/iron.js` | `IRON`: the Iron Frame at the base — `bay`, `here`, `make` / `drop` (a skin: the model again), `plan` (the cells of a walk: walk / vault / duck), `go(dir, from)`, `onBeat` (a missile from the pod), `splash`, `update`; `IRON_OFF`, `IRON_REACH`, `IRON_REST`, `IRON_ARM` |
@@ -931,7 +936,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=69`.
+  (WE's CEF caches aggressively). Current: `v=70`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

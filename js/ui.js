@@ -63,19 +63,22 @@ const SAVEIO = {
     const key = code.length + ':' + code.slice(-8); let was = null; try { was = localStorage.getItem('mb.prop.savecode'); } catch (e) { /* asked again */ }
     if (was === key) return; try { localStorage.setItem('mb.prop.savecode', key); } catch (e) { /* asked again next time */ } this.offerAny(code); },
   /* ---- by QR code (the user, 2026-12-03: handy for a phone; in Wallpaper Engine a picture can be handed in) ----
-     The code in a QR is the short one: MB2.<base64url of the deflated JSON>.<the same checksum> — a QR holds 2953
-     bytes at most — behind the game's address, so a phone's camera opens the page with the save in its #fragment
+     The code in a QR is the short one (short(): MB3.<digits>) behind the game's address, so a phone's camera opens the page with the save in its #fragment
      (never sent to a server) and the page offers it (fromLink). Read back from a picture of our own code (QR.read:
      a saved image or a screenshot, square-on) — or by the browser's BarcodeDetector where it has one. */
   URL: 'https://wladbelsky.github.io/MotherBase/', link: null, box: null,
   async pipe(data, cs) { return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(cs)).arrayBuffer()); },
-  async short() { const json = JSON.stringify(GAME.S), z = await this.pipe(json, new CompressionStream('deflate-raw')); let b = ''; for (const c of z) b += String.fromCharCode(c); return 'MB2.' + btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '.' + SAVE.sum(json); },
-  /* a short code as the long one (MB1): null — not a short code, '' — damaged */
-  async expand(code) { const m = /^MB2\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/.exec(code); if (!m) return null;
-    try { const json = new TextDecoder().decode(await this.pipe(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), new DecompressionStream('deflate-raw'))); return SAVE.sum(json) === m[2] ? 'MB1.' + SAVE.b64(json) + '.' + m[2] : ''; } catch (e) { return ''; } },
+  hex(sum) { return Uint8Array.from(sum.match(/../g), h => parseInt(h, 16)); },
+  /* MB3.<digits>: the deflated JSON and the four bytes of its checksum, as decimal digits (QR.digits) — a QR code's numeric mode holds them at hardly a loss */
+  async short() { const json = JSON.stringify(GAME.S), z = await this.pipe(json, new CompressionStream('deflate-raw')), b = new Uint8Array(z.length + 4); b.set(z); b.set(this.hex(SAVE.sum(json)), z.length); return 'MB3.' + QR.digits(b); },
+  /* a short code as the long one (MB1): null — not a short code, '' — damaged. MB2 (base64url, the first QR codes) is still taken. */
+  async expand(code) { let z, sum; const m3 = /^MB3\.(\d+)$/.exec(code), m2 = /^MB2\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/.exec(code);
+    try { if (m3) { const b = QR.bytes(m3[1]); if (!b || b.length < 5) return ''; z = b.slice(0, -4); sum = Array.from(b.slice(-4), x => x.toString(16).padStart(2, '0')).join(''); }
+      else if (m2) { z = Uint8Array.from(atob(m2[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); sum = m2[2]; } else return null;
+      const json = new TextDecoder().decode(await this.pipe(z, new DecompressionStream('deflate-raw'))); return SAVE.sum(json) === sum ? 'MB1.' + SAVE.b64(json) + '.' + sum : ''; } catch (e) { return ''; } },
   /* any text a save may come as: a long code, a short one, a link with one in it */
   async offerAny(text) { let t = String(text == null ? '' : text); const i = t.indexOf('#save='); if (i >= 0) t = t.slice(i + 6); t = t.replace(/\s+/g, '');
-    if (t.startsWith('MB2.')) { const c = await this.expand(t); if (!c) { RADIO.say(this.why(c === null ? 'format' : 'checksum')); return { error: c === null ? 'format' : 'checksum' }; } t = c; }
+    if (/^MB[23]\./.test(t)) { const c = await this.expand(t); if (!c) { RADIO.say(this.why(c === null ? 'format' : 'checksum')); return { error: c === null ? 'format' : 'checksum' }; } t = c; }
     return this.offer(t); },
   /* the page opened by a scanned code: the save is in the address, taken out of it at once */
   fromLink() { const m = /#save=([^&]+)/.exec(location.hash || ''); if (!m) return; this.link = m[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* stays in the address */ } },
@@ -83,7 +86,7 @@ const SAVEIO = {
     for (let y = 0; y < q.n; y++) for (let x = 0; x < q.n; x++) if (q.m[y * q.n + x]) c.fillRect((x + 4) * px, (y + 4) * px, px, px); },
   async qr() {
     let code; try { code = await this.short(); } catch (e) { RADIO.say('A save cannot be packed for a QR code here.'); return null; }
-    const q = QR.make(this.URL + '#save=' + code); if (!q) { RADIO.say(`This base is too big for one QR code (${fmt(code.length)} characters of ${fmt(QR.MAX)}): export a file instead.`); return null; }
+    const q = QR.make([[this.URL + '#save=MB3.', 'Byte'], [code.slice(4), 'Numeric']]); if (!q) { RADIO.say('This base is too big for one QR code: export a file instead.'); return null; }   // the address in byte mode, the save's digits in numeric mode
     if (!this.box) { const b = this.box = document.createElement('div'); b.id = 'qrbox'; b.innerHTML = '<canvas></canvas><div class="t"></div><div><button data-a="img">SAVE THE IMAGE</button><button data-a="x">CLOSE</button></div>'; document.body.appendChild(b);
       b.querySelector('[data-a=x]').onclick = () => { b.hidden = true; }; b.querySelector('[data-a=img]').onclick = () => { const a = document.createElement('a'); a.href = b.querySelector('canvas').toDataURL('image/png'); a.download = this.name().replace('.txt', '.png'); a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }; }
     this.paint(q, this.box.querySelector('canvas')); this.box.querySelector('[data-a=img]').hidden = !!CFG.we;

@@ -93,3 +93,8 @@ per-monitor instances share storage, whether it passes mouse drags), a real GPU 
 real music.
 
 The design and the staged plan (all eleven stages done) are in [CLAUDE.md](CLAUDE.md).
+
+## Third-party code
+
+- [three.js](https://threejs.org/) (MIT) — `js/three.min.js`
+- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT) — `js/qrcode.js`, the QR codes a save is shown as

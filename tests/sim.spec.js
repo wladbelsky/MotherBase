@@ -960,28 +960,29 @@ test('a helicopter at home and idle can be based elsewhere: a free bay that take
   const bad = JSON.parse(JSON.stringify(S)); bad.ops.prio = '<b>x</b>'; expect(SIM.valid(bad)).toBe(false);
 });
 
-test('QR: the maker keeps to the standard\'s known values; whatever it makes, at any size, our reader reads back', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'qr.js'), 'utf8'), QR = vm.runInNewContext(src + '\n;QR', { unescape, encodeURIComponent, decodeURIComponent, escape });
-  // the standard's tables: data codewords at level L, the format words, capacities
-  expect([1, 2, 5, 7, 10, 20, 27, 40].map(v => QR.dataLen(v))).toEqual([19, 34, 108, 156, 274, 861, 1468, 2956]);
-  expect([0, 1, 2, 3, 4, 5, 6, 7].map(k => QR.format(k).toString(2).padStart(15, '0'))).toEqual(['111011111000100', '111001011110011', '111110110101010', '111100010011101', '110011000101111', '110001100011000', '110110001000001', '110100101110110']);
-  expect(QR.mul(0x80, 2), 'GF(256) of the code: x^8 = x^4 + x^3 + x^2 + 1').toBe(0x1d); expect(QR.ecc([0], 7)).toEqual([0, 0, 0, 0, 0, 0, 0]);
-  expect(QR.ecc([1], 7), 'the generator of the standard for seven error correction codewords').toEqual([127, 122, 154, 164, 11, 68, 117]);
-  // the alignment patterns' places (the standard's table E.1): wrong from version 7 up once, and only a phone noticed
+test('QR: the library makes the code; our layout agrees with it module for module, our reader reads back bytes and digits at any size; bytes go as digits and back', () => {
+  const rd = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), QR = vm.runInNewContext(rd('qrcode.js') + '\n' + rd('qr.js') + '\n;QR', { unescape, encodeURIComponent, decodeURIComponent, escape });
+  // the alignment patterns' places (the standard's table E.1): our own maker had them wrong from version 7 up, and only a phone noticed
   expect(Object.fromEntries([1, 2, 6, 7, 10, 14, 16, 20, 23, 24, 32, 36, 40].map(v => [v, Array.from(QR.align(v))]))).toEqual({ 1: [], 2: [6, 18], 6: [6, 34], 7: [6, 22, 38], 10: [6, 28, 50], 14: [6, 26, 46, 66], 16: [6, 26, 50, 74], 20: [6, 34, 62, 90],
     23: [6, 30, 54, 78, 102], 24: [6, 28, 54, 80, 106], 32: [6, 34, 60, 86, 112, 138], 36: [6, 24, 50, 76, 102, 128, 154], 40: [6, 30, 58, 86, 114, 142, 170] });
-  { const L = QR.layout(7), n = L.n; let bits = 0; for (let i = 0; i < 18; i++) bits |= L.m[Math.floor(i / 3) * n + n - 11 + i % 3] << i; expect(bits.toString(16), 'the version word of version 7').toBe('7c94');
-    expect([[22, 22], [22, 38], [38, 22], [38, 38], [6, 22], [22, 6]].map(([x, y]) => L.m[y * n + x] + '' + L.m[y * n + x + 1] + L.m[y * n + x + 2]), 'an alignment pattern: dark middle, light ring, dark rim').toEqual(Array(6).fill('101')); }
-  // "HELLO WORLD"-sized and up: sizes, the fixed patterns, a round trip through pixels at several scales
+  { const L = QR.layout(7), n = L.n; let bits = 0; for (let i = 0; i < 18; i++) bits |= L.m[Math.floor(i / 3) * n + n - 11 + i % 3] << i; expect(bits.toString(16), 'the version word of version 7').toBe('7c94'); }
+  expect([0, 1, 2, 3, 4, 5, 6, 7].map(k => QR.format(k).toString(2).padStart(15, '0'))).toEqual(['111011111000100', '111001011110011', '111110110101010', '111100010011101', '110011000101111', '110001100011000', '110110001000001', '110100101110110']);
   const q1 = QR.make('MOTHERBASE'); expect([q1.v, q1.n, q1.m.length]).toEqual([1, 21, 441]);
-  const finder = (q, x0, y0) => { let s = ''; for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) s += q.m[(y0 + y) * q.n + x0 + x]; return s; }, F = '1111111' + '1000001' + '1011101' + '1011101' + '1011101' + '1000001' + '1111111';
-  expect([finder(q1, 0, 0), finder(q1, 14, 0), finder(q1, 0, 14)]).toEqual([F, F, F]); expect(q1.m[13 * 21 + 8], 'the dark module').toBe(1);
   const img = (q, px, pad) => { const w = (q.n + pad * 2) * px, a = new Uint8Array(w * w * 4).fill(255); for (let y = 0; y < q.n; y++) for (let x = 0; x < q.n; x++) if (q.m[y * q.n + x]) for (let dy = 0; dy < px; dy++) for (let dx = 0; dx < px; dx++) { const i = (((y + pad) * px + dy) * w + (x + pad) * px + dx) * 4; a[i] = a[i + 1] = a[i + 2] = 0; } return [a, w]; };
   let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296, text = n => { let s = 'https://wladbelsky.github.io/MotherBase/#save=MB2.'; while (s.length < n) s += 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[Math.floor(rnd() * 64)]; return s.slice(0, n); };
+  // the fixed patterns of every version met: the library's and our reader's layout, module for module (two makers that share no code)
+  const same = q => { const L = QR.layout(q.v), fmt = new Set(); for (let i = 0; i < 15; i++) for (const [x, y] of QR.formatAt(q.n, i)) fmt.add(y * q.n + x); let bad = 0, fixed = 0; for (let i = 0; i < q.m.length; i++) if (L.fn[i] && !fmt.has(i)) { fixed++; if (L.m[i] !== q.m[i]) bad++; } return [bad, fixed > 200]; };
   const seen = new Set();
-  for (const n of [51, 60, 120, 300, 700, 1200, 1900, 2500, 2953]) { const t = text(n), q = QR.make(t); expect(q, 'fits: ' + n).toBeTruthy(); seen.add(q.v);
+  for (const n of [51, 60, 120, 300, 700, 1200, 1900, 2500, 2953]) { const t = text(n), q = QR.make(t); expect(q, 'fits: ' + n).toBeTruthy(); seen.add(q.v); expect(same(q), 'the fixed patterns, version ' + q.v).toEqual([0, true]);
     for (const px of n > 1500 ? [3] : [2, 5]) { const [a, w] = img(q, px, 4); expect(QR.read(a, w, w), `read back: ${n} bytes, version ${q.v}, ${px} px`).toBe(t); } }
   expect(seen.size).toBeGreaterThanOrEqual(8); expect(Math.max(...seen)).toBe(40); expect(QR.make(text(2954)), 'one byte too many').toBe(null);
-  expect(QR.make('Привет, 基地')).toBeTruthy(); { const q = QR.make('Привет, 基地'), [a, w] = img(q, 4, 4); expect(QR.read(a, w, w)).toBe('Привет, 基地'); }
+  { const q = QR.make('Привет, 基地'), [a, w] = img(q, 4, 4); expect(QR.read(a, w, w)).toBe('Привет, 基地'); }
   expect(QR.read(new Uint8Array(40 * 40 * 4).fill(255), 40, 40), 'a blank picture').toBe(null);
+  // bytes as digits: every length there and back, seventeen digits to seven bytes; what is not digits of ours is refused
+  for (let n = 0; n <= 40; n++) { const b = Array.from({ length: n }, (_, i) => n === 7 ? 255 : Math.floor(rnd() * 256)), d = QR.digits(b); expect(d).toMatch(/^\d*$/); expect(d.length).toBe(Math.floor(n / 7) * 17 + QR.DIG[n % 7]); expect(Array.from(QR.bytes(d)), 'length ' + n).toEqual(b); }
+  expect(QR.digits([0, 0, 1])).toBe('00000001'); expect(QR.bytes('12a')).toBe(null); expect(QR.bytes('1234'), 'no tail is four digits long').toBe(null); expect(QR.bytes('999'), 'more than a byte holds').toBe(null);
+  // a save's way: the address in byte mode, the digits in numeric mode — a smaller code than the same bytes as base64, and read back whole
+  for (const n of [40, 700, 2000]) { const b = Array.from({ length: n }, () => Math.floor(rnd() * 256)), d = QR.digits(b), head = 'https://wladbelsky.github.io/MotherBase/#save=MB3.', q = QR.make([[head, 'Byte'], [d, 'Numeric']]), q64 = QR.make(head + Buffer.from(b).toString('base64url'));
+    expect(q, n + ' bytes fit').toBeTruthy(); expect(same(q)[0]).toBe(0); if (n > 100) expect(q.v, `${n} bytes: version ${q.v} against ${q64 && q64.v} as base64`).toBeLessThan(q64 ? q64.v : 41);
+    const [a, w] = img(q, 3, 4), back = QR.read(a, w, w); expect(back, n + ' bytes read back').toBe(head + d); expect(Array.from(QR.bytes(back.slice(head.length)))).toEqual(b); }
 });

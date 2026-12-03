@@ -1,30 +1,38 @@
 'use strict';
-/* ===== QR: a QR code made from a text, and one read back from a clean picture of it (pure: no DOM) =====
-   For a save moved by a phone's camera (js/ui.js SAVEIO). Our own code after the standard (ISO 18004), nothing
-   borrowed: byte mode, error correction level L, versions 1–40, the mask picked by penalty.
-     QR.make(text)  → { n, m } — n modules a side, m[y * n + x] 1 for a dark one — or null when the text is too long
-                      (QR.MAX bytes at most)
+/* ===== QR: a QR code made from a text, and one read back from a clean picture of it =====
+   For a save moved by a phone's camera (js/ui.js SAVEIO).
+   **The code is made by a library** — js/qrcode.js, Kazuhiko Arase's qrcode-generator 1.4.4 (MIT), vendored as it
+   came: never edit it. (Our own maker put the alignment patterns in the wrong places and no phone read its codes,
+   while our own reader, sharing the mistake, did — the user, 2026-12-03.) What is ours here: the wrapper, the
+   digits a save is written in, and the reader for a picture of one of these codes.
+     QR.make(parts) → { n, m, v } — n modules a side, m[y * n + x] 1 for a dark one, v the version — or null when it
+                      does not fit one code. parts: a text (byte mode, UTF-8), or [[text, 'Byte' | 'Numeric'], …]:
+                      digits in numeric mode take 3⅓ bits each, so bytes written as digits (below) cost under 2 %
+                      over their own size, where base64 in byte mode costs a third.
+     QR.digits(bytes) / QR.bytes(digits) — bytes as decimal digits and back: seven bytes are seventeen digits, a
+                      shorter tail fewer (DIG).
      QR.read(px, w, h) → the text, or null. px: RGBA bytes of a picture of ONE code drawn square-on (ours: a
                       screenshot or a saved image, scaled or recompressed as it may be) — not a photograph at an
                       angle: it finds the code by its outline and samples the middles of its modules; no error
-                      correction is done (a damaged picture gives null, or a text whose own checksum fails). */
+                      correction is done (a damaged picture gives null, or a text whose own checksum fails). It
+                      knows level L, byte and numeric segments: what QR.make writes. */
 const QR = {
-  ECC: [0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],   // error correction codewords a block, level L, by version
+  ECC: [0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],   // error correction codewords a block, level L, by version (the reader's)
   BLK: [0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],                         // blocks, level L, by version
-  MAX: 2953,
+  DIG: [0, 3, 5, 8, 10, 13, 15, 17],   // digits that hold so many bytes
+  make(parts) {
+    if (typeof parts === 'string') parts = [[parts, 'Byte']];
+    try { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'L'); for (const [t, mode] of parts) if (t.length) q.addData(t, mode || 'Byte'); q.make();
+      const n = q.getModuleCount(), m = new Uint8Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) m[y * n + x] = q.isDark(y, x) ? 1 : 0; return { n, m, v: (n - 17) / 4 }; }
+    catch (e) { return null; }   // too long for version 40
+  },
+  digits(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 7) { const k = Math.min(7, bytes.length - i); let v = 0n; for (let j = 0; j < k; j++) v = (v << 8n) | BigInt(bytes[i + j]); s += v.toString().padStart(this.DIG[k], '0'); } return s; },
+  bytes(digits) { if (!/^\d*$/.test(digits)) return null; const out = [];
+    for (let i = 0; i < digits.length; i += 17) { const d = digits.slice(i, i + 17), k = this.DIG.indexOf(d.length); if (k < 1) return null; let v = BigInt(d); if (v >> BigInt(8 * k)) return null; for (let j = k - 1; j >= 0; j--) out.push(Number((v >> BigInt(8 * j)) & 255n)); }
+    return Uint8Array.from(out); },
+  /* ---- the reader's own knowledge of a code's layout ---- */
   /* data modules of a version, in bits */
   raw(v) { let r = (16 * v + 128) * v + 64; if (v >= 2) { const a = Math.floor(v / 7) + 2; r -= (25 * a - 10) * a - 55; if (v >= 7) r -= 36; } return r; },
-  dataLen(v) { return Math.floor(this.raw(v) / 8) - this.ECC[v] * this.BLK[v]; },   // data codewords
-  /* GF(256), the code's field (x^8 + x^4 + x^3 + x^2 + 1) */
-  mul(x, y) { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z & 255; },
-  /* the error correction codewords of a block */
-  ecc(data, n) {
-    const g = new Array(n).fill(0); g[n - 1] = 1; let root = 1;
-    for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) { g[j] = this.mul(g[j], root); if (j + 1 < n) g[j] ^= g[j + 1]; } root = this.mul(root, 2); }
-    const r = new Array(n).fill(0);
-    for (const b of data) { const f = b ^ r.shift(); r.push(0); for (let i = 0; i < n; i++) r[i] ^= this.mul(g[i], f); }
-    return r;
-  },
   /* where the codewords of the blocks go in the stream: [[block, index], …] in the order they are laid down */
   order(v) {
     const nb = this.BLK[v], ec = this.ECC[v], rawC = Math.floor(this.raw(v) / 8), nShort = nb - rawC % nb, shortLen = Math.floor(rawC / nb), out = [];
@@ -54,35 +62,6 @@ const QR = {
   masked(k, x, y) { return k === 0 ? (x + y) % 2 === 0 : k === 1 ? y % 2 === 0 : k === 2 ? x % 3 === 0 : k === 3 ? (x + y) % 3 === 0 : k === 4 ? (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0 : k === 5 ? x * y % 2 + x * y % 3 === 0 : k === 6 ? (x * y % 2 + x * y % 3) % 2 === 0 : ((x + y) % 2 + x * y % 3) % 2 === 0; },
   /* the data modules in the order the stream fills them: up and down in columns two wide, from the right */
   path(n, fn) { const out = []; for (let right = n - 1; right >= 1; right -= 2) { if (right === 6) right = 5; for (let vert = 0; vert < n; vert++) for (let j = 0; j < 2; j++) { const x = right - j, up = ((right + 1) & 2) === 0, y = up ? n - 1 - vert : vert; if (!fn[y * n + x]) out.push(y * n + x); } } return out; },
-  /* how bad a pattern is for a reader: runs of one colour, 2 × 2 blocks, the balance of dark and light */
-  penalty(n, m) {
-    let p = 0, dark = 0;
-    for (let a = 0; a < n; a++) for (const row of [1, 0]) { let run = 0, col = -1; for (let b = 0; b < n; b++) { const c = row ? m[a * n + b] : m[b * n + a]; if (c === col) { run++; if (run === 5) p += 3; else if (run > 5) p++; } else { col = c; run = 1; } } }
-    for (let y = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++) { const c = m[y * n + x]; if (c === m[y * n + x + 1] && c === m[(y + 1) * n + x] && c === m[(y + 1) * n + x + 1]) p += 3; }
-    for (let i = 0; i < n * n; i++) dark += m[i];
-    return p + Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)) * 10;
-  },
-  make(text) {
-    const bytes = typeof text === 'string' ? Array.from(unescape(encodeURIComponent(text)), c => c.charCodeAt(0)) : Array.from(text);
-    let v = 1; for (; v <= 40; v++) if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= this.dataLen(v) * 8) break; if (v > 40) return null;
-    const cap = this.dataLen(v), bits = [], push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
-    push(4, 4); push(bytes.length, v < 10 ? 8 : 16); for (const b of bytes) push(b, 8);                                         // byte mode, the count, the bytes
-    push(0, Math.min(4, cap * 8 - bits.length)); push(0, (8 - bits.length % 8) % 8);                                            // the terminator, to a whole byte
-    const data = []; for (let i = 0; i < bits.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) b = (b << 1) | bits[i + k]; data.push(b); }
-    for (let pad = 0xec; data.length < cap; pad ^= 0xec ^ 0x11) data.push(pad);
-    // into blocks, each with its error correction; then woven together
-    const o = this.order(v), blocks = []; let k = 0;
-    for (let j = 0; j < o.nb; j++) { const len = o.shortLen - o.ec + (j < o.nShort ? 0 : 1), d = data.slice(k, k + len); k += len; const e = this.ecc(d, o.ec); if (j < o.nShort) d.push(0); blocks.push(d.concat(e)); }
-    const stream = o.out.map(([j, i]) => blocks[j][i]);
-    const L = this.layout(v), n = L.n, path = this.path(n, L.fn);
-    for (let i = 0; i < path.length; i++) L.m[path[i]] = i < stream.length * 8 ? (stream[i >>> 3] >>> (7 - (i & 7))) & 1 : 0;
-    // the mask that reads best
-    let best = null, bp = Infinity;
-    for (let mask = 0; mask < 8; mask++) { const m = L.m.slice(); for (const i of path) if (this.masked(mask, i % n, Math.floor(i / n))) m[i] ^= 1;
-      const f = this.format(mask); for (let i = 0; i < 15; i++) for (const [x, y] of this.formatAt(n, i)) m[y * n + x] = (f >>> i) & 1;
-      const p = this.penalty(n, m); if (p < bp) { bp = p; best = m; } }
-    return { n, m: best, v };
-  },
   read(px, w, h) {
     const dark = (x, y) => { const i = (y * w + x) * 4; return px[i + 3] > 127 && px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11 < 128; };
     let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (dark(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -96,9 +75,11 @@ const QR = {
     for (let i = 0; i < stream.length * 8; i++) { const p = path[i], x = p % n, y = Math.floor(p / n); if (at(x, y) ^ (this.masked(mask, x, y) ? 1 : 0)) stream[i >>> 3] |= 1 << (7 - (i & 7)); }
     const blocks = []; for (let j = 0; j < o.nb; j++) blocks.push([]); o.out.forEach(([j, i], k) => { blocks[j][i] = stream[k]; });
     const data = []; for (let j = 0; j < o.nb; j++) { const len = o.shortLen - o.ec + (j < o.nShort ? 0 : 1); for (let i = 0; i < len; i++) data.push(blocks[j][i]); }
-    let bi = 0; const take = len => { let r = 0; for (let i = 0; i < len; i++, bi++) r = (r << 1) | ((data[bi >>> 3] >>> (7 - (bi & 7))) & 1); return r; };
-    if (take(4) !== 4) return null; const cnt = take(v < 10 ? 8 : 16); if (cnt > data.length) return null;
-    let s = ''; for (let i = 0; i < cnt; i++) s += String.fromCharCode(take(8));
-    try { return decodeURIComponent(escape(s)); } catch (e) { return null; }
+    let bi = 0, s = ''; const end = data.length * 8, take = len => { let r = 0; for (let i = 0; i < len; i++, bi++) r = (r << 1) | ((data[bi >>> 3] >>> (7 - (bi & 7))) & 1); return r; };
+    while (bi + 4 <= end) { const mode = take(4); if (!mode) break;   // segment by segment: bytes (4) and digits (1), as we write them
+      if (mode === 4) { const cnt = take(v < 10 ? 8 : 16); if (bi + cnt * 8 > end) return null; let b = ''; for (let i = 0; i < cnt; i++) b += String.fromCharCode(take(8)); try { s += decodeURIComponent(escape(b)); } catch (e) { return null; } }
+      else if (mode === 1) { let cnt = take(v < 10 ? 10 : v < 27 ? 12 : 14); if (bi + Math.ceil(cnt * 10 / 3) > end) return null; for (; cnt >= 3; cnt -= 3) s += String(take(10)).padStart(3, '0'); if (cnt === 2) s += String(take(7)).padStart(2, '0'); else if (cnt === 1) s += take(4); }
+      else return null; }
+    return s || null;
   }
 };

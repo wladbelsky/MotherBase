@@ -11,7 +11,7 @@ test('every script and stylesheet carries the same cache-buster, the one CLAUDE.
 });
 
 test('CLAUDE.md lists the scripts in the order index.html loads them', () => {
-  const order = [...read('index.html').matchAll(/src="js\/([\w-]+)\.js/g)].map(m => m[1]).filter(n => n !== 'three.min');
+  const order = [...read('index.html').matchAll(/src="js\/([\w-]+)\.js/g)].map(m => m[1]).filter(n => n !== 'three.min' && n !== 'qrcode')   // the vendored libraries;
   expect(read('CLAUDE.md')).toContain('`' + order.join(' → ') + '`');
 });
 

@@ -493,7 +493,7 @@ test('a save by QR code: shown as the game\'s address with the short code, read 
   const jpg = await wp.run(async url => { const im = new Image(); im.src = url; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = Math.round(im.width * 0.62); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const j = new Image(); j.src = c.toDataURL('image/jpeg', 0.8); await j.decode(); const r = await SAVEIO.fromImage(j); document.getElementById('ask').hidden = true; return !!(r && r.state); }, made.url);
   expect(jpg).toBe(true);
   // a damaged short code and a picture with no code in it
-  expect(await wp.run(async () => { const s = await SAVEIO.short(), a = await SAVEIO.offerAny(s.slice(0, 20) + (s[20] === 'A' ? 'B' : 'A') + s.slice(21)), c = document.createElement('canvas'); c.width = c.height = 64; const b = await SAVEIO.fromImage(c); return [a.error, b.error, document.getElementById('ask').hidden]; })).toEqual(['checksum', 'format', true]);
+  expect(await wp.run(async () => { const s = await SAVEIO.short(), a = await SAVEIO.offerAny(s.slice(0, 20) + (s[20] === '1' ? '2' : '1') + s.slice(21)), c = document.createElement('canvas'); c.width = c.height = 64; const b = await SAVEIO.fromImage(c); return [a.error, b.error, document.getElementById('ask').hidden]; })).toEqual(['checksum', 'format', true]);
 });
 test('the page opened by a scanned code takes the save out of its address and offers it', async ({ wp, page }) => {
   await wp.boot({ we: false }); await wp.sim(0.3);

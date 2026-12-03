@@ -909,3 +909,25 @@ test('a new base defends itself a little; patrol boats come with Command 2, dron
   const c = { id: 1, kind: 'cash', min: 10, fuel: 16, chance: 0.9, reward: { money: 100 } }; SIM.at(S, 1, 0).down = true;
   expect(SIM.defence(S), 'a platform knocked out guards nothing').toBeCloseTo(1.2 + DEFS.dronebay.guard[0], 9); expect(SIM.valid(JSON.parse(JSON.stringify(S)))).toBe(true);
 });
+
+test('a department\'s contract takes its people along: one, more for a hard one; they are out with it, hurt if it fails, never doubled', () => {
+  const { SIM, VARIANTS, DEPT_I } = load(), S = quiet(SIM, 61); S.res.fuel = 1e6;
+  for (let k = 0; k < 6; k++) SIM.enlist(S, DEPT_I.ext, 3); for (let k = 0; k < 3; k++) SIM.enlist(S, DEPT_I.avi, 2);
+  const mk = v => ({ id: S.ops.nextId++, kind: VARIANTS[v].kind, var: v, min: 4, fuel: 5, chance: 1, reward: { money: 100 }, exp: 1e15 });
+  expect(SIM.teamNeed(mk('wellwork'))).toEqual({ d: DEPT_I.ext, n: 1 }); expect(SIM.teamNeed(mk('drillcrew')).n).toBe(2); expect(SIM.teamNeed(mk('blowout')).n).toBe(3);
+  expect(SIM.teamNeed(mk('courier')), 'an ordinary one takes nobody').toBe(null); expect(SIM.teamNeed({ kind: 'cash' })).toBe(null);
+  expect(SIM.teamNeed({ kind: 'special', leg: 0 })).toEqual({ d: DEPT_I.int, n: 1 }); expect(SIM.teamNeed({ kind: 'special', leg: 3 })).toEqual({ d: DEPT_I.eng, n: 2 });
+  // the hardest: three of Extraction go, marked as out on the contract
+  S.helis.push({ id: S.ops.nextId++, type: 'light', i: 0, j: 0, slot: 1, st: 'ready', t: 0, c: null, crew: [] });
+  const [h1, h2] = S.helis, c1 = mk('blowout'), c2 = mk('wellwork'); S.board = [c1, c2]; const ev = [];
+  expect(SIM.dispatch(S, h1.id, c1.id, ev).ok).toBe(true); expect(h1.team.length).toBe(3); expect(ev[0].team).toEqual(h1.team);
+  for (const id of h1.team) { const p = SIM.who(S, id); expect(p.d).toBe(DEPT_I.ext); expect(SIM.status(S, p)).toBe('contract'); }
+  // a second flight takes others, not the same people
+  expect(SIM.dispatch(S, h2.id, c2.id).ok).toBe(true); expect(h2.team.length).toBe(1); expect(h1.team).not.toContain(h2.team[0]); expect(h1.crew.concat(h2.crew).some(id => h1.team.includes(id))).toBe(false);
+  // one fails: its crew and its specialists are in the medbay; the other's are back on duty
+  h1.c.ok = false; h2.c.ok = true; const team1 = h1.team.slice(), team2 = h2.team.slice(); SIM.tick(S, Math.max(h1.t, h2.t) + 25);
+  for (const id of team1) expect(SIM.status(S, SIM.who(S, id))).toBe('medbay'); expect(SIM.status(S, SIM.who(S, team2[0]))).toBe('duty'); expect(h1.team).toEqual([]); expect(h2.team).toEqual([]);
+  // nobody left of that department: the flight still goes
+  for (const p of S.staff) if (p.d === DEPT_I.ext) p.w = 999; h2.st = 'ready'; const c3 = mk('spill'); S.board = [c3]; expect(SIM.dispatch(S, h2.id, c3.id).ok).toBe(true); expect(h2.team).toEqual([]);
+  expect(SIM.valid(JSON.parse(JSON.stringify(S)))).toBe(true);
+});

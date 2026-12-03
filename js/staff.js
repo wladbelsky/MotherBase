@@ -100,18 +100,34 @@ Object.assign(SIM, {
     return { first: P.f[a % P.f.length], last: P.l[b % P.l.length], name: P.f[a % P.f.length] + ' ' + P.l[b % P.l.length], call: CALLS[c % CALLS.length] };
   },
   who(S, id) { return S.staff.find(p => p.id === id) || null; },
-  flying(S, id) { return S.helis.some(h => h.st === 'out' && h.crew && h.crew.includes(id)); },
+  flying(S, id) { return S.helis.some(h => h.st === 'out' && ((h.crew && h.crew.includes(id)) || (h.team && h.team.includes(id)))); },
   status(S, p) { return p.w ? 'medbay' : this.flying(S, p.id) ? 'contract' : 'duty'; },
   promote(S, p, ev) { if (!p || p.g >= GRADES.length) return; p.g++; if (ev) ev.push({ type: 'promoted', id: p.id, g: p.g }); this.deptCheck(S, ev); },
   /* ---- what flying does to them ---- */
   /* the crew of a sortie: Aviation's best who are on duty and not in the air (a short crew is made up by hired hands) */
   crewFor(S, h) {
-    const busy = new Set(); for (const x of S.helis) if (x.crew) for (const id of x.crew) busy.add(id);
+    const busy = this.aboard(S);
     return S.staff.filter(p => p.d === DEPT_I.avi && !p.w && !busy.has(p.id)).sort((a, b) => b.g - a.g || a.id - b.id).slice(0, CREW[h.type]).map(p => p.id);
   },
-  /* the sortie is over: a failed one puts its crew in the medbay, a good one may make somebody a grade up */
+  /* everybody out with a helicopter just now: crews and the specialists taken along */
+  aboard(S) { const busy = new Set(); for (const x of S.helis) { for (const id of x.crew || []) busy.add(id); for (const id of x.team || []) busy.add(id); } return busy; },
+  /* the specialists a contract takes along (the user, 2026-12-03): one that a department's level opens — a variant
+     or a special contract — is that department's work, so its people go: one, two for a hard one (level 4 asked),
+     three for the hardest (5 and up). { d, n } or null */
+  teamNeed(c) {
+    const need = c.kind === 'special' ? (SAGA[c.leg] || {}).need : c.var && VARIANTS[c.var] ? VARIANTS[c.var].need : null; if (!need) return null;
+    for (const k in need) if (k in DEPT_I) return { d: DEPT_I[k], n: need[k] >= 5 ? 3 : need[k] >= 4 ? 2 : 1 };
+    return null;
+  },
+  /* who goes: that department's best who are on duty and not out already (fewer if there are not enough: the
+     flight is never held) — called once the crew is aboard */
+  teamFor(S, h, c) {
+    const t = this.teamNeed(c); if (!t) return []; const busy = this.aboard(S);
+    return S.staff.filter(p => p.d === t.d && !p.w && !busy.has(p.id)).sort((a, b) => b.g - a.g || a.id - b.id).slice(0, t.n).map(p => p.id);
+  },
+  /* the sortie is over: a failed one puts its crew and its specialists in the medbay, a good one may make somebody a grade up */
   crewBack(S, h, ok, ev) {
-    const crew = (h.crew || []).map(id => this.who(S, id)).filter(Boolean); h.crew = [];
+    const crew = (h.crew || []).concat(h.team || []).map(id => this.who(S, id)).filter(Boolean); h.crew = []; h.team = [];
     if (!ok) {
       const t = Math.ceil(WOUND * this.prog(S).time / (this.best(S, 'heal', 1) * this.deptMul(S, 'med')));
       for (const p of crew) p.w = t;

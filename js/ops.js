@@ -188,11 +188,11 @@ Object.assign(SIM, {
     const r = this.canDispatch(S, hid, cid); if (!r.ok) return r;
     const h = r.heli, s = r.sortie;
     S.res.fuel -= s.fuel; S.board.splice(S.board.indexOf(r.contract), 1);
-    h.crew = S.staff ? this.crewFor(S, h) : []; h.st = 'out'; h.t = s.time; h.c = { kind: r.contract.kind, time: s.time, reward: s.reward, ok: this.random(S) < s.chance }; if (r.contract.var) h.c.var = r.contract.var;
+    h.crew = S.staff ? this.crewFor(S, h) : []; h.team = S.staff ? this.teamFor(S, h, r.contract) : []; h.st = 'out'; h.t = s.time; h.c = { kind: r.contract.kind, time: s.time, reward: s.reward, ok: this.random(S) < s.chance }; if (r.contract.var) h.c.var = r.contract.var;
     if (h.c.kind === 'special') this.sagaOut(S, s.time);
     if (this.raidRush(S)) { h.c.rush = true; this.raidFlak(S, h, ev); }   // out through the raid: quicker, and it may be hit (js/threat.js)
     this.fillBoard(S);
-    if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, var: h.c.var, crew: h.crew });
+    if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, var: h.c.var, crew: h.crew, team: h.team });
     return r;
   },
   setAuto(S, on) { S.ops.auto = !!on; return { ok: true }; },

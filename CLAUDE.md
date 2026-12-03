@@ -101,6 +101,11 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   swung out over the +x edge and lowered to the sea (`GUARDS.hoist`), a quadcopter goes straight up; back the same
   way. The command platform's boat has no cradle and is always out.
 - **The base fires only at raiders in the frame** (`RAID.inFrame`): shot down beyond it, a raid was never seen.
+- **A department's contract takes its people along** (the user, 2026-12-03): a contract a department's level opens
+  (a variant, a special contract) carries that department's best free people besides the Aviation crew — one, two
+  when it asks for level 4, three from 5 (`SIM.teamNeed` / `teamFor`; a helicopter's `team`). They show as on a
+  contract, are hurt with the crew if it fails, may be promoted if it goes well; too few free: fewer go, the
+  flight is never held. The FLIGHTS row says how many it takes, the radio names them.
 - **Who raids** (`raiderKind(k, threat)`): boats always; drones past threat 3 (a base worth ~12 k), attack
   helicopters past 5 (~60 k), **jets** past 7 (~250 k; `raidJet`: fast, high, wide round the base — the user,
   2026-12-03: aircraft for the guns at a big base). All pooled in `RAID.init`.
@@ -809,7 +814,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=41`.
+  (WE's CEF caches aggressively). Current: `v=42`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

@@ -16,7 +16,7 @@ const RADIO = {
     const H = e.heli && HELI[e.heli].name, K = e.kind && (e.kind === 'special' ? 'special contract' : contractName(e).toLowerCase()), lead = e.crew && e.crew.length ? this.nm(S, e.crew[0]) : null;
     const more = this.rest(S, e); if (more) return more;
     switch (e.type) {
-      case 'launch': return lead ? `${lead.call} is off in the ${H} — ${K}.` : `The ${H} is off — ${K}.`;
+      case 'launch': { const tm = e.team && e.team.length ? ` ${this.list(S, e.team, n => n.last)} of ${DEPTS[(SIM.who(S, e.team[0]) || { d: 0 }).d].name} aboard.` : ''; return (lead ? `${lead.call} is off in the ${H} — ${K}.` : `The ${H} is off — ${K}.`) + tm; }
       case 'landed': return e.ok ? (lead ? `${lead.call} is back on deck.` : `The ${H} is back on deck.`) : `The ${H} is back damaged — the ${K} failed.`;
       case 'unloaded': { const r = e.reward || {}; return !e.ok ? null : r.mat ? `Unloaded: ${r.mat} materials.` : r.intel ? `Survey in: new intel${r.money ? `, $${fmt(r.money)} paid` : ''}.` : r.money && !r.people ? `Contract paid: $${fmt(r.money)}.` : null; }
       case 'built': return `${DEFS[e.key].name} is standing.`;

@@ -244,6 +244,20 @@ function buildHeli(type, paint) {
   return g;
 }
 
+/* what stands round a helicopter under repair (the user, 2026-12-03): a work stand with steps by the engine, a tool
+   cart, a generator with its lamp, a panel taken off, cones. Built once a helicopter, in its own frame (nose +x,
+   `half` its half-length); shown while it is parked and being repaired. */
+function repairKit(half) {
+  const g = new THREE.Group(), s = node(g, 'kit'), z = 3.3;
+  box(s, 2.4, 0.12, 1.3, PAL.yellow, 0.4, 2.2, z); for (const [x, zz] of [[-0.7, z - 0.55], [1.5, z - 0.55], [-0.7, z + 0.55], [1.5, z + 0.55]]) box(s, 0.1, 2.2, 0.1, PAL.steel, x, 1.1, zz);   // the work stand
+  for (const x of [-0.75, 1.55]) box(s, 0.06, 0.9, 1.3, PAL.steel, x, 2.7, z); box(s, 2.4, 0.06, 0.06, PAL.steel, 0.4, 3.15, z + 0.62);
+  for (let k = 0; k < 5; k++) box(s, 0.9, 0.07, 0.3, PAL.steel, 2.0 + k * 0.32, 1.95 - k * 0.42, z);                                                              // its steps
+  box(s, 1.3, 0.8, 0.7, PAL.red, 1.6, 0.75, -z - 0.3); box(s, 1.4, 0.06, 0.8, PAL.dark, 1.6, 1.18, -z - 0.3); for (const x of [1.1, 2.1]) cyl(s, 0.16, 0.16, 0.12, 8, PAL.black, x, 0.16, -z - 0.3).rotation.x = Math.PI / 2;   // the tool cart
+  box(s, 1.5, 0.9, 0.9, PAL.green, -half * 0.45, 0.5, -z - 0.6); cyl(s, 0.05, 0.05, 2.6, 6, PAL.steel, -half * 0.45 + 0.5, 2.2, -z - 0.6); box(s, 0.7, 0.4, 0.14, PAL.white, -half * 0.45 + 0.5, 3.4, -z - 0.5);   // the generator and its lamp
+  const p = box(s, 1.6, 0.06, 1.0, PAL.white, -1.2, 0.08, z + 1.4); p.rotation.y = 0.5;                                                                             // a panel taken off
+  for (const [x, zz] of [[half * 0.75, z + 1.2], [half * 0.75, -z - 1.2], [-half * 0.7, z + 1.2]]) { taper(s, 0.5, 0.75, 0.5, PAL.orange, x, 0.4, zz, 0.2, 0.2); box(s, 0.6, 0.06, 0.6, PAL.orange, x, 0.03, zz); }   // cones
+  return modelDone(g);
+}
 const FLY = { spool: 4, lift: 4, rise: 14, depart: 13, arrive: 15, descend: 5, cruise: 75 };
 FLY.lead = FLY.arrive + FLY.descend;      // an inbound flight starts this long before its sortie ends
 FLY.lower = 4; FLY.hang = 6.5; FLY.over = 9; FLY.hop = [6, 14]; FLY.sling = FLY.lower + FLY.hop[1];   // a slung load: set down on a deck first (so much earlier in), then the hop home
@@ -370,6 +384,8 @@ const HELIS = {
           if (V.t >= FLY.descend) { g.position.y = V.pad.y; this.cargoDown(V); V.drop = null; V.unloaded = false; this.go(V, 'parked'); }
           break; }
       }
+      if (h.st === 'repair' && V.ph === 'parked' && g.visible) { if (!V.fix) { V.fix = repairKit(V.g.userData.half || 6); scene.add(V.fix); V.extra.push(V.fix); } V.fix.visible = true; V.fix.position.copy(g.position); V.fix.rotation.y = g.rotation.y; }
+      else if (V.fix) V.fix.visible = false;
       if (V.ph !== 'depart' && V.ph !== 'inbound') g.rotation.x += (0 - g.rotation.x) * Math.min(1, dt * 4);   // level again out of a turn
       // rotors, the lights
       for (const o of V.rotors) { o.r.rotation.y += o.r.userData.dir * V.rot * dt * 26; o.disc.visible = V.rot > 0.55; o.blades.visible = V.rot < 0.85; }

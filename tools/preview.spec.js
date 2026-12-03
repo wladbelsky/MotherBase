@@ -255,3 +255,10 @@ for (const kind of ['bridges', 'orbit', 'skim']) test('route ' + kind, async ({ 
   console.log('route', kind, JSON.stringify(best));
   await wp.snap(`test-results/route-${kind}.jpg`);
 });
+
+// a helicopter under repair with its equipment round it
+test('repair kit', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13&az=140' }); await wp.sim(0.5);
+  await wp.run(() => { const S = GAME.S, h = S.helis[0]; S.ops.auto = false; h.st = 'repair'; h.t = 300; CFG.zoom = 420; updateCamera(); }); await wp.sim(1);
+  await wp.snap('test-results/repair-kit.jpg');
+});

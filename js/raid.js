@@ -9,12 +9,13 @@
    (S.raid.alert) hold new sorties for the length of the wave. Waves come RAID_NEXT seconds apart at the closest,
    however often the music stops and starts. Only the leading instance raids (a follower just sees the outcome).
    Everything is pooled: the raiders are built once in init, nothing is made per wave. */
-const RAID_FIRST = [8, 15], RAID_NEXT = [240, 480], RAID_LEN = 52, RAID_QUIET = 20, RAID_PAINT = { C: 0x3a3230, C2: 0x2b2524, T: 0xb5412d };
+/* RAID_MANY: raiders on the screen for each the game counts; RAID_SELF: a raid by itself (a browser's AUTO RAIDS): s to the first, between two, the length of one */
+const RAID_FIRST = [8, 15], RAID_NEXT = [240, 480], RAID_LEN = 52, RAID_QUIET = 20, RAID_MANY = 2, RAID_SELF = { first: [8, 25], calm: [150, 420], on: [70, 160] }, RAID_PAINT = { C: 0x3a3230, C2: 0x2b2524, T: 0xb5412d };
 const RAIDERS = {
-  boat:  { speed: 17, y: 0,  hp: 5, ring: [66, 96],  n: 6 },
-  drone: { speed: 30, y: 44, hp: 2, ring: [52, 80],  n: 4 },
-  heli:  { speed: 22, y: 36, hp: 6, ring: [78, 108], n: 3 },
-  jet:   { speed: 46, y: 62, hp: 4, ring: [115, 150], n: 3 }   // a strike aircraft: fast, high, wide round the base (a big base draws them)
+  boat:  { speed: 17, y: 0,  hp: 5, ring: [66, 96],  n: 10 },
+  drone: { speed: 30, y: 44, hp: 2, ring: [52, 80],  n: 8 },
+  heli:  { speed: 22, y: 36, hp: 6, ring: [78, 108], n: 4 },
+  jet:   { speed: 46, y: 62, hp: 4, ring: [115, 150], n: 4 }   // a strike aircraft: fast, high, wide round the base (a big base draws them)
 };
 /* which raider the k-th of a wave is, at threat th: boats always; drones past 3, helicopters past 5, jets past 7 */
 const raiderKind = (k, th) => th > 7 && k % 4 === 1 ? 'jet' : th > 5 && k % 4 === 3 ? 'heli' : th > 3 && k % 3 === 2 ? 'drone' : 'boat';
@@ -174,6 +175,10 @@ const RAID = {
     this.on = true; AUD.listeners.push((b, k) => this.onBeat(b, k));
   },
   ready() { return this.on && GAME.leader && GAME.S.raid.mode !== 'off'; },
+  /* raids by themselves (a browser's AUTO RAIDS switch: no music needed): armed for a while, calm for a while, at random */
+  self: false, selfT: -1, selfOn: false,
+  setSelf(on) { this.self = !!on; this.selfOn = false; this.selfT = on ? rand(RAID_SELF.first[0], RAID_SELF.first[1]) : -1; },
+  selfArmed(dt) { if (!this.self) return false; if ((this.selfT -= dt) <= 0) { this.selfOn = !this.selfOn; const R = this.selfOn ? RAID_SELF.on : RAID_SELF.calm; this.selfT = rand(R[0], R[1]); } return this.selfOn; },
   /* a loss the wave has not shown yet */
   veiled(i, j) { const p = this.pend; return !!p && p.type === 'module' && p.i === i && p.j === j; },
   veiledHeli(id) { const p = this.pend; return !!p && p.type === 'heli' && p.id === id; },
@@ -182,23 +187,41 @@ const RAID = {
   /* those the base fires at: the ones in the frame (shot down beyond it, a raid would never be seen) */
   inFrame() { return this.alive().filter(e => { _rq.copy(e.g.position).project(camera); return Math.abs(_rq.x) < 1.02 && Math.abs(_rq.y) < 1.02; }); },
   /* ---- a wave ---- */
+  /* A raid lasts as long as the music (the user, 2026-12-03: it ended after one wave with the music still on).
+     The game still decides a wave only every RAID_NEXT (start, then rewave: raidWave — held or through, salvage, a
+     loss), and the sirens (S.raid.alert) sound for RAID_LEN after each decision; between decisions the fight goes on
+     on the screen: raiders shot down are replaced (reinforce), the guns keep firing. `t` is the time since the last
+     decision, `size` how many raiders the screen keeps up. */
   start() {
     const r = GAME.cmd('raidWave', Date.now()); if (!r.ok) return;
+    this.phase = 'wave'; this.quiet = 0; this.list.length = 0; this.base = rand(0, TAU); this.k = 0; this.reT = 4;
+    this.decide(r); RADIO.say(`Raid alert — ${this.size} contacts inbound.` + (GAME.S.raid.mode === 'losses' ? ' Flights go out hot.' : ''));
+    for (let k = 0; k < this.size; k++) this.spawn(k === 0 && !r.repelled);
+  },
+  /* a wave decided by the game: its plan, the loss it may bring (veiled until it is seen to land), the clock from here */
+  decide(r) {
     GAME.cmd('raidAlert', true);
-    RADIO.say(`Raid alert — ${r.n} contacts inbound.` + (GAME.S.raid.mode === 'losses' ? ' Flights go out hot.' : ''));
-    this.plan = r; this.pend = r.loss || null; if (this.pend) GAME.sync();   // veiled until it is seen to land
-    this.phase = 'wave'; this.t = 0; this.quiet = 0; this.fired = false; this.tB = rand(16, 26); this.stats.waves++;
+    this.plan = r; this.pend = r.loss || null; if (this.pend) GAME.sync();
+    this.t = 0; this.fired = false; this.calmed = false; this.tB = rand(16, 26); this.next = rand(RAID_NEXT[0], RAID_NEXT[1]); this.stats.waves++;
+    this.size = Math.min(this.pool.length, r.n * RAID_MANY);
+  },
+  /* the next wave of a raid still going on: decided like the first; the one that gets through is a raider just come */
+  rewave() {
+    const r = GAME.cmd('raidWave', Date.now()); if (!r.ok) return;
+    for (const e of this.list) e.breach = false;
+    this.decide(r); RADIO.say('Another wave is coming in.');
+    if (!r.repelled && !this.spawn(true)) { const e = this.alive()[0]; if (e) { e.breach = true; e.t = 0; } }
+  },
+  /* a raider out of the pool, in from beyond the frame; breach: the one whose missile gets through. → it, or null */
+  spawn(breach) {
+    const r = this.plan, k = this.k++, th = SIM.threat(GAME.S), kind = raiderKind(k, th);
+    const e = this.pool.find(e => e.st === 'off' && e.kind === kind) || this.pool.find(e => e.st === 'off'); if (!e) return null;
     const near = PLATFORMS.filter(P => P.stage == null).sort((a, b) => a.group.position.distanceToSquared(CAM_TGT) - b.group.position.distanceToSquared(CAM_TGT)).slice(0, 4);
-    const th = SIM.threat(GAME.S), want = k => raiderKind(k, th), base = rand(0, TAU);
-    this.list.length = 0;
-    for (let k = 0; k < r.n; k++) {
-      const e = this.pool.find(e => e.st === 'off' && e.kind === want(k)) || this.pool.find(e => e.st === 'off'); if (!e) break;
-      const S = RAIDERS[e.kind]; let T = pick(near);
-      e.breach = k === 0 && !r.repelled;
-      if (e.breach && r.loss) { const c = r.loss.type === 'module' ? r.loss : GAME.S.helis.find(h => h.id === r.loss.id) || {}; T = PLATFORMS.find(P => P.i === c.i && P.j === c.j) || T; }
-      Object.assign(e, { st: 'in', T, hp: S.hp, a: base + k * 2.399, dir: Math.random() < 0.5 ? 1 : -1, r: ENV.viewH * 1.15 + 160 + k * 12, ring: rand(S.ring[0], S.ring[1]), t: 0, fireT: rand(0, 1), smoke: 0 });
-      e.g.visible = true; e.g.rotation.set(0, 0, 0); this.place(e, 0); this.list.push(e);
-    }
+    const S = RAIDERS[e.kind]; let T = pick(near); e.breach = !!breach;
+    if (e.breach && r.loss) { const c = r.loss.type === 'module' ? r.loss : GAME.S.helis.find(h => h.id === r.loss.id) || {}; T = PLATFORMS.find(P => P.i === c.i && P.j === c.j) || T; }
+    Object.assign(e, { st: 'in', T, hp: S.hp, a: this.base + k * 2.399, dir: Math.random() < 0.5 ? 1 : -1, r: ENV.viewH * 1.15 + 160 + (k % 16) * 12, ring: rand(S.ring[0], S.ring[1]), t: 0, fireT: rand(0, 1), smoke: 0 });
+    e.g.visible = true; e.g.rotation.set(0, 0, 0); this.place(e, 0); if (!this.list.includes(e)) this.list.push(e);
+    return e;
   },
   /* a raider's place: on a spiral in to its ring round its platform, then round it; out the same way */
   place(e, dt) {
@@ -214,7 +237,7 @@ const RAID = {
   },
   update(dt) {
     if (!this.on) return;
-    const armed = AUD.armed && this.ready();
+    const armed = (AUD.armed || this.selfArmed(dt)) && this.ready();
     this.cool = Math.max(0, this.cool - dt);
     if (this.phase === 'calm') {
       if (!armed) this.wait = -1;
@@ -224,7 +247,7 @@ const RAID = {
   },
   wave(dt, armed) {
     this.quiet = armed ? 0 : (this.quiet || 0) + dt;   // the music paused: they do not turn away at once — only after RAID_QUIET s of it (the user, 2026-12-03: a pause ended the raid)
-    this.t += dt; const over = this.t >= RAID_LEN || this.quiet > RAID_QUIET, guns = this.guns().length > 0 || GUARDS.list.length > 0 || HELIS.list.some(V => V.ph === 'cap' || V.cap);
+    this.t += dt; const over = this.quiet > RAID_QUIET, hot = this.t < RAID_LEN, guns = this.guns().length > 0 || GUARDS.list.length > 0 || HELIS.list.some(V => V.ph === 'cap' || V.cap);
     for (const e of this.list) {
       e.t += dt;
       if (e.st === 'in' || e.st === 'orbit' || e.st === 'out') {
@@ -244,14 +267,17 @@ const RAID = {
     // the breach: its missile goes in once the raider is on its ring
     const b = this.list.find(e => e.breach);
     if (b && !this.fired && this.t >= this.tB && b.st === 'orbit') { this.fired = true; this.missile(b.g.position, null, this.aimPoint(b.T), true); }
-    if (over && this.pend && !this.missiles.some(m => m.big)) this.reveal();
+    if ((over || !hot) && this.pend && !this.missiles.some(m => m.big)) this.reveal();
+    if (!hot && !this.calmed) { this.calmed = true; if (this.plan.repelled || !this.fired) this.tell(); GAME.cmd('raidAlert', false); }   // that wave is settled: the sirens stop, the fight goes on while the music does
+    if (!over && guns && (this.reT -= dt) <= 0) { this.reT = rand(2.5, 6); if (this.alive().length < this.size) this.spawn(false); }   // those shot down are replaced
+    if (!over && !hot && !this.pend && (this.next -= dt) <= 0) this.rewave();
     // no beat to fire on: a steady rate instead
     if (!over && AUD.t - this.lastLow > 1.2 && (this.auto -= dt) <= 0) { this.auto = 0.55; this.volley(1.2); }
-    if (!this.list.some(e => e.st !== 'off') || this.t > RAID_LEN + 30) this.end();
+    if ((!this.list.some(e => e.st !== 'off') && (over || !guns)) || this.quiet > RAID_QUIET + 45) this.end();
   },
   /* where a breach lands: the lost helicopter's pad, or the platform's deck */
   aimPoint(P) {
-    const l = this.plan.loss, o = new V3(P.group.position.x + rand(-6, 6), MAIN_Y + 3, P.group.position.z + rand(-6, 6));
+    const l = this.plan.loss; if (l && l.type === 'module') P = PLATFORMS.find(Q => Q.i === l.i && Q.j === l.j) || P; const o = new V3(P.group.position.x + rand(-6, 6), MAIN_Y + 3, P.group.position.z + rand(-6, 6));
     if (l && l.type === 'heli') { const V = HELIS.list.find(v => v.id === l.id); if (V && V.g.visible) o.copy(V.g.position).setY(V.g.position.y + 2); }
     else if (!l) o.set(P.group.position.x + rand(-1, 1) * 30, 0.5, P.group.position.z + rand(-1, 1) * 30);       // nothing lost: into the sea beside it
     return o;
@@ -259,7 +285,7 @@ const RAID = {
   end() {
     for (const e of this.list) if (e.st !== 'off') this.drop(e);
     if (this.plan && (this.plan.repelled || !this.fired)) this.tell();
-    this.list.length = 0; this.reveal(); this.plan = null; this.phase = 'calm'; this.wait = -1; this.cool = rand(RAID_NEXT[0], RAID_NEXT[1]);
+    this.list.length = 0; this.reveal(); this.plan = null; this.phase = 'calm'; this.wait = -1; this.cool = Math.max(30, this.next || 0);   // the next decided wave no sooner than it was due, however the music stops and starts
     GAME.cmd('raidAlert', false);
   },
   /* how the wave went, once that has been seen */
@@ -273,7 +299,7 @@ const RAID = {
   hurt(e, n) { if (e.st !== 'in' && e.st !== 'orbit') return; e.hp -= n; if (e.breach && !this.fired) e.hp = Math.max(e.hp, 1); if (e.hp <= 0) this.kill(e); },
   /* ---- fire ---- */
   onBeat(band, k) {
-    if (this.phase !== 'wave' || this.t >= RAID_LEN) return;
+    if (this.phase !== 'wave' || this.quiet > 0.5) return;
     if (band === 'low') { this.lastLow = AUD.t; this.volley(k); if (k > 1.9) this.salvo(); IRON.onBeat(k); }
     else if (band === 'mid') this.incoming();
   },

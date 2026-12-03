@@ -7,7 +7,7 @@ test('silence brings nothing; five seconds of music arm the base and a wave come
   await wp.boot({ query: '?raids=cosmetic' });
   await wp.sim(40);
   expect(await state(wp)).toMatchObject({ armed: false, phase: 'calm', n: 0, alert: false, waves: 0 });
-  expect(await wp.run(() => RAID.pool.length), 'the raiders are built once').toBe(16);
+  expect(await wp.run(() => RAID.pool.length), 'the raiders are built once').toBe(26);
   await wp.run(() => { AUD.demo = 124; }); await wp.sim(4);
   expect((await state(wp)).armed, 'a short sound does not arm').toBe(false);
   await wp.sim(1.5); expect((await state(wp)).armed).toBe(true);
@@ -23,13 +23,15 @@ test('silence brings nothing; five seconds of music arm the base and a wave come
   expect(inFrame, 'raiders in the frame').toBeGreaterThanOrEqual(1);
   expect((await wp.run(() => __t.stats())).spread).toBeGreaterThan(40);
   await wp.sim(75);
-  s = await state(wp); expect(s).toMatchObject({ phase: 'calm', alert: false, n: 0, waves: 1 });
+  s = await state(wp); expect(s, 'that wave is settled: the sirens are off, the fight goes on while the music plays').toMatchObject({ phase: 'wave', alert: false, waves: 1 });
   expect(await wp.run(() => NAV_MATS.find(m => m.userData.alarm).userData.obj.visible), 'the beacons are dark again').toBe(false);
-  expect(await wp.run(() => [RAID.pool.every(e => e.st === 'off' && !e.g.visible), RAID.cool > 100, GAME.S.cells.some(c => c.down), RAID.missiles.length])).toEqual([true, true, false, 0]);
   await wp.sim(60); expect((await state(wp)).waves, 'the next wave is minutes away').toBe(1);
   expect(await wp.run(() => GAME.S.helis.some(h => h.st === 'out')), 'flights are on again').toBe(true);
   // the music stops: stand-down after the hold
   await wp.run(() => { AUD.demo = 0; }); await wp.sim(3); expect((await state(wp)).armed).toBe(true); await wp.sim(5); expect((await state(wp)).armed).toBe(false);
+  // and the raid with it, a little later: they turn away, nothing is left on the screen, the next decided wave is no sooner than it was due
+  await wp.sim(75); s = await state(wp); expect(s).toMatchObject({ phase: 'calm', alert: false, n: 0, waves: 1 });
+  expect(await wp.run(() => [RAID.pool.every(e => e.st === 'off' && !e.g.visible), RAID.cool >= 30, GAME.S.cells.some(c => c.down), RAID.missiles.length])).toEqual([true, true, false, 0]);
 });
 
 test('the guns answer on the beat; a breach is seen before the module smokes; repair from its card; nothing piles up over waves', async ({ wp }) => {
@@ -44,7 +46,7 @@ test('the guns answer on the beat; a breach is seen before the module smokes; re
   const a = await wp.run(() => ({ shots: RAID.stats.shots, kills: RAID.stats.kills, yaw: PLATFORMS.find(p => p.key === 'defence').turrets.map(t => t.node.rotation.y), money: GAME.S.res.money, ev: GAME.events.map(e => e.type) }));
   expect(live, 'tracers in the air').toBeGreaterThan(0); expect(a.shots).toBeGreaterThan(10); expect(a.kills).toBeGreaterThanOrEqual(1); expect(a.yaw).not.toEqual(yaw0);
   expect(a.ev).toContain('repelled'); expect(a.money).toBeGreaterThan(1e6);
-  await wp.sim(60); expect((await state(wp)).phase).toBe('calm');
+  await wp.run(() => { AUD.demo = 0; }); await wp.sim(100); expect((await state(wp)).phase, 'the music over: so is the raid').toBe('calm'); await wp.run(() => { AUD.demo = 124; });
   // a wave that gets through: the loss is in the state at once, on the screen when the missile lands
   await wp.run(() => { SIM.repelChance = () => 0; GAME.S.raid.rng = 12345; RAID.cool = 0; RAID.wait = 0.1; });
   await untilWave(wp);
@@ -53,7 +55,7 @@ test('the guns answer on the beat; a breach is seen before the module smokes; re
   if (b.loss.type === 'module') expect(b.down).toEqual([b.loss.key]);
   let big = false; for (let k = 0; k < 45; k++) { await wp.sim(1); big = big || await wp.run(() => RAID.missiles.some(m => m.big)); if (!(await wp.run(() => !!RAID.pend))) break; }
   expect(big, 'the breach was a missile on the screen').toBe(true); expect(await wp.run(() => !!RAID.pend)).toBe(false);
-  await wp.sim(90); expect((await state(wp)).phase).toBe('calm');
+  await wp.run(() => { AUD.demo = 0; }); await wp.sim(100); expect((await state(wp)).phase).toBe('calm');
   const g1 = await wp.run(() => { __t.render(); return renderer.info.memory.geometries; }); expect(g1 - geo0, 'two waves: no geometry made').toBeLessThanOrEqual(2);
   // whatever was hit: a module is repaired from its card
   await wp.run(() => { const c = SIM.at(GAME.S, 0, 1); c.down = true; if (c.job) c.job = null; GAME.S.auto.mode = 'off'; GAME.sync(); __t.sim(2); __t.render(); });

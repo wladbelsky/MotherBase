@@ -448,3 +448,28 @@ test('review 4: a way home picked for a sortie never shown is not the next sorti
   expect(await wp.run(() => { UI.sellPend.fuel = { v: 0, t: 5, game: GAME.S.created - 1 }; __t.sim(6); return [GAME.S.sell.fuel, Object.keys(UI.sellPend).length]; })).toEqual([0.5, 0]);
   expect(await wp.run(() => { UI.sellPend.fuel = { v: 0.25, t: 9, game: GAME.S.created }; dispatchEvent(new Event('pagehide')); return [GAME.S.sell.fuel, Object.keys(UI.sellPend).length]; }), 'the page going: put to the game now').toEqual([0.25, 0]);
 });
+
+test('a raid lasts as long as the music: raiders shot down are replaced, the game decides the next wave only when it is due; AUTO RAIDS in a browser bring one with no music', async ({ wp, page }) => {
+  await wp.boot({ we: false, query: '?raids=cosmetic' }); await wp.sim(1);
+  expect(await wp.run(() => { UI.open({ type: 'platform', i: 0, j: 0 }, 300, 300); return [RAID.self, !!document.querySelector('#card [data-act="autoraid"]')]; })).toEqual([false, true]);
+  await page.click('#card [data-act="autoraid"]');
+  expect(await wp.run(() => [RAID.self, JSON.parse(localStorage.getItem('mb.web')).autoraids, document.querySelector('#card [data-act="autoraid"]').textContent, AUD.armed])).toEqual([true, true, 'ON', false]);
+  let t = 0; while (t < 60 && (await wp.run(() => RAID.phase)) !== 'wave') { await wp.sim(1); t++; }
+  expect(await wp.run(() => [RAID.phase, GAME.S.raid.waves, GAME.S.raid.alert, AUD.armed])).toEqual(['wave', 1, true, false]);
+  const size = await wp.run(() => RAID.size); expect(size).toBeGreaterThanOrEqual(4);
+  // every raider shot down: they are replaced while the raid is on, and no new wave is decided before it is due
+  await wp.run(() => { RAID.selfT = 1e6; for (const e of RAID.alive()) RAID.kill(e); }); await wp.sim(40);
+  expect(await wp.run(() => RAID.alive().length), 'reinforced').toBeGreaterThanOrEqual(2);
+  await wp.sim(40); expect(await wp.run(() => [RAID.phase, GAME.S.raid.waves, GAME.S.raid.alert]), 'past the first wave: still fighting, the sirens off').toEqual(['wave', 1, false]);
+  await wp.run(() => { RAID.next = 0.5; }); await wp.sim(2); expect(await wp.run(() => [GAME.S.raid.waves, GAME.S.raid.alert, RAID.t < 3]), 'the next wave, decided in the same raid').toEqual([2, true, true]);
+  // it stops by itself: they turn away
+  await wp.run(() => { RAID.selfT = 0.1; }); await wp.sim(90); expect(await wp.run(() => [RAID.phase, RAID.selfOn, RAID.pool.every(e => e.st === 'off')])).toEqual(['calm', false, true]);
+  expect(await wp.run(() => { webSet('autoraids', false); return [RAID.self, RAID.selfArmed(1)]; })).toEqual([false, false]);
+});
+test('a helicopter under repair has its repair equipment round it, gone when it is mended', async ({ wp }) => {
+  await wp.boot(); await wp.sim(0.5);
+  await wp.run(() => { const S = GAME.S, h = S.helis[0]; S.ops.auto = false; h.st = 'repair'; h.t = 30; }); await wp.sim(1);
+  const a = await wp.run(() => { const V = HELIS.list[0]; return { fix: !!V.fix && V.fix.visible, at: V.fix ? V.fix.position.distanceTo(V.g.position) : -1, n: V.fix ? V.fix.children.length : 0 }; });
+  expect(a.fix).toBe(true); expect(a.at).toBeLessThan(0.01); expect(a.n).toBeGreaterThan(0);
+  await wp.sim(35); expect(await wp.run(() => [GAME.S.helis[0].st, HELIS.list[0].fix.visible])).toEqual(['ready', false]);
+});

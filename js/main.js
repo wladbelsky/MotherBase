@@ -64,6 +64,7 @@ window.wallpaperPropertyListener = {
 const WEB_KEY = 'mb.web', WEB_QS = { time: 'hour', weather: 'weather', cameramode: 'cam', cameraangle: 'az', waveheight: 'waves', progression: 'prog', raids: 'raids', bloom: 'bloom', shadows: 'shadows', demo: 'demo' };
 function webSet(k, v, keep) {
   if (k === 'demo') AUD.demo = v;
+  else if (k === 'autoraids') RAID.setSelf(v);
   else window.wallpaperPropertyListener.applyUserProperties(k === 'time' ? { timemode: { value: v === 'real' ? 'real' : 'fixed' }, fixedhour: { value: v === 'real' ? CFG.fixedHour : v } } : { [k]: { value: v } }, keep === false ? 'load' : true);
   if (keep !== false) try { const m = JSON.parse(localStorage.getItem(WEB_KEY) || '{}'); m[k] = v; localStorage.setItem(WEB_KEY, JSON.stringify(m)); } catch (e) { /* not kept */ }
 }

@@ -558,6 +558,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   / `moveHeli` (in `CMDS`) / `moveSites`: free, at once its new home (`i`, `j`, `slot`), state `move` for `MOVE_T`
   seconds by the distance, then ready. On the scene (`V.ferry`): spool, lift, the `hop` over to the new pad, down;
   a helicopter in its hangar, or one whose new pad is taken, turns up there unseen.
+- **A helicopter under repair has its repair equipment round it** (`repairKit` in `js/helis.js`: a work stand, a
+  tool cart, a generator, a panel off, cones — a view of `st === 'repair'`).
 - The FLIGHTS card: the fleet with states, the board (a click sends the first ready helicopter that fits), AUTO
   on / off, the priority. It is docked over its button.
 
@@ -766,6 +768,13 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **The attack helicopter goes up** (`HELIS` phase `cap`): at home and ready when a wave comes, it spools up, lifts
   and flies round the middle of the view, firing with the turrets (`RAID.gunships`), then lands on its pad. A view
   of its own: in the game it never left (`ready`, and it counts in `defence`).
+- **A raid lasts as long as the music** (the user, 2026-12-03: it ended after one wave): the game decides a wave
+  only every `RAID_NEXT` as before (`RAID.start`, then `rewave` in a raid still going on: `decide`), the sirens
+  (`S.raid.alert`, with all it does to flights) sound for `RAID_LEN` after each decision, and between decisions
+  the fight goes on on the screen — raiders shot down are replaced (`spawn`, up to `size` = the game's count ×
+  `RAID_MANY` 2: twice as many as before; the pool is 26), the guns keep firing. It ends `RAID_QUIET` after the
+  music does. **AUTO RAIDS** on the command platform's card, in a browser only (`RAID.setSelf`, kept in `mb.web`):
+  raids come by themselves at random (`RAID_SELF`), no music needed.
 - **On the screen** (`RAID`, the leading instance only): waves come `RAID_FIRST` 8–15 s after arming, then at
   least `RAID_NEXT` 4–8 min apart however often the music stops and starts; a wave lasts `RAID_LEN` 52 s. Two to
   eight raiders (boats; drones and a helicopter as the threat grows) spiral in from beyond the frame to a ring
@@ -891,7 +900,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=60`.
+  (WE's CEF caches aggressively). Current: `v=61`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

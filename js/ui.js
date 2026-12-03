@@ -73,7 +73,8 @@ const RAID_NOTE = { off: 'Music brings no raids; it only stirs the flare.', cosm
 function raidHtml(S) {
   const R = S.raid;
   return `<div class="sub">RAIDS<button class="mini${R.mode !== 'off' ? ' on' : ''}" data-act="raids">${R.mode.toUpperCase()}</button></div>` +
-    `<div class="note">${RAID_NOTE[R.mode]}` + (R.mode !== 'off' ? `<br>Holds a wave ${Math.round(SIM.repelChance(S) * 100)} % of the time · ${R.repelled} of ${R.waves} held` : '') + '</div>';
+    (CFG.we || R.mode === 'off' ? '' : `<div class="sub">AUTO RAIDS<button class="mini${RAID.self ? ' on' : ''}" data-act="autoraid">${RAID.self ? 'ON' : 'OFF'}</button></div>`) +   // a browser has no music of its own to bring them: they may come by themselves
+    `<div class="note">${RAID_NOTE[R.mode]}` + (!CFG.we && R.mode !== 'off' && RAID.self ? ' Raids come by themselves now and then, music or not.' : '') + (R.mode !== 'off' ? `<br>Holds a wave ${Math.round(SIM.repelChance(S) * 100)} % of the time · ${R.repelled} of ${R.waves} held` : '') + '</div>';
 }
 const HELI_ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'being made ready', repair: 'under repair', move: 'moving here' };
 const HELI_NOTE = { light: 'fast, light loads, crew pickups', medium: 'the all-rounder', heavy: 'big loads, thirsty', attack: 'escorts; defends the base in a raid' };
@@ -439,6 +440,7 @@ const UI = {
       if (Math.abs(v - GAME.S.sell[c.res]) < 1e-9) delete this.sellPend[c.res]; else this.sellPend[c.res] = { v, t: SELL_WAIT, game: GAME.S.created }; this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }
     else if (d.act === 'raids') { GAME.cmd('setRaids', RAID_MODES[(RAID_MODES.indexOf(GAME.S.raid.mode) + 1) % RAID_MODES.length]); this.draw(); }
+    else if (d.act === 'autoraid') { webSet('autoraids', !RAID.self); this.draw(); }
     else if (d.act === 'pilot') { GAME.cmd('setPilot', PILOTS[(PILOTS.indexOf(GAME.S.auto.mode) + 1) % PILOTS.length]); this.draw(); }
     else if (d.act === 'doc') { const k = Object.keys(DOCTRINES); GAME.cmd('setDoctrine', k[(k.indexOf(GAME.S.auto.doc) + 1) % k.length]); this.draw(); }
     this.refresh();

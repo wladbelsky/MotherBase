@@ -264,3 +264,27 @@ test('a helicopter sent out before a twenty-minute absence is home and paid on r
   const d = await wp.run(() => { const S = GAME.S, t0 = S.t, now0 = S.lastSeen; for (let k = 1; k <= 20; k++) GAME.step(0.25, now0 + k * 5000); return S.t - t0; });
   expect(d, 'a hundred seconds of real time').toBeGreaterThan(95);
 });
+
+/* ---- the second review (2026-12-03) ---- */
+test('review 2: the SETTINGS card sets the raids whatever was applied last', async ({ wp }) => {
+  await wp.boot({ we: false });
+  expect(await wp.run(() => { webSet('raids', 'cosmetic', false); GAME.cmd('setRaids', 'off'); webSet('raids', 'cosmetic', false); return GAME.S.raid.mode; })).toBe('cosmetic');
+});
+test('review 2: a jet banks about its own nose; a turned dock in the next row stops the Iron Frame; its ship runs in from beyond the frame along its own axis', async ({ wp }) => {
+  await wp.boot();
+  expect(await wp.run(() => raidJet().rotation.order)).toBe('YXZ');
+  const n = await wp.run(() => { const keep = PLATFORMS.splice(0, PLATFORMS.length), f = (i, j, key, r) => ({ i, j, key, r, deck: true }), go = r => { PLATFORMS.length = 0; PLATFORMS.push(f(1, 0, 'rig', 0), f(1, 1, 'rig', 0), f(2, 1, 'dock', r), f(3, 1, 'rig', 0)); return IRON.plan({ i: 0, j: 0, r: 0 }, 1).length; };
+    const out = [go(0), go(2)]; PLATFORMS.length = 0; PLATFORMS.push(...keep); return out; });
+  expect(n[0], 'its pier away from the lane: the walk goes on').toBe(3); expect(n[1], 'its pier in the lane: no further').toBe(1);
+  const d = await wp.run(() => { const P = r => ({ r, group: { position: { x: CAM_TGT.x, z: CAM_TGT.z + 500 } } }); return SHIPS.far(P(1)) - SHIPS.far(P(0)); });
+  expect(d).toBeCloseTo(500, 3);
+});
+test('review 2: what happens in a gap too short for a summary is told by the radio; every summary waits for a mouse movement of its own', async ({ wp }) => {
+  await wp.boot(); await wp.sim(0.3);
+  const r = await wp.run(() => { const S = GAME.S, h = S.helis[0]; S.res.fuel = 500;
+    S.board = [{ id: S.ops.nextId++, kind: 'cash', min: 5, fuel: 5, chance: 1, reward: { money: 500 }, exp: 1e15 }];
+    GAME.cmd('dispatch', h.id, S.board[0].id); h.c.ok = true; const t = h.t, n0 = GAME.evN; GAME.step(0.05, Date.now() + Math.min(590, t + 60) * 1000);
+    return { t, types: GAME.events.slice(-(GAME.evN - n0)).map(e => e.type), shown: !document.getElementById('away').hidden }; });
+  expect(r.t).toBeLessThan(520); expect(r.types, JSON.stringify(r)).toContain('landed'); expect(r.shown).toBe(false);
+  expect(await wp.run(() => { UI.awaySeen = true; UI.welcome({ away: 700, credited: 700, capped: false, events: [], gain: { money: 0, oil: 0, fuel: 0, mat: 0 } }); return [UI.awaySeen, document.getElementById('away').hidden]; })).toEqual([false, false]);
+});

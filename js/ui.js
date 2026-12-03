@@ -36,7 +36,7 @@ const WEB_SET = [
   ['demo', 'TEST MUSIC (A BEAT)', [0, 124], () => AUD.demo ? 124 : 0, onOff]
 ];
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
-const AWAY_MIN = 600, AWAY_SHOW = 40, AWAY_IDLE = 300;   // time away worth a summary (s); how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
+const AWAY_SHOW = 40, AWAY_IDLE = 300;   // (AWAY_MIN, js/game.js: time away worth a summary;) how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
 const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
 /* the raids' line on the command platform's card: the mode, the day's limit, how the base stands */
 const RAID_NOTE = { off: 'Music brings no raids; it only stirs the flare.', cosmetic: 'Raids for show: nothing is ever lost.', losses: 'Raids can knock out a module or a helicopter. Under a raid flights go out a quarter quicker.' };
@@ -119,7 +119,7 @@ const UI = {
     const crew = sum('hired', e => e.ids.length); if (crew) L.push(`${crew} ${crew === 1 ? 'recruit' : 'recruits'} came aboard`);
     L.push(a.capped ? `Only the first ${fmtTime(a.credited)} counted — Comms raises it.` : 'Nothing new took off while you were away.');
     this.el.away.innerHTML = `<div class="hd"><b>WHILE YOU WERE AWAY</b><span>${fmtTime(a.away)}</span><button>×</button></div>` + L.map(s => `<div>${s}</div>`).join('');
-    this.el.away.hidden = false; this.awayT = AWAY_SHOW; this.awayIdle = 0;
+    this.el.away.hidden = false; this.awayT = AWAY_SHOW; this.awayIdle = 0; this.awaySeen = false;   // somebody there is known by a mouse movement from now on
     RADIO.say(`Welcome back — ${fmtTime(a.away)} away, $${fmt(Math.max(0, g.money))} earned.`);
   },
   /* ---- frame ---- */

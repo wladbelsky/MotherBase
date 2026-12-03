@@ -37,6 +37,7 @@ function raidJet(P) {
   prism(b, [[1.5, 0], [-3.4, -5.6], [-4.6, -5.6], [-2.6, 0], [-4.6, 5.6], [-3.4, 5.6]], 0.75, 0.22, P.C2);                               // swept wings
   prism(b, [[-4.2, 0], [-6.0, -2.4], [-6.6, -2.4], [-5.6, 0], [-6.6, 2.4], [-6.0, 2.4]], 0.95, 0.16, P.C2);                             // the tailplane
   hSlab(b, [[-3.9, 1.3], [-5.6, 1.3], [-6.2, 3.6], [-5.4, 3.6]], 0.14, P.T); cyl(b, 0.5, 0.42, 0.5, 10, PAL.black, -5.7, 0.9, 0).rotation.z = Math.PI / 2;   // the fin, the nozzle
+  g.rotation.order = 'YXZ';   // its bank (rotation.x) is about its own nose, whatever its heading
   return modelDone(g);
 }
 const _rp = new V3(), _rq = new V3(), _rv = new V3();
@@ -81,6 +82,7 @@ const GUARDS = {
         if (boat && h) { u.line = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 5).translate(0, 0.5, 0), M(PAL.black)); u.line.position.y = 2.6; u.line.visible = false; g.add(u.line); }   // the crane's fall: from the boat up to the boom's tip, as long as that is
         this.list.push(u);
       }
+      if (u.P !== w.P && (u.st === 'up' || u.st === 'down')) { const C = w.P.cranes[0]; if (C) { C.user = u.id; C.busy = true; } }   // its platform was built again under it (an upgrade, new paint): the new crane is still its own
       u.P = w.P; u.x = o.x; u.z = o.z; u.k = w.k; u.home = h ? new V3(o.x + h[0], h[1], o.z + h[2]) : null; u.th = q ? q[2] : 0;
       if (q) { const K = BOAT_CRANE; u.sea = u.sea || new V3(); u.sea.set(o.x + K.x + K.R, 0, o.z + K.z); u.a0 = Math.atan2(K.z, K.x + K.R); u.r0 = Math.hypot(K.z, K.x + K.R); }   // under the hook at yaw 0; a0 / r0: that point on its round
     }

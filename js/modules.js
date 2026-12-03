@@ -284,21 +284,21 @@ const MODULES = {
     });
   } },
 
-  /* patrol boats: the boathouse, a davit, boats on their cradles (one a level ashore; as many out on patrol: GUARDS, js/raid.js) */
+  /* patrol boats: the boathouse, the boats' crane, boats on their cradles (one a level ashore; as many out on patrol: GUARDS, js/raid.js) */
   boatyard: { name: 'Patrol boats', build(g, d, lvl) {
     stg(() => { shed(d, -10.5, Y, -11, 13, 12, 6.5, PAL.pipe); box(d, 0.2, 4.6, 8, PAL.dark, -3.95, Y + 2.3, -11); });                          // the boathouse, its door to the walkway
     stg(() => crane(g, BOAT_CRANE.x, Y, BOAT_CRANE.z, BOAT_CRANE.len, PAL.orange), true);                                                        // the boats' crane: it lifts them off their cradles and sets them on the sea (GUARDS)
-    stg(() => { for (let i = 0; i < lvl; i++) { const q = boatSpot(i); boatCradle(d, q[0], Y, q[1], q[2]); } });                                                      // the cradles (GUARD_HOME): the boats are hoisted off them
+    stg(() => { for (let i = 0; i < lvl; i++) { const q = boatSpot(i); boatCradle(d, q[0], Y, q[1], q[2]); } });                                                      // the cradles (boatSpot): the boats are hoisted off them
     stg(() => { block(d, -12, Y, 11.5, 9, 3.4, 7, 1, PAL.white); box(d, 9.4, 0.25, 7.4, PAL.dark, -12, Y + 3.5, 11.5);
       lattice(d, [-15, Y + 3.6, 13.5], [-15, Y + 9 + lvl * 2, 13.5], 1.6, 1.0, PAL.steel, 3 + lvl, 0.08); radar(g, -15, Y + 9.4 + lvl * 2, 13.5, 2.2 + lvl * 0.4); redLight(-15, Y + 10.6 + lvl * 2, 13.5); });   // the watch office, its radar
     stg(() => { drums(d, 5, Y, 6, 4, PAL.red); drums(d, 5, Y, 9, 4); reel(d, 8.5, Y, 6.5, 0.9); stackYard(d, 13, Y, 14.5, 1, 2, 1); box(d, 5, 2.4, 3, PAL.green, 14.5, Y + 1.2, 6); lampPost(d, 4.2, Y, 17.5, 4.6); lampPost(d, -4.2, Y, -17.5, 4.6);
       if (lvl >= 2) { box(d, 6, 2.6, 3.4, PAL.olive, -13, Y + 1.3, 4.6); fireMonitor(d, 17.5, Y, -4.5, 0.6); } if (lvl >= 3) forklift(d, 6.5, Y, 12.5, 0.5); });
   } },
 
-  /* drone station: the control building under its dishes, launch rails with drones on them (GUARDS shows those in the air) */
+  /* drone station: the control building under its dishes, pads with quadcopters on them (GUARDS shows those in the air) */
   dronebay: { name: 'Drone station', build(g, d, lvl) {
     stg(() => { block(d, -11, Y, -11, 12, 5.2, 11, 2, PAL.white); box(d, 12.4, 0.3, 11.4, PAL.dark, -11, Y + 5.35, -11); radome(d, -13.5, Y + 5.5, -13, 1.9); });
-    stg(() => { for (let i = 0; i < lvl + 1; i++) dronePad(d, 11, Y, i < 3 ? -15.5 + i * 5.4 : 15.5); });                                        // the pads (GUARD_HOME): a quadcopter on each
+    stg(() => { for (let i = 0; i < lvl + 1; i++) dronePad(d, 11, Y, i < 3 ? -15.5 + i * 5.4 : 15.5); });                                        // the pads (DRONE_HOME, js/raid.js): a quadcopter on each
     stg(() => { lattice(d, [-15, Y, 14], [-15, Y + 12 + lvl * 3, 14], 2.6, 1.4, PAL.steel, 4 + lvl, 0.1); box(d, 2.8, 0.3, 2.8, PAL.dark, -15, Y + 12 + lvl * 3, 14);
       radar(g, -15, Y + 12.5 + lvl * 3, 14, 3 + lvl * 0.6); redLight(-15, Y + 14 + lvl * 3, 14); });                                               // the control mast
     stg(() => { shed(d, -9, Y, 8, 8, 6, 4.2, PAL.olive); dishBig(g, 9, Y, 9, 2.6 + lvl * 0.3); });                                                // the workshop, the link dish

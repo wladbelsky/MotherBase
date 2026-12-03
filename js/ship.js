@@ -50,7 +50,7 @@ const SHIPS = {
     }
   },
   /* how far beyond the berth a run starts or ends: out of the frame wherever the view is */
-  far(bx) { return Math.min(BOUNDS.span, VIEW_FIT) * 0.5 + ENV.viewH * 1.6 + Math.abs(bx - CAM_TGT.x) + 60; },
+  far(P) { const o = P.group.position; return Math.min(BOUNDS.span, VIEW_FIT) * 0.5 + ENV.viewH * 1.6 + Math.abs((P.r || 0) % 2 ? o.z - CAM_TGT.z : o.x - CAM_TGT.x) + 60; },   // along its run: x, or z for a dock turned east / west
   update(dt) {
     this.sync(); if (!this.list.length) return;
     const S = GAME.on ? GAME.S : null, away = SHIP_EVERY - SHIP_STAY;
@@ -61,7 +61,7 @@ const SHIPS = {
       if (a && a.st === 'moored') { ph = 'moored'; loads = Math.ceil(SHIP_FLY.loads * a.left / SHIP_STAY); }
       else if (a && a.left <= SHIP_FLY.in) { ph = 'in'; loads = SHIP_FLY.loads; }
       else if (a && away - a.left < SHIP_FLY.out) ph = 'out';
-      if (ph !== V.ph) { if (ph === 'in' || (ph === 'out' && V.ph !== 'moored')) V.D = this.far(_shb.x); V.ph = ph; }
+      if (ph !== V.ph) { if (ph === 'in' || (ph === 'out' && V.ph !== 'moored')) V.D = this.far(P); V.ph = ph; }
       if (ph === 'away') { g.visible = false; continue; }
       // it keeps to the lane all the way along the row, stops abreast of its pier and only then comes in sideways (and leaves the same way):
       // whatever else stands in the row — another dock's pier, its ship — is never sailed through

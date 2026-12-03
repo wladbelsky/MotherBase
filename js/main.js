@@ -47,7 +47,7 @@ window.wallpaperPropertyListener = {
     if (has('progression')) { CFG.progression = p.progression.value; if (GAME.on) GAME.setProgression(CFG.progression); }
     if (has('autopilot')) { CFG.autopilot = p.autopilot.value; if (GAME.on) GAME.prop('autopilot', CFG.autopilot, 'setPilot'); }
     if (has('doctrine')) { CFG.doctrine = p.doctrine.value; if (GAME.on) GAME.prop('doctrine', CFG.doctrine, 'setDoctrine'); }
-    if (has('raids')) { CFG.raids = p.raids.value; if (GAME.on) GAME.prop('raids', CFG.raids, 'setRaids'); }
+    if (has('raids')) { CFG.raids = p.raids.value; if (GAME.on) GAME.prop('raids', CFG.raids, 'setRaids', web); }   // from the SETTINGS card: applied whatever was applied last (the mode may have been changed in the game since)
     if (has('audiosensitivity')) CFG.sens = p.audiosensitivity.value;
     if (has('interface')) { CFG.hud = p.interface.value; applyHud(); }
     if (has('resetprogress')) resetProp(p.resetprogress.value);
@@ -112,7 +112,7 @@ function init() {
   for (let i = 0; i < 2; i++) { const l = new THREE.SpotLight(0xffe0b0, 0, 90, 0.75, 0.6, 0); scene.add(l); scene.add(l.target); floods.push(l); }
 
   FX.flame = new SpriteFX(scene, TEX.flash, THREE.AdditiveBlending, 500);
-  FX.smoke = new SpriteFX(scene, TEX.smoke, THREE.NormalBlending, 500, true);
+  FX.smoke = new SpriteFX(scene, TEX.smoke, THREE.NormalBlending, 900, true);
   FX.foam = new Foam(scene, 9000);
   FX.tracers = new Tracers(scene, 260);
   WEATHER.init(scene); WEATHER.setKind(CFG.weather); WEATHER.intensity = CFG.weatherInt / 100;
@@ -379,7 +379,8 @@ function updatePlatform(dt) {
     if (P.stock.length) { const k = Math.ceil(P.stock.length * matK - 1e-6); for (let i = 0; i < P.stock.length; i++) P.stock[i].visible = i < k; }
     if (P.chimneys.length && !P.down && P.stage == null && (P.chT = (P.chT || 0) - dt) <= 0) {   // a working refinery: smoke off its stack, downwind
       P.chT = 0.2; const w = WEATHER.windK;
-      for (const c of P.chimneys) { const q = P.turn(c.position.x, c.position.z); _fp.set(P.group.position.x + q[0], c.position.y, P.group.position.z + q[1]);
+      _fp.copy(P.group.position).setY(MAIN_Y + 20).project(camera); const seen = Math.abs(_fp.x) < 1.3 && Math.abs(_fp.y) < 1.3;   // only where it is seen: the smoke pool is shared with the flares, the damage and the raids
+      if (seen) for (const c of P.chimneys) { const q = P.turn(c.position.x, c.position.z); _fp.set(P.group.position.x + q[0], c.position.y, P.group.position.z + q[1]);
         FX.smoke.spawn(_fp, { s0: 1.8, s1: rand(8, 13), life: rand(4.5, 7), a0: 0.26, v: _fv.copy(WIND).multiplyScalar(rand(0.9, 1.5) * w * w).setY(rand(2.5, 4)), drag: 0.12, smoke: true }); }
     }
     for (const r of P.radars) r.rotation.y += dt * (r.userData.spin || 1.6);

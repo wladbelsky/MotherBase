@@ -66,12 +66,12 @@ const MUSIC = {
     this.input.value = ''; this.input.click();
   },
   load(f) {
-    if (this.el) { this.el.pause(); URL.revokeObjectURL(this.el.src); this.playing = false; }
+    if (this.el) { this.el.pause(); URL.revokeObjectURL(this.el.src); this.playing = false; try { this.src.disconnect(); this.an.disconnect(); } catch (e) { /* gone already */ } }
     try {
       if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       const a = new Audio(URL.createObjectURL(f)); a.loop = true;
       this.an = this.ctx.createAnalyser(); Object.assign(this.an, { fftSize: 2048, smoothingTimeConstant: 0.3, minDecibels: -90, maxDecibels: -10 });
-      this.ctx.createMediaElementSource(a).connect(this.an); this.an.connect(this.ctx.destination);
+      this.src = this.ctx.createMediaElementSource(a); this.src.connect(this.an); this.an.connect(this.ctx.destination);
       this.bins = new Uint8Array(this.an.frequencyBinCount); this.el = a; this.name = f.name || 'audio';
       a.onplay = () => { this.playing = true; }; a.onpause = a.onended = () => { this.playing = false; };
       this.ctx.resume(); const p = a.play(); if (p && p.catch) p.catch(() => { /* not allowed to start by itself: the row plays it on a click */ });

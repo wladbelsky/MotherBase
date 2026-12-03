@@ -11,6 +11,7 @@
    and write nothing but the commands of their own clicks into mb.cmd, which the leader carries out. A follower
    takes the lead when the heartbeat is LOCK_STALE ms old (the leader's monitor went away). No storage events are
    relied on: both sides poll on the beat. */
+const AWAY_MIN = 600;   // s away worth a summary (UI.welcome); a shorter gap is told by the radio instead
 const STALL = 1500, EV_SAVE = 2;   // ms between two frames before the gap counts as time away (a frame itself simulates 0.25 s at most: a window throttled to a frame every few seconds must not lose the rest); s between saves that events ask for
 const SAVE_EVERY = 15, LOCK_BEAT = 1000, LOCK_STALE = 6000, LOCK_KEY = 'mb.lock', CMD_KEY = 'mb.cmd', PROP_KEY = 'mb.prop.';
 const CMDS = ['build', 'upgrade', 'demolish', 'rotate', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'setLook', 'buyLook', 'setRaids', 'raidWave', 'raidAlert'];
@@ -65,6 +66,7 @@ const GAME = {
   /* back after standing still: the gap is credited as time away is at a start, with its summary */
   back(now) {
     const a = SIM.resume(this.S, now); this.away = a;
+    const ev = a.credited < AWAY_MIN ? a.events : a.events.filter(e => e.type === 'frame'); if (ev.length) this.note(ev);   // a short gap has no summary: what happened in it goes to the radio as ever; the Iron Frame's coming home is always seen
     if (typeof RAID !== 'undefined' && RAID.phase === 'wave') SIM.raidAlert(this.S, true);   // resume drops the alert (no alert outlives its page); a wave still on the screen keeps it
     this.sync(); this.save(now, true);
     if (typeof UI !== 'undefined' && UI.on) UI.welcome(a);

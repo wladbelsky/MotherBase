@@ -96,7 +96,7 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   5 / 9, `drones` 2 / 3 / 4), both Security's. **`GUARDS`** (`js/raid.js`) shows what `boats` / `drones` say:
   units kept by cell and number, circling their platform (a boat at r 29 in the water, a quadcopter above), firing
   with the turrets in a raid (`GUARDS.fire` from `RAID.volley`); a view only. A platform knocked out, being built
-  or gone has none. **A platform's units live on it** (`GUARD_HOME`: a boat on its cradle, a quadcopter on its
+  or gone has none. **A platform's units live on it** (`boatSpot` / `DRONE_HOME`: a boat on its cradle, a quadcopter on its
   pad) and go out now and then (`GUARD_OUT` / `GUARD_REST`), at once in a raid: a boat is hoisted off its cradle,
   handled by the platform's own crane (the user, 2026-12-03: no davits — `BOAT_CRANE` in `js/platform.js`: the
   pedestal by the +x edge, the cradles on the circle its hook describes): the crane turns to the cradle, lifts the
@@ -134,6 +134,15 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 - **The arrow buttons glide**: `viewStep` adds to `VIEW_GO`, `viewEase` eases it off each step.
 - The summary of the time away goes by itself: `AWAY_SHOW` 40 s after the mouse first moves, or `AWAY_IDLE` 5 min
   with nobody there at all.
+
+**The second review** (2026-12-03, the commits since the first; tests in `tests/review.spec.js`): the SETTINGS
+card's RAIDS row is applied whatever property was applied last; a jet banks about its own nose (`rotation.order`);
+what happened in a gap too short for a summary (`AWAY_MIN`, now in `js/game.js`) goes to the radio (`GAME.back`
+notes the events), the Iron Frame's coming home always; the Iron Frame stops short of a dock in the next row whose
+pier is turned into its lane, and a bay turned under a walk puts it back at its stand; a refinery smokes only in
+the frame and the smoke pool is 900; a turned dock's ship starts its run beyond the frame along its own axis
+(`SHIPS.far(P)`); every summary waits for a mouse movement of its own; a boat on the hook keeps its crane when
+its platform is built again.
 
 **After the plan — what is still open** (none of it is a stage; do it when the user asks):
 - the Save card (snapshots listed and restored, export / import): waits for the user's run of the stage 1 spike in
@@ -375,7 +384,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/ops.js` | **flight operations, part of `SIM`** (pure): `HELI` (the four types' factors), `HELI_COST` / `HELI_LVL` / `HELI_PREP` (buying one), `CONTRACTS` (kinds), `UNLOAD` / `SERVICE` / `REPAIR` / `OPS_BEAT`, `PRIOS`; `SIM.opsInit`, `fleetSync`, `bays` / `based` / `allBays`, `heliCost` / `canBuyHeli` / **`buyHeli`**, `canSellHeli` / `sellHeli`, `offer` / `fillBoard`, `fits`, **`sortie`** (what a contract comes to for a helicopter: the difficulty scales time and fuel, never the pay), `canDispatch` / `dispatch`, `setAuto` / `setPrio`, `opsNext` / `opsStep`, `credit`, `score` / `autoDispatch`, `staffCap`, `MIGRATE` |
 | `js/staff.js` | **the people, part of `SIM`** (pure): `DEPTS` (the six departments and what each one's level pays), `DEPT_OF` (a module's department), `GRADES`, `NAMES` / `CALLS` (the name pools: append-only), `CREW` (seats by helicopter), `WOUND`; `SIM.staffInit`, `enlist` / `assign` / `hire` / `intake`, `deptPts` / `deptLevel` / `deptMul` / `deptCheck`, `person` (a name from the seed), `status`, `promote`, `crewFor` / `crewBack`, `staffJob`, `staffBeat`, `MIGRATE[2]` |
 | `js/xo.js` | **the autopilot, part of `SIM`** (pure): `PILOTS` (off / assist / full), `DOCTRINES` (a weight per module), `XO_BEAT`, `XO_JOBS`; `SIM.pilotInit`, `setPilot`, `setDoctrine`, `xoSites`, `xoPlan` (what the XO would do next), `xoStep`, `MIGRATE[3]` |
-| `js/threat.js` | **raids as the game counts them, part of `SIM`** (pure): `RAID_MODES`, `RAID_DAY`, `RAID_SHARE`, `RAID_MAX`, `REPAIR_K`, `HELI_PRICE`; `SIM.raidInit`, `setRaids` / `setRaidMax`, `raidAlert`, `threat` / `defence` / `repelChance`, `raidBudget`, **`raidWave`** (a wave decided), `raidLoss`, `repairCost` / `canRepair` / `repair`, `fixStep` (damage control), `MIGRATE[4]` |
+| `js/threat.js` | **raids as the game counts them, part of `SIM`** (pure): `RAID_MODES`, `RAID_DAY`, `RAID_SHARE`, `REPAIR_K`, `HELI_PRICE`; `SIM.raidInit`, `setRaids`, `raidMax`, `raidAlert`, `threat` / `defence` / `repelChance`, `raidBudget`, **`raidWave`** (a wave decided), `raidLoss`, `repairCost` / `canRepair` / `repair`, `fixStep` (damage control), `MIGRATE[4]` |
 | `js/looks.js` | **looks, part of `SIM`** (pure): `LOOK_SLOTS` (base, heli, camo, camoH), `LOOKS` (every scheme and camouflage: how it opens, its colours), `LOOK_NEED`; `SIM.lookInit`, `lookStat`, `lookState`, `lookPrice`, `setLook`, `buyLook`, `grantLook`, `MIGRATE[5]` |
 | `js/glory.js` | **the long game, part of `SIM`** (pure): `RATING`, `RANKS`, `SAGA` (the special contracts), `SAGA_WAIT`, `SAGA_RETRY`; `SIM.ratingParts` / `rating` / `rank`, `sagaInit`, `sagaMissing`, `sagaOffer`, `sagaOut`, `sagaDone`, `MIGRATE[6]` |
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `peek` (the newest slot, read without touching anything), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
@@ -712,7 +721,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ### Time away, the autopilot, several monitors (stage 7)
 - **Back after a while**: `GAME.away` (what `SIM.resume` returned) is summed up by `UI.welcome` in the `#away` panel
-  when at least `AWAY_MIN` 60 s were credited — money earned, stock changes, jobs finished, helicopters home,
+  when at least `AWAY_MIN` 600 s were credited — money earned, stock changes, jobs finished, helicopters home,
   recruits, and whether the cap cut it. It stays outside the interface's fade and is put away by a click or
   `AWAY_SHOW` 40 s **after the first mouse movement** (nobody may be there when the wallpaper starts). The radio says
   welcome once. Time away is passive: jobs finish, what was in the air comes home, nothing new takes off or is ordered.
@@ -820,7 +829,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=48`.
+  (WE's CEF caches aggressively). Current: `v=49`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

@@ -29,6 +29,7 @@ const IRON = {
     for (let k = 1; k <= IRON_REACH; k++) {
       const a = at(B.i + dir * k * ux, B.j + dir * k * uz), b = at(B.i + dir * k * ux + wx, B.j + dir * k * uz + wz); if (!a && !b) break;
       if (a && DEFS[a.key] && DEFS[a.key].pier) break;       // a dock: its pier and its ship
+      if (b && DEFS[b.key] && DEFS[b.key].pier && PIER[b.r || 0][0] === -wx && PIER[b.r || 0][1] === -wz) break;   // one in the next row turned this way: its pier lies in the lane
       out.push(a && b && a.deck && b.deck ? (this.rnd() < 0.5 ? 'vault' : 'duck') : 'walk');
     }
     return out;
@@ -61,6 +62,7 @@ const IRON = {
     if (!want) { this.drop(); return; }
     if (this.g && this.skin !== want) { const keep = { mode: this.mode, trip: this.trip, s: this.s }; this.drop(); this.make(want); Object.assign(this, keep); }
     if (!this.g) { this.make(want); this.mode = 'stand'; this.rest = rand(40, 90); this.s = 0; this.seed = (B.i * 7919) ^ (B.j * 104729) ^ 0x51ed27; }
+    if (this.br !== (B.r || 0)) { if (this.br != null && this.trip) { this.mode = 'stand'; this.trip = null; this.s = 0; this.rest = rand(IRON_REST[0], IRON_REST[1]); } this.br = B.r || 0; }   // the bay turned under a walk: that walk was planned for the other row — it is back at its stand
     if (this.arrive) { this.arrive = false; this.go(0, 'far'); }
     if (!GAME.on && !this.did && typeof QS !== 'undefined' && QS.get('iron') === 'go') { this.did = true; this.go(0); }   // a layout's walk, for the sheets
     const F = this.F, [ux, uz, wx, wz] = this.axes(B), th = (B.r || 0) * Math.PI / 2, hx = B.group.position.x + wx * IRON_OFF, hz = B.group.position.z + wz * IRON_OFF, raid = GAME.on && GAME.S.raid.alert;

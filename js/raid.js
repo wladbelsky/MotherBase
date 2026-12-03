@@ -11,6 +11,7 @@
    Everything is pooled: the raiders are built once in init, nothing is made per wave. */
 /* RAID_MANY: raiders on the screen for each the game counts; RAID_SELF: a raid by itself (a browser's AUTO RAIDS): s to the first, between two, the length of one */
 const RAID_FIRST = [8, 15], RAID_NEXT = [240, 480], RAID_LEN = 52, RAID_QUIET = 20, RAID_MANY = 2, RAID_SELF = { first: [8, 25], calm: [150, 420], on: [70, 160] }, RAID_PAINT = { C: 0x3a3230, C2: 0x2b2524, T: 0xb5412d };
+const DOOR_REACH = 230;   // m a door gunner reaches
 const RAIDERS = {
   boat:  { speed: 17, y: 0,  hp: 5, ring: [66, 96],  n: 10 },
   drone: { speed: 30, y: 44, hp: 2, ring: [52, 80],  n: 8 },
@@ -313,6 +314,15 @@ const RAID = {
   /* the attack helicopters up over the base fire with the turrets: a burst from the nose at the nearest raider */
   gunships(live) {
     for (const V of HELIS.list) {
+      const gn = V.g.userData.guns;   // a Blackhawk or a Chinook caught in the air on its way out or home: its door gunner on the raider's side fires (a damaged one does not)
+      if (gn && V.g.visible && (V.ph === 'depart' || (V.ph === 'inbound' && V.ok))) {
+        let e = null, bd = DOOR_REACH * DOOR_REACH; for (const x of live) { const d = x.g.position.distanceToSquared(V.g.position); if (d < bd) { bd = d; e = x; } } if (!e) continue;
+        V.g.updateMatrixWorld(); const side = V.g.worldToLocal(_rq.copy(e.g.position)).z >= 0 ? 1 : -1; V.g.localToWorld(_rp.set(gn[0], gn[1], side * gn[2]));
+        _rv.copy(e.g.position).setY(e.g.position.y + 1).sub(_rp); const d = _rv.length(); _rv.multiplyScalar(1 / d);
+        for (let n = 0; n < 2; n++) { _rq.copy(_rv).multiplyScalar(290); _rq.x += rand(-6, 6); _rq.y += rand(-4, 4); _rq.z += rand(-6, 6); FX.tracers.spawn(_rp, _rq, { life: d / 290, len: 6, w: 0.26, color: 0xffd070 }); }
+        FX.flame.spawn(_rp, { s0: 0.9, s1: 0.3, life: 0.08, a0: 0.9, color: 0xffe0a0 }); this.stats.shots++; this.stats.door = (this.stats.door || 0) + 1; if (Math.random() < 0.3) { this.hurt(e, 1); FX.flame.spawn(e.g.position, { s0: 1.4, s1: 0.4, life: 0.16, a0: 0.9, color: 0xffc070 }); }
+        continue;
+      }
       if (V.ph !== 'cap') continue;
       let e = null, bd = 260 * 260; for (const x of live) { const d = x.g.position.distanceToSquared(V.g.position); if (d < bd) { bd = d; e = x; } } if (!e) continue;
       _rp.copy(V.g.position).setY(V.g.position.y + 0.8); _rv.copy(e.g.position).sub(_rp); const d = _rv.length(); _rv.multiplyScalar(1 / d); _rp.addScaledVector(_rv, 5);

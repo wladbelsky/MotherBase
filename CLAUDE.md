@@ -566,6 +566,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   / `moveHeli` (in `CMDS`) / `moveSites`: free, at once its new home (`i`, `j`, `slot`), state `move` for `MOVE_T`
   seconds by the distance, then ready. On the scene (`V.ferry`): spool, lift, the `hop` over to the new pad, down;
   a helicopter in its hangar, or one whose new pad is taken, turns up there unseen.
+- **Door guns** (the user, 2026-12-03): the Blackhawk and the Chinook carry one in a door each side (`hDoorGun`;
+  `userData.guns` the muzzle). Caught in the air by a raid — flying out, or home undamaged — the gunner on the
+  raider's side fires with the base's guns (`RAID.gunships`, within `DOOR_REACH`; a third of the bursts hit). A view.
 - **A helicopter under repair has its repair equipment round it** (`repairKit` in `js/helis.js`: a work stand, a
   tool cart, a generator, a panel off, cones — a view of `st === 'repair'`).
 - The FLIGHTS card: the fleet with states, the board (a click sends the first ready helicopter that fits), AUTO
@@ -910,7 +913,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=62`.
+  (WE's CEF caches aggressively). Current: `v=63`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

@@ -128,6 +128,12 @@ const hBoth = fn => { fn(-1); fn(1); };
 /* ---- the four ---- (each returns what the flight needs to know: R the circle it takes up, half its half width,
    nav [x, y, z] the starboard light, tail [x, y] the strobe) */
 /* Blackhawk (light): low and wide, a long flat cabin, two engines by the rotor, a tail wheel, the stabilator */
+/* a door gun (the user, 2026-12-03: the Blackhawk and the Chinook shoot back when a raid catches them in the air):
+   a pintle in the door at (x, y, z), the barrel out to the side s, its ammunition box. RAID.gunships fires them. */
+function hDoorGun(p, x, y, z, s) {
+  box(p, 0.26, 0.34, 0.3, PAL.dark, x, y - 0.05, z); box(p, 0.5, 0.2, 0.24, PAL.black, x, y + 0.12, z + s * 0.2); const b = cyl(p, 0.05, 0.045, 1.25, 6, PAL.black, x, y + 0.12, z + s * 0.85); b.rotation.x = Math.PI / 2;
+  box(p, 0.24, 0.28, 0.3, PAL.steel, x - 0.36, y - 0.08, z + s * 0.08);
+}
 function heliLight(g, P) {
   const G = HELI_GLASS(), D = PAL.dark, K = PAL.black, bo = node(g, 'body'), en = node(g, 'engines'), ta = node(g, 'tail'), ge = node(g, 'gear'), k = 3.4;
   const st = [[-7.3, 2.05, 0.14, 0.18, 0.2, 2.2], [-3.0, 1.75, 0.5, 0.55, 0.6, 2.4], [-2.2, 1.55, 0.95, 0.85, 0.85], [-1.2, 1.45, 1.1, 0.95, 0.95], [0.3, 1.45, 1.1, 0.95, 0.95], [1.8, 1.45, 1.1, 0.95, 0.95],
@@ -141,6 +147,7 @@ function heliLight(g, P) {
     box(bo, 3.2, 0.05, 0.05, D, 0.1, 2.3, s * (hLoftAt(st, 0, 2.3, k) + 0.03)); box(bo, 0.06, 1.5, 0.04, P.C2, -1.2, 1.5, s * 1.12);                                    // the door's rail, its edge
     hWheel(ge, 1.9, s * 1.42, 0.32, 0.24); strut(ge, [1.9, 0.34, s * 1.3], [1.9, 1.2, s * 1.0], 0.07, D); strut(ge, [1.9, 0.42, s * 1.3], [0.6, 0.85, s * 0.95], 0.05, D);
     strut(bo, [4.1, 1.25, s * 0.35], [4.75, 1.25, s * 0.38], 0.025, D);                                                                                                  // pitots
+    hDoorGun(bo, 2.15, 1.55, s * 1.1, s);                                                                                                                                // the door guns, in the gunners' windows
   });
   box(bo, 0.5, 0.18, 0.22, D, 1.5, 2.36, 0.9); strut(bo, [1.5, 2.3, 0.9], [1.5, 2.3, 1.3], 0.035, D);                                                                    // the hoist
   strut(bo, [3.0, 2.3, 0], [2.6, 2.8, 0], 0.035, D); strut(bo, [-1.0, 0.5, 0], [-1.0, 0.25, 0], 0.05, D);                                                               // wire cutter, cargo hook
@@ -149,7 +156,7 @@ function heliLight(g, P) {
   box(ta, 3.6, 0.08, 0.12, P.C2, -4.9, 2.2, 0).rotation.z = -0.07; strut(ta, [-4.0, 2.2, 0], [-4.3, 2.75, 0], 0.03, D); strut(ta, [-5.4, 2.25, 0], [-5.6, 2.65, 0], 0.03, D);   // the shaft's cover, antennas
   hWheel(ge, -5.3, 0, 0.2, 0.16); strut(ge, [-5.3, 0.22, 0], [-5.0, 1.56, 0], 0.06, D);
   hRotor(g, '', 0, 3.5, 4, 5.9, 0.42, 1); hTailRotor(g, -7.85, 3.95, 0.24, 1.05, 4);
-  return { R: 5.9, half: 1.1, belly: 0.5, nav: [0.4, 1.5, 1.14], tail: [-8.0, 4.3] };
+  return { R: 5.9, half: 1.1, belly: 0.5, nav: [0.4, 1.5, 1.14], tail: [-8.0, 4.3], guns: [2.15, 1.67, 2.5] };   // guns: a muzzle (x, y, |z|): one each side
 }
 /* Puma (medium): a tall cabin with a row of windows, a glazed nose, the engines over its front, gear fairings on the
    sides, the boom set high */
@@ -198,10 +205,11 @@ function heliHeavy(g, P) {
     hTube(en, -5.9, -5.5, 0.3, 0.38, D, 3.85, s * 1.18); strut(en, [-4.5, 3.85, s * 0.8], [-4.5, 3.9, s * 0.4], 0.12, P.C2);                                              // its exhaust, its pylon
     for (const x of [3.0, -3.4]) { hWheel(ge, x, s * 1.6, 0.4, 0.3); strut(ge, [x, 0.4, s * 1.55], [x, 0.8, s * 1.55], 0.09, D); }
     strut(bo, [5.75, 1.45, s * 0.3], [6.3, 1.45, s * 0.33], 0.025, D);
+    hDoorGun(bo, 3.75, 2.15, s * 1.45, s);                                                                                                                              // the door guns, forward
   });
   strut(bo, [0, 0.76, 0], [0, 0.48, 0], 0.06, D); strut(bo, [1.2, 3.55, 0], [1.0, 4.1, 0], 0.03, D); strut(bo, [-1.2, 3.55, 0], [-1.4, 4.1, 0], 0.03, D);
   hRotor(g, '', 4.4, 4.8, 3, 6.85, 0.55, 1); hRotor(g, '2', -4.5, 6.15, 3, 6.85, 0.55, -1, Math.PI / 3);
-  return { R: 11.3, half: 2.0, belly: 0.75, nav: [0, 2.1, 1.5], tail: [-5.2, 6.0] };
+  return { R: 11.3, half: 2.0, belly: 0.75, nav: [0, 2.1, 1.5], tail: [-5.2, 6.0], guns: [3.75, 2.27, 2.85] };
 }
 /* Viper (attack): narrow, two seats one behind the other under a stepped canopy, stub wings with their load, a gun
    under the chin, on skids */

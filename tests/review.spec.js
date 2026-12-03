@@ -498,3 +498,16 @@ test('the page opened by a scanned code takes the save out of its address and of
   expect(await wp.run(() => [location.hash, document.getElementById('ask').innerText.includes('IMPORT THIS SAVE')])).toEqual(['', true]);
   await page.click('#ask [data-a="y"]'); expect(await wp.run(() => GAME.S.res.money)).toBe(4242);
 });
+
+test('door guns: the Blackhawk and the Chinook carry them, and fire on a raider while flying out; a parked one and the Puma do not', async ({ wp }) => {
+  await wp.boot({ query: '?raids=cosmetic' }); await wp.sim(0.5);
+  expect(await wp.run(() => ['light', 'medium', 'heavy', 'attack'].map(t => { const g = buildHeli(t), has = !!g.userData.guns; disposeTree(g); return has; }))).toEqual([true, false, true, false]);
+  const r = await wp.run(() => { const S = GAME.S, h = S.helis[0], V = HELIS.list[0], e = RAID.pool[0]; HELIS.force = 'direct'; S.ops.auto = false; RAID.stats.door = 0;
+    RAID.gunships([e]); const parked = RAID.stats.door;                                    // on its pad: nothing
+    S.res.fuel = 500; S.board = [{ id: S.ops.nextId++, kind: 'cash', min: 5, fuel: 5, chance: 1, reward: { money: 500 }, exp: 1e15 }]; GAME.cmd('dispatch', h.id, S.board[0].id);
+    for (let k = 0; k < 60 && V.ph !== 'depart'; k++) __t.sim(0.25); __t.sim(1);
+    Object.assign(e, { st: 'orbit', hp: 99 }); e.g.visible = true; e.g.position.copy(V.g.position).add(new V3(60, -20, 80)); const t0 = FX.tracers.live ? FX.tracers.live.length : 0;
+    RAID.gunships([e]); RAID.gunships([e]); const near = RAID.stats.door; e.g.position.x += 900; RAID.gunships([e]); const far = RAID.stats.door; RAID.drop(e);
+    return { type: V.type, ph: V.ph, parked, near, far }; });
+  expect(r).toEqual({ type: 'light', ph: 'depart', parked: 0, near: 2, far: 2 });
+});

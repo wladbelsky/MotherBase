@@ -271,3 +271,4 @@ test('qr sample', async ({ wp }) => {
   require('fs').writeFileSync('test-results/qr-sample.png', Buffer.from(r.url.split(',')[1], 'base64'));
   await wp.snap('test-results/qr-shown.jpg');
 });
+

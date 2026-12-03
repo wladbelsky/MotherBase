@@ -206,7 +206,10 @@ resize re-clamps the zoom; a stock mark still waiting belongs to its game and is
   at under 2 % over their size (base64, the first try — `MB2`, still taken — cost a third: a code some four
   versions bigger). A phone's camera opens the page, which takes the save out of the address and offers it
   (`fromLink`). A base that does not fit one code (version 40) is told to use a file. Back in: IMPORT FROM A QR
-  IMAGE (a saved image or a screenshot; `QR.read`, or `BarcodeDetector` where the browser has it), and in Wallpaper
+  IMAGE (a saved image or a screenshot; `QR.read`, or `BarcodeDetector` where the browser has it); on a phone or a tablet (`SAVEIO.hasCam`: a
+  coarse pointer, not Wallpaper Engine) also SCAN A QR CODE — an input with `capture`, since a phone's picker for
+  images offers the gallery alone (the user, 2026-12-04): the photo is read at `CAM_MAX` px, and without
+  `BarcodeDetector` only a square-on, sharp one is; and in Wallpaper
   Engine the file property `saveqr` (`qrProp`: **not known to work there** — a local picture may not be readable
   by the page). **The code is made by a library** (`js/qrcode.js`: qrcode-generator 1.4.4, MIT, vendored — never
   edit it): our own maker had the alignment patterns in the wrong places from version 7 up and no phone read its
@@ -1027,7 +1030,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=83`.
+  (WE's CEF caches aggressively). Current: `v=84`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

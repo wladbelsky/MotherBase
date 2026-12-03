@@ -596,6 +596,16 @@ test('a derrick\'s hoist works: the block rides down and up under the crown on t
   expect(r.up, 'hauled up slowly').toBeLessThan(1.5); expect(r.dn, 'it drops: far faster down than up').toBeGreaterThan(r.up * 6);
 });
 
+test('on a phone the Save card offers the camera for a QR code: its own input, the back camera asked for', async ({ wp, page }) => {
+  await wp.boot({ we: false });
+  expect(await wp.run(() => { UI.open({ type: 'save' }, 0, 0); return !!document.querySelector('#card [data-act="loadcam"]'); }), 'a mouse: no camera row').toBe(false);
+  await wp.run(() => { UI.close(); window.matchMedia = q => ({ matches: /coarse/.test(q) }); UI.open({ type: 'save' }, 0, 0); });
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#card [data-act="loadcam"]')]);
+  expect(await fc.element().evaluate(i => [i.id, i.accept, i.getAttribute('capture')])).toEqual(['saveCam', 'image/*', 'environment']);
+  const said = await wp.run(async () => { const c = document.createElement('canvas'); c.width = 4000; c.height = 3000; const r = await SAVEIO.fromImage(c, true); return [r.error, RADIO.lines ? 1 : 0]; });
+  expect(said[0]).toBe('format');
+});
+
 test('perfReport measures the running wallpaper: frames, their times, what was drawn', async ({ wp }) => {
   await wp.boot();
   const r = await wp.page.evaluate(async () => { const p = perfReport(1.2); for (let i = 0; i < 12; i++) { frame(performance.now()); await new Promise(f => setTimeout(f, 60)); } return p; });

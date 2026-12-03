@@ -14,6 +14,8 @@ const GIVES = {
 };
 const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one may stand', busy: 'Work in progress', max: 'Top level', down: 'Out of action', alert: 'Standing by for the raid', empty: '', unknown: '' };
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
+/* a surprise kept back: a module marked secret is not on the list of things to build until what it asks for stands */
+function secretKey(S, k) { return !!DEFS[k].secret && !SIM.count(S, k) && SIM.missing(S, k, 1).length > 0; }
 function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
 
@@ -190,7 +192,7 @@ const UI = {
     if (c.type === 'site') {
       h = head('NEW PLATFORM', `site ${c.i}, ${c.j}`) + '<div class="list">';
       for (const k of MODULE_KEYS) {
-        if (DEFS[k].unique) continue;
+        if (DEFS[k].unique || secretKey(S, k)) continue;
         const r = SIM.canBuild(S, c.i, c.j, k), cost = SIM.cost(S, k, 1, true), locked = r.why === 'need' || r.why === 'pier' || r.why === 'limit';
         h += `<button class="row${r.ok ? '' : locked ? ' locked' : ' poor'}" data-act="build" data-key="${k}"${r.ok ? '' : ' disabled'}><b>${DEFS[k].name}</b>` +
           `<span class="what">${locked ? (r.why === 'need' ? needText(r.miss) : WHY[r.why]) : gives(k, 1)[0] || ''}</span>` +
@@ -242,7 +244,8 @@ const UI = {
       h += '</div>';
       if (S.saga.step < SAGA.length && !S.board.some(k => k.kind === 'special') && !S.helis.some(x => x.c && x.c.kind === 'special')) {   // the next special contract: what it waits for
         const L = SAGA[S.saga.step], m = SIM.sagaMissing(S);
-        h += `<div class="note">★ ${L.name} — ${m.length ? 'asks for ' + m.map(q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : q.what === 'module' ? `the ${DEFS[q.key].name}` : `${DEPTS[q.d].name} at level ${q.need}`).join(', ') : S.t < S.saga.at ? 'word is expected in ' + fmtTime(S.saga.at - S.t) : 'on its way'}</div>`;
+        // no word of the chain before its first contract is on the board, nor of a secret module before it can be built
+        if (S.saga.step > 0 && !m.some(q => q.what === 'module' && secretKey(S, q.key))) h += `<div class="note">★ ${L.name} — ${m.length ? 'asks for ' + m.map(q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : q.what === 'module' ? `the ${DEFS[q.key].name}` : `${DEPTS[q.d].name} at level ${q.need}`).join(', ') : S.t < S.saga.at ? 'word is expected in ' + fmtTime(S.saga.at - S.t) : 'on its way'}</div>`;
       }
     } else if (c.type === 'crew') {
       const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay' };

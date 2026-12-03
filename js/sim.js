@@ -52,7 +52,7 @@ const DEFS = {
   beacon:   { name: 'Lighthouse', max: 1, money: [40000, 260000, 1400000], mat: [600, 2000, 5000], time: [7200, 43200, 259200], glory: [120, 300, 700], need: [{ command: 2 }, { command: 3 }, null] },
   /* the Iron Frame's bay: one only; it keeps its +z side to the sea as a dock does (the machine stands there). `frame`:
      what the machine adds to the base's defence once it has been brought home (js/glory.js) */
-  framebay: { name: 'Iron Frame bay', max: 1, pier: true, money: [150000, 950000, 5000000], mat: [2500, 5000, 9000], time: [28800, 172800, 864000], frame: [6, 9, 13], need: [{ command: 3, workshop: 2 }, null, null] }
+  framebay: { name: 'Iron Frame bay', secret: true, max: 1, pier: true, money: [150000, 950000, 5000000], mat: [2500, 5000, 9000], time: [28800, 172800, 864000], frame: [6, 9, 13], need: [{ command: 3, workshop: 2 }, null, null] }
 };
 /* a platform's base under any module: dearer with every platform standing — steeply for the first EARLY of them,
    then gently, so a base can go on growing for months (the limit is 80: js/main.js lets the camera roam) */

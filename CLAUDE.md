@@ -487,6 +487,10 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **Its skins** (`LOOKS.frame`, the slot `frame` in `S.look`): hull / shade / frame / glow over `FRAME_PAL`
   (`buildFrame(pal)`; a change builds the model again). **Kept out of sight until the machine is home** (the user:
   no spoilers): `lookState` answers `hidden`, the PAINT card has no IRON FRAME tab before that.
+- **Kept as a surprise** (the user, 2026-12-03): a module marked `secret` in `DEFS` (the bay) is left off the BUILD
+  list until what it asks for stands (`secretKey` in `js/ui.js`); the FLIGHTS card says nothing of the special
+  contracts before the first one (Cold Trail) is on the board, and never names a secret module a later one waits
+  for. The rules in `SIM` are unchanged: it is the interface that keeps quiet.
 - Not done: the machine does not leave its row, cross to another, or fight away from its stand; no arrival by barge.
 
 ### The supply ship, the last properties, the long run (stage 10)
@@ -708,7 +712,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=29`.
+  (WE's CEF caches aggressively). Current: `v=30`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

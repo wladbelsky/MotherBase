@@ -37,6 +37,24 @@ test('no machine until it has been brought home; then it stands off its bay, wal
   expect(await see(wp)).toBe(null); expect(await wp.run(() => NAV_MATS.length)).toBeLessThan(nav);
 });
 
+test('kept as a surprise: the bay is not on the build list, nor the first special contract in FLIGHTS, until what they ask for is there', async ({ wp }) => {
+  await wp.boot(); await wp.run(() => { GAME.S.ops.auto = false; GAME.S.cells.push({ i: -1, j: 0, key: 'workshop', lvl: 1, job: null }); GAME.sync(); });
+  const list = async () => { await wp.run(() => { UI.open({ type: 'site', i: 1, j: 0 }); }); return wp.run(() => [...document.querySelectorAll('#card .row b')].map(b => b.textContent)); };
+  const ops = async () => { await wp.run(() => { UI.open({ type: 'ops' }); }); return wp.run(() => document.getElementById('card').innerText); };
+  expect(await list()).not.toContain('Iron Frame bay'); let t = await ops(); expect(t).not.toContain('★'); expect(t).not.toContain('Cold Trail');
+  // what the bay asks for stands: it is offered like any other module
+  await wp.run(() => { const S = GAME.S; SIM.at(S, 0, 0).lvl = 3; SIM.at(S, -1, 0).lvl = 2; });
+  expect(await list()).toContain('Iron Frame bay');
+  // the first special contract: seen only once it is on the board; from then on the chain says what the next one waits for
+  await wp.run(() => { const S = GAME.S; S.board.push({ id: S.ops.nextId++, kind: 'special', leg: 0, min: 45, fuel: 70, chance: 0.9, reward: { money: 15000, saga: 0 }, exp: 1e15 }); });
+  expect(await ops()).toContain('★ ' + 'Cold Trail');
+  await wp.run(() => { const S = GAME.S; S.board = S.board.filter(c => c.kind !== 'special'); S.saga.step = 1; });
+  expect(await ops()).toContain('★ Night Ferry');
+  // a later one that waits for the bay does not name it while the bay is still a secret
+  await wp.run(() => { const S = GAME.S; S.saga.step = 4; SIM.at(S, 0, 0).lvl = 1; }); t = await ops(); expect(t).not.toContain('Iron'); expect(t).not.toContain('★');
+  await wp.run(() => { SIM.at(GAME.S, 0, 0).lvl = 3; }); expect(await ops()).toContain('★ Iron Rumour — asks for the Iron Frame bay');
+});
+
 test('in a raid it sends missiles from its pod on the strong beats; the PAINT card shows its skins only once it is home', async ({ wp }) => {
   await wp.boot({ query: '?demo=124&raids=cosmetic' }); await base(wp);
   await wp.page.click('#paintBtn'); expect(await wp.run(() => document.getElementById('card').innerText)).not.toContain('IRON FRAME');

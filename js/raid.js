@@ -44,14 +44,16 @@ const _rp = new V3(), _rq = new V3(), _rv = new V3();
    `drones`: the command platform's one boat, the patrol-boat and the drone platforms) =====
    A view only (what they add to the defence is the module's `guard` in SIM): a unit a boat or a drone, kept by its
    cell and number. On patrol it circles its platform — a boat in the water between the platforms (r 29: clear of
-   its own legs and of the neighbours' decks), a drone above. **A platform's units live on it** (GUARD_HOME: a
-   boat on its cradle, a quadcopter on its pad): they go out now and then, and at once in a raid — a boat hoisted
-   off its cradle, swung out over the edge and lowered to the sea, a drone straight up — and come back the same way.
-   The command platform's boat has no cradle and is always out. On patrol they fire with the turrets (RAID.volley).
-   A platform knocked out, still being built or gone has none. */
-const GUARD_PAINT = { C: 0x8a9399, C2: 0xd6d9d2, T: 0xe2691c }, GUARD_R = { boat: 29, drone: 35 }, GUARD_OUT = [70, 140], GUARD_REST = [30, 70];
-const GUARD_HOME = { boatyard: { boat: k => [10.5, MAIN_Y + 0.95, -15.5 + k * 5.2] }, dronebay: { drone: k => [11, MAIN_Y + 0.15, k < 3 ? -15.5 + k * 5.4 : 15.5] } };
-const BOAT_UP = [3, 5, 6], DRONE_UP = [4, 4];   // s: a boat's lift / swing out / lowering; a drone's climb / run to its circle
+   its own legs and of the neighbours' decks), a drone above. **A platform's units live on it** (a boat on its
+   cradle, a quadcopter on its pad): they go out now and then, and at once in a raid, and come back.
+   **A boat is handled by its platform's crane** (BOAT_CRANE, js/platform.js): the crane turns to the cradle, lifts
+   the boat, swings it out over the sea and lowers it — and the other way round to bring it in; one boat at a time
+   (the crane's `user`), the others wait their turn. While it works, `busy` keeps main.js from slewing it. A
+   quadcopter goes straight up off its pad. The command platform's boat has no cradle and is always out.
+   On patrol they fire with the turrets (RAID.volley). A platform knocked out, still being built or gone has none. */
+const GUARD_PAINT = { C: 0x8a9399, C2: 0xd6d9d2, T: 0xe2691c }, GUARD_R = { boat: 29, drone: 35 }, GUARD_OUT = [70, 140], GUARD_REST = [30, 70], BOAT_K = 0.7;   // BOAT_K: a guard boat's size against a raider's
+const DRONE_HOME = k => [11, MAIN_Y + 0.15, k < 3 ? -15.5 + k * 5.4 : 15.5];
+const HOIST = { turn: 4, lift: 3, swing: 6, lower: 5, carry: 5.5 }, DRONE_UP = [4, 4];   // s: the crane turning to its load / lifting it off the cradle / swinging it out / lowering it to the sea; m over the cradle it is carried; a drone's climb / run to its circle
 /* a spinning rotor: a faint disc, not a solid plate (one shared material; transparent, so it is never merged) */
 const QUAD_DISC = new THREE.MeshBasicMaterial({ color: 0x1c2228, transparent: true, opacity: 0.2, depthWrite: false }); QUAD_DISC.userData.shared = true;
 function guardQuad(P) {
@@ -62,7 +64,9 @@ function guardQuad(P) {
 }
 const GUARDS = {
   list: [],
-  drop(u) { u.g.removeFromParent(); disposeTree(u.g); this.list.splice(this.list.indexOf(u), 1); },
+  crane(u) { return u.P && u.P.cranes[0] || null; },
+  release(u) { const C = this.crane(u); if (C && C.user === u.id) { C.user = null; C.busy = false; C.tgt = C.yaw; C.wait = rand(4, 10); } },
+  drop(u) { this.release(u); u.g.removeFromParent(); disposeTree(u.g); this.list.splice(this.list.indexOf(u), 1); },
   sync() {
     const want = new Map();
     for (const P of PLATFORMS) { if (P.stage != null || P.down || !P.lvl) continue; const d = (typeof DEFS !== 'undefined' && DEFS[P.key]) || {};
@@ -70,47 +74,66 @@ const GUARDS = {
     for (const u of this.list.slice()) if (!want.has(u.id)) this.drop(u);
     for (const [id, w] of want) {
       let u = this.list.find(u => u.id === id);
-      const h = GUARD_HOME[w.P.key] && GUARD_HOME[w.P.key][w.kind] ? GUARD_HOME[w.P.key][w.kind](w.k) : null, o = w.P.group.position;
+      const boat = w.kind === 'boat', o = w.P.group.position, q = boat && w.P.key === 'boatyard' ? boatSpot(w.k) : null, h = q ? [q[0], MAIN_Y + 0.95, q[1]] : !boat && w.P.key === 'dronebay' ? DRONE_HOME(w.k) : null;
       if (!u) {
-        const g = w.kind === 'boat' ? raidBoat(GUARD_PAINT) : guardQuad(GUARD_PAINT); scene.add(g);
-        u = { id, kind: w.kind, g, a: (w.P.i * 2.1 + w.P.j * 1.3 + w.k * TAU / w.n) % TAU, dir: (w.P.i + w.P.j + w.k) % 2 ? 1 : -1, foamT: 0, t: 0, bob: w.k * 1.7, st: h ? 'home' : 'patrol', rest: rand(4, 25), out: rand(GUARD_OUT[0], GUARD_OUT[1]), line: null, from: new V3() };
-        if (w.kind === 'boat' && h) { u.line = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 5).translate(0, 0.5, 0), M(PAL.black)); u.line.position.y = 2.6; u.line.visible = false; g.add(u.line); }   // the davit's fall: from the boat up to the beam, as long as that is
+        const g = boat ? raidBoat(GUARD_PAINT) : guardQuad(GUARD_PAINT); if (boat) g.scale.setScalar(BOAT_K); scene.add(g);
+        u = { id, kind: w.kind, g, a: (w.P.i * 2.1 + w.P.j * 1.3 + w.k * TAU / w.n) % TAU, dir: (w.P.i + w.P.j + w.k) % 2 ? 1 : -1, foamT: 0, t: 0, bob: w.k * 1.7, st: h ? 'home' : 'patrol', rest: rand(4, 25), out: rand(GUARD_OUT[0], GUARD_OUT[1]), line: null, from: new V3(), r: GUARD_R[w.kind] + (boat ? 0 : w.k * 2) };
+        if (boat && h) { u.line = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 5).translate(0, 0.5, 0), M(PAL.black)); u.line.position.y = 2.6; u.line.visible = false; g.add(u.line); }   // the crane's fall: from the boat up to the boom's tip, as long as that is
         this.list.push(u);
       }
-      u.x = o.x; u.z = o.z; u.k = w.k; u.home = h ? new V3(o.x + h[0], h[1], o.z + h[2]) : null; if (u.r === undefined) u.r = GUARD_R[w.kind] + (w.kind === 'boat' ? 0 : w.k * 2);
+      u.P = w.P; u.x = o.x; u.z = o.z; u.k = w.k; u.home = h ? new V3(o.x + h[0], h[1], o.z + h[2]) : null; u.th = q ? q[2] : 0;
+      if (q) { const K = BOAT_CRANE; u.sea = u.sea || new V3(); u.sea.set(o.x + K.x + K.R, 0, o.z + K.z); u.a0 = Math.atan2(K.z, K.x + K.R); u.r0 = Math.hypot(K.z, K.x + K.R); }   // under the hook at yaw 0; a0 / r0: that point on its round
     }
   },
-  /* where a boat leaves its hoist: the point of its circle abreast of its cradle, off the +x edge */
-  edge(u, out) { const dz = u.home.z - u.z; u.a0 = Math.atan2(dz, DAVIT_OUT); u.r0 = Math.hypot(dz, DAVIT_OUT); return out.set(u.x + DAVIT_OUT, 0, u.home.z); },   // under the davit's end; a0 / r0: that point on its round
-  /* a boat on its hoist at s seconds from the cradle: up, out over the edge, down to the sea */
-  hoist(u, s) {
-    const [a, b, c] = BOAT_UP, h = u.home, e = this.edge(u, _rq), top = h.y + 3, g = u.g;
-    if (s < a) g.position.set(h.x, lerp(h.y, top, smoothstep(0, 1, s / a)), h.z);
-    else if (s < a + b) { const k = smoothstep(0, 1, (s - a) / b); g.position.set(lerp(h.x, e.x, k), top, lerp(h.z, e.z, k)); }
-    else { const k = smoothstep(0, 1, (s - a - b) / c); g.position.set(e.x, lerp(top, waveH(e.x, e.z) * 0.8, k), e.z); }
-    g.rotation.set(0, 0, 0); u.line.visible = true; u.line.scale.y = Math.max(0.1, MAIN_Y + DAVIT_Y - 0.3 - (g.position.y + 2.6));   // it hangs from the beam all the way
+  /* a boat on the crane's hook: the crane at `yaw`, the boat `up` metres over its cradle's height (a negative `sea`: k of the way down to the water) */
+  hang(u, C, yaw, y) {
+    const K = BOAT_CRANE, o = u.P.group.position, g = u.g; C.yaw = yaw; C.node.rotation.y = yaw; C.user = u.id; C.busy = true;
+    g.position.set(o.x + K.x + Math.cos(yaw) * K.R, y, o.z + K.z - Math.sin(yaw) * K.R); g.rotation.set(0, yaw, 0);
+    u.line.visible = true; u.line.scale.y = Math.max(0.1, (K.tipY - g.position.y) / BOAT_K - 2.6);
+  },
+  /* the crane's work on a boat at s seconds: out (cradle → sea) or in (sea → cradle); true when it is done */
+  hoist(u, C, out) {
+    const H = HOIST, s = u.t, ss = (a, b) => smoothstep(0, 1, clamp((s - a) / b, 0, 1)), turn = (a, b, k) => a + angleWrap(b - a) * k, top = u.home.y + H.carry, sea = waveH(u.sea.x, u.sea.z) * 0.8;
+    if (out) {
+      if (s < H.turn) { C.yaw = turn(u.y0, u.th, ss(0, H.turn)); C.node.rotation.y = C.yaw; C.user = u.id; C.busy = true; u.g.position.copy(u.home); u.g.rotation.set(0, u.th, 0); u.line.visible = false; }   // the crane comes round to it
+      else if (s < H.turn + H.lift) this.hang(u, C, u.th, lerp(u.home.y, top, ss(H.turn, H.lift)));
+      else if (s < H.turn + H.lift + H.swing) this.hang(u, C, turn(u.th, 0, ss(H.turn + H.lift, H.swing)), top);
+      else this.hang(u, C, 0, lerp(top, sea, ss(H.turn + H.lift + H.swing, H.lower)));
+    } else {
+      if (s < H.turn) { C.yaw = turn(u.y0, 0, ss(0, H.turn)); C.node.rotation.y = C.yaw; C.user = u.id; C.busy = true; u.g.position.set(u.sea.x, sea, u.sea.z); u.g.rotation.y += angleWrap(0 - u.g.rotation.y) * 0.1; u.line.visible = false; }   // the boat lies under where the hook will be
+      else if (s < H.turn + H.lower) this.hang(u, C, 0, lerp(sea, top, ss(H.turn, H.lower)));
+      else if (s < H.turn + H.lower + H.swing) this.hang(u, C, turn(0, u.th, ss(H.turn + H.lower, H.swing)), top);
+      else this.hang(u, C, u.th, lerp(top, u.home.y, ss(H.turn + H.lower + H.swing, H.lift)));
+    }
+    return s >= H.turn + H.lift + H.swing + H.lower;
   },
   update(dt) {
     if ((this.syncT = (this.syncT || 0) - dt) <= 0) { this.syncT = 0.5; this.sync(); }
     const alert = RAID.phase === 'wave';
     for (const u of this.list) {
-      const boat = u.kind === 'boat', rT = boat && u.home && u.out <= 0 && !alert ? u.r0 || GUARD_R.boat : GUARD_R[u.kind] + (boat ? 0 : u.k * 2), v = boat ? 7 : 16, g = u.g, alt = 44 + u.k * 3; u.t += dt; u.bob += dt;
-      if (u.st === 'patrol') u.r += clamp(rT - u.r, -dt * 1.2, dt * 1.2);   // a boat eases onto the line under its davit before it comes in, and off it after it went out
+      const boat = u.kind === 'boat', C = boat && u.home ? this.crane(u) : null, free = !C || !C.user || C.user === u.id;
+      const rT = boat && u.home && u.out <= 0 && !alert ? u.r0 : GUARD_R[u.kind] + (boat ? 0 : u.k * 2), v = boat ? 7 : 16, g = u.g, alt = 44 + u.k * 3; u.t += dt; u.bob += dt;
+      if (u.st === 'patrol') u.r += clamp(rT - u.r, -dt * 1.2, dt * 1.2);   // a boat eases onto the point under the hook before it comes in, and off it after it went out
       const r = u.r;
-      if (u.st === 'home') { g.position.copy(u.home); g.rotation.set(0, 0, 0); if (u.line) u.line.visible = false; if (alert || (u.rest -= dt) <= 0) { u.st = 'up'; u.t = 0; } continue; }
+      if (u.st === 'home') {
+        g.position.copy(u.home); g.rotation.set(0, u.th, 0); if (u.line) u.line.visible = false;
+        if ((alert || (u.rest -= dt) <= 0) && free && (!boat || C)) { u.st = 'up'; u.t = 0; if (C) { u.y0 = C.yaw; C.user = u.id; C.busy = true; } }   // a boat waits for the crane
+        continue;
+      }
       if (u.st === 'up' || u.st === 'down') {
-        const T = boat ? BOAT_UP[0] + BOAT_UP[1] + BOAT_UP[2] : DRONE_UP[0] + DRONE_UP[1], s = u.st === 'up' ? u.t : T - u.t;
-        if (boat) this.hoist(u, clamp(s, 0, T));
+        let done;
+        if (boat) { if (!C) { u.st = 'patrol'; continue; } done = this.hoist(u, C, u.st === 'up'); }
         else if (u.st === 'up') {   // straight up off the pad, then over to its circle
-          const a = Math.atan2(u.home.z - u.z, u.home.x - u.x); u.a = a;
+          const a = Math.atan2(u.home.z - u.z, u.home.x - u.x), s = u.t; u.a = a;
           if (s < DRONE_UP[0]) g.position.set(u.home.x, lerp(u.home.y, alt, smoothstep(0, 1, s / DRONE_UP[0])), u.home.z);
           else { const k = smoothstep(0, 1, (s - DRONE_UP[0]) / DRONE_UP[1]); g.position.set(lerp(u.home.x, u.x + Math.cos(a) * r, k), alt, lerp(u.home.z, u.z + Math.sin(a) * r, k)); }
+          done = s >= DRONE_UP[0] + DRONE_UP[1];
         } else {                    // back over the pad from wherever it was, then straight down
           if (u.t < DRONE_UP[1]) { const k = smoothstep(0, 1, u.t / DRONE_UP[1]); g.position.set(lerp(u.from.x, u.home.x, k), lerp(u.from.y, alt, k), lerp(u.from.z, u.home.z, k)); }
           else g.position.set(u.home.x, lerp(alt, u.home.y, smoothstep(0, 1, (u.t - DRONE_UP[1]) / DRONE_UP[0])), u.home.z);
-          g.rotation.z = 0;
+          g.rotation.z = 0; done = u.t >= DRONE_UP[0] + DRONE_UP[1];
         }
-        if (u.t >= T) { if (u.st === 'up') { u.st = 'patrol'; u.out = rand(GUARD_OUT[0], GUARD_OUT[1]); if (boat) { u.a = u.a0; u.r = u.r0; } } else { u.st = 'home'; u.rest = rand(GUARD_REST[0], GUARD_REST[1]); } if (u.line) u.line.visible = false; }
+        if (done) { if (u.st === 'up') { u.st = 'patrol'; u.out = rand(GUARD_OUT[0], GUARD_OUT[1]); if (boat) { u.a = u.a0; u.r = u.r0; } } else { u.st = 'home'; u.rest = rand(GUARD_REST[0], GUARD_REST[1]); } if (u.line) u.line.visible = false; if (boat) this.release(u); }
         continue;
       }
       // on patrol: round its platform
@@ -119,9 +142,9 @@ const GUARDS = {
       g.position.set(x, boat ? waveH(x, z) * 0.8 : alt + 2 * Math.sin(u.bob * 0.7), z);
       g.rotation.y += angleWrap(-u.a - u.dir * Math.PI / 2 - g.rotation.y) * Math.min(1, dt * 3); g.rotation.z = boat ? 0 : -u.dir * 0.18;
       if (boat && (u.foamT -= dt) <= 0) { u.foamT = 0.09; FX.foam.emit(x + rand(-1, 1), z + rand(-1, 1), rand(-0.3, 0.3), rand(-0.3, 0.3), rand(2, 4)); }
-      if (u.home && !alert && u.out <= 0) {   // time to come in: a boat when it is abreast of its hoist, a drone from where it is
+      if (u.home && !alert && u.out <= 0) {   // time to come in: a boat when it is under the hook's place and the crane is free, a drone from where it is
         if (!boat) { u.from.copy(g.position); u.st = 'down'; u.t = 0; }
-        else { this.edge(u, _rq); if (Math.abs(angleWrap(u.a - u.a0)) < 0.05 && Math.abs(u.r - u.r0) < 0.3) { u.st = 'down'; u.t = 0; } }
+        else if (C && free && Math.abs(angleWrap(u.a - u.a0)) < 0.05 && Math.abs(u.r - u.r0) < 0.3) { u.st = 'down'; u.t = 0; u.y0 = C.yaw; C.user = u.id; C.busy = true; }
       }
     }
   },

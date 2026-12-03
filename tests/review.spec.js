@@ -187,8 +187,8 @@ test('the base\'s own patrol: a boat for the command platform, boats and drones 
   // a platform's own start on it: a boat on its cradle, a quadcopter on its pad; the command platform's boat is always out
   for (const x of u) { if (x.home) { expect(x.st).toBe('home'); expect(x.y).toBeGreaterThan(23.9); expect(x.y).toBeLessThan(26); expect(x.r).toBeLessThan(26); } else expect([x.k, x.st, x.r]).toEqual(['boat', 'patrol', 29]); }
   // out they go: a boat hangs on its fall on the way down, a drone climbs; then all are on their rounds
-  let hung = 0, mid = 0; for (let k = 0; k < 50; k++) { await wp.sim(1); u = await units(); if (u.some(x => x.line && x.y > 5 && x.y < 28)) hung++; if (u.some(x => x.k === 'drone' && x.st === 'up' && x.y > 27 && x.y < 43)) mid++; }
-  expect(hung, 'a boat seen on its hoist').toBeGreaterThan(2); expect(mid, 'a drone seen climbing').toBeGreaterThan(0); expect(u.every(x => x.st === 'patrol'), JSON.stringify(u.map(x => x.st))).toBe(true);
+  let hung = 0, mid = 0; let turned = 0; for (let k = 0; k < 90; k++) { await wp.sim(1); u = await units(); if (await wp.run(() => { const C = PLATFORMS.find(p => p.key === 'boatyard').cranes[0]; return C.busy && !!C.user; })) turned++; if (u.some(x => x.line && x.y > 5 && x.y < 31)) hung++; if (u.some(x => x.k === 'drone' && x.st === 'up' && x.y > 27 && x.y < 43)) mid++; }
+  expect(hung, 'a boat seen on the crane\'s hook').toBeGreaterThan(2); expect(turned, 'the crane worked').toBeGreaterThan(10); expect(await wp.run(() => { const C = PLATFORMS.find(p => p.key === 'boatyard').cranes[0]; return [C.busy, C.user]; }), 'and is free again').toEqual([false, null]); expect(mid, 'a drone seen climbing').toBeGreaterThan(0); expect(u.every(x => x.st === 'patrol'), JSON.stringify(u.map(x => x.st))).toBe(true);
   for (const x of u) { if (x.k === 'boat') { expect(Math.abs(x.y)).toBeLessThan(4); expect(Math.abs(x.r - 29)).toBeLessThan(4); } else { expect(x.y).toBeGreaterThan(38); expect(x.r).toBeGreaterThanOrEqual(35); } }
   // they move, and in a raid they fire
   const pos = () => wp.run(() => GUARDS.list.map(u => [u.g.position.x, u.g.position.z])); const p0 = await pos(); await wp.sim(3); const p1 = await pos(); expect(p1.every((q, k) => Math.hypot(q[0] - p0[k][0], q[1] - p0[k][1]) > 5)).toBe(true);
@@ -198,7 +198,7 @@ test('the base\'s own patrol: a boat for the command platform, boats and drones 
   expect(await wp.run(() => window.__gf), 'fired with the turrets').toBeGreaterThan(0);
   // and home again when their round is over (not while a raid is on)
   await wp.run(() => { RAID.end(); window.__home = new Set(); for (const u of GUARDS.list) u.out = 0; });
-  for (let k = 0; k < 75; k++) { await wp.sim(1); await wp.run(() => { for (const u of GUARDS.list) if (u.st === 'home') window.__home.add(u.id); }); }
+  for (let k = 0; k < 130; k++) { await wp.sim(1); await wp.run(() => { for (const u of GUARDS.list) if (u.st === 'home') window.__home.add(u.id); }); }
   expect(await wp.run(() => [window.__home.size, GUARDS.list.filter(u => u.home).length, GUARDS.list.find(u => !u.home).st]), 'each was back on its cradle or pad; the boat of the command platform stays out').toEqual([4, 4, 'patrol']);
   // a platform knocked out or gone takes its patrol with it; nothing is left behind
   await wp.run(() => { const S = GAME.S; S.cells = S.cells.filter(c => c.key !== 'boatyard' && c.key !== 'dronebay'); GAME.sync(); }); await wp.sim(1);

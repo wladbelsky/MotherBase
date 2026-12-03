@@ -98,9 +98,11 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   with the turrets in a raid (`GUARDS.fire` from `RAID.volley`); a view only. A platform knocked out, being built
   or gone has none. **A platform's units live on it** (`GUARD_HOME`: a boat on its cradle, a quadcopter on its
   pad) and go out now and then (`GUARD_OUT` / `GUARD_REST`), at once in a raid: a boat is hoisted off its cradle,
-  run out under its davit's beam (`boatDavit`: posts and a beam past the +x edge; the fall hangs from the beam,
-  as long as the boat is low) and lowered to the sea (`GUARDS.hoist`), a quadcopter goes straight up; back the
-  same way. The quadcopters' rotors are faint discs (`QUAD_DISC`). The command platform's boat has no cradle and is always out.
+  handled by the platform's own crane (the user, 2026-12-03: no davits — `BOAT_CRANE` in `js/platform.js`: the
+  pedestal by the +x edge, the cradles on the circle its hook describes): the crane turns to the cradle, lifts the
+  boat, swings it out over the sea and lowers it, and the other way round (`GUARDS.hoist` / `hang`; one boat at a
+  time — the crane's `user`; `busy` keeps `updatePlatform` from slewing it). A quadcopter goes straight up; back
+  the same way. The quadcopters' rotors are faint discs (`QUAD_DISC`). The command platform's boat has no cradle and is always out.
 - **The base fires only at raiders in the frame** (`RAID.inFrame`): shot down beyond it, a raid was never seen.
 - **A department's contract takes its people along** (the user, 2026-12-03): a contract a department's level opens
   (a variant, a special contract) carries that department's best free people besides the Aviation crew — one, two
@@ -815,7 +817,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=44`.
+  (WE's CEF caches aggressively). Current: `v=45`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

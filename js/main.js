@@ -383,7 +383,7 @@ function updatePlatform(dt) {
         FX.smoke.spawn(_fp, { s0: 1.8, s1: rand(8, 13), life: rand(4.5, 7), a0: 0.26, v: _fv.copy(WIND).multiplyScalar(rand(0.9, 1.5) * w * w).setY(rand(2.5, 4)), drag: 0.12, smoke: true }); }
     }
     for (const r of P.radars) r.rotation.y += dt * (r.userData.spin || 1.6);
-    for (const c of P.cranes) slew(c, dt, 0.09, 0.3, 1.4, 6, 22);
+    for (const c of P.cranes) if (!c.busy) slew(c, dt, 0.09, 0.3, 1.4, 6, 22);   // busy: GUARDS is working it (a boat on its hook)
     for (const d of P.dishes) slew(d, dt, 0.05, 0.2, 1.0, 20, 60);
     for (const t of P.turrets) { slew(t, dt, 0.35, 0.4, 2.2, 5, 18); t.gun.rotation.z = 0.2 + 0.15 * Math.sin(T * 0.21 + t.yaw); }
     for (const s of P.ships) {   // moored boats ride the sea: heave, a little pitch and roll from the slope under them

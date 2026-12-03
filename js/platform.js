@@ -382,19 +382,17 @@ function gunTub(root, p, zc) {
   turret(root, x + 0.2, Y, zc);
 }
 /* a cradle on deck for a patrol boat (the boat itself is GUARDS': it is hoisted off it and set back) */
-function boatCradle(p, x, y, z) {
-  for (const s of [-3, 0, 3]) { box(p, 0.4, 0.75, 3.2, PAL.steel, x + s, y + 0.38, z); box(p, 0.5, 0.2, 0.8, PAL.yellow, x + s, y + 0.85, z + 1.5); box(p, 0.5, 0.2, 0.8, PAL.yellow, x + s, y + 0.85, z - 1.5); }
-  box(p, 7, 0.16, 0.3, PAL.dark, x, y + 0.2, z);
+function boatCradle(p, x, y, z, rot) {
+  const g = node(p, 'cradle', x, y, z); g.rotation.y = rot || 0;
+  for (const s of [-2.2, 0, 2.2]) { box(g, 0.35, 0.75, 2.5, PAL.steel, s, 0.38, 0); box(g, 0.45, 0.2, 0.6, PAL.yellow, s, 0.85, 1.15); box(g, 0.45, 0.2, 0.6, PAL.yellow, s, 0.85, -1.15); }
+  box(g, 5.2, 0.16, 0.3, PAL.dark, 0, 0.2, 0);
 }
-/* a davit over a cradle: two posts and a beam running out past the +x edge — the boat travels under it on its fall
-   (GUARDS.hoist: DAVIT_Y the beam's height over the deck, DAVIT_OUT how far out the boat goes down) */
-const DAVIT_Y = 9.4, DAVIT_OUT = 27.5;
-function boatDavit(p, x, y, z) {
-  const x0 = x - 5, x1 = DAVIT_OUT + 2, top = y + DAVIT_Y;
-  for (const px of [x0 + 0.4, DECK_HALF - 1.2]) { box(p, 0.5, DAVIT_Y, 0.5, PAL.yellow, px, y + DAVIT_Y / 2, z); box(p, 1.2, 0.2, 1.2, PAL.dark, px, y + 0.1, z); }
-  box(p, x1 - x0, 0.55, 0.6, PAL.yellow, (x0 + x1) / 2, top, z); strut(p, [DECK_HALF - 1.2, y + DAVIT_Y * 0.45, z], [x1 - 2.5, top - 0.3, z], 0.14, PAL.yellow);
-  box(p, 0.9, 0.5, 0.9, PAL.dark, x1 - 0.3, top - 0.5, z); box(p, 1.1, 0.6, 0.9, PAL.dark, x, top - 0.55, z);   // the end stop, the trolley's housing
-}
+/* The patrol boats' crane (the user, 2026-12-03: the platform's own crane lifts them, no davits): its pedestal at
+   (x, z) by the +x edge, its hook R out — the cradles lie on that circle at the yaws `th` (bow along the boom), the
+   sea under the hook at yaw 0. A crane's hook is at pedestal + R·(cos yaw, −sin yaw). GUARDS (js/raid.js) drives it. */
+const BOAT_CRANE = { x: 17, z: -11, R: 9, th: [Math.PI, Math.PI * 5 / 6, Math.PI * 7 / 6] };
+BOAT_CRANE.len = BOAT_CRANE.R / Math.cos(38 * DEG); BOAT_CRANE.tipY = MAIN_Y + 5 + BOAT_CRANE.len * 0.08 + 2.2 + Math.sin(38 * DEG) * BOAT_CRANE.len;   // as crane() builds it
+const boatSpot = k => { const K = BOAT_CRANE, a = K.th[k]; return [K.x + Math.cos(a) * K.R, K.z - Math.sin(a) * K.R, a]; };
 /* a landing pad for a quadcopter (the drone is GUARDS': it lifts off it and comes back down) */
 function dronePad(p, x, y, z) { box(p, 4.2, 0.14, 4.2, PAL.dark, x, y + 0.07, z); deckRing(p, x, z, 1.25, 1.5, PAL.yellow, y + 0.16, 20); crossMark(p, x, y + 0.16, z, 0.5, PAL.yellow); }
 /* a box launcher on a pedestal, canted up (static) */

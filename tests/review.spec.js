@@ -268,7 +268,10 @@ test('a helicopter sent out before a twenty-minute absence is home and paid on r
 /* ---- the second review (2026-12-03) ---- */
 test('review 2: the SETTINGS card sets the raids whatever was applied last', async ({ wp }) => {
   await wp.boot({ we: false });
-  expect(await wp.run(() => { webSet('raids', 'cosmetic', false); GAME.cmd('setRaids', 'off'); webSet('raids', 'cosmetic', false); return GAME.S.raid.mode; })).toBe('cosmetic');
+  expect(await wp.run(() => { webSet('raids', 'cosmetic'); GAME.cmd('setRaids', 'off'); webSet('raids', 'cosmetic'); return GAME.S.raid.mode; })).toBe('cosmetic');
+  // review 3: what is put back at a start is not forced — the mode picked in the game since stays
+  await wp.run(() => GAME.cmd('setRaids', 'losses')); await wp.sim(0.1); await wp.reload();
+  expect(await wp.run(() => [GAME.S.raid.mode, JSON.parse(localStorage.getItem('mb.web')).raids])).toEqual(['losses', 'cosmetic']);
 });
 test('review 2: a jet banks about its own nose; a turned dock in the next row stops the Iron Frame; its ship runs in from beyond the frame along its own axis', async ({ wp }) => {
   await wp.boot();
@@ -331,4 +334,22 @@ test('camouflage is a pattern in the paint own colours: every style compiles ove
     else expect(await wp.run(() => document.querySelectorAll('#card [data-act="man"]').length)).toBeGreaterThanOrEqual(3);
     await page.click(b);
   }
+});
+
+test('review 3: a short phone pages the PAINT list; a cut roster comes back; cards keep inside the interface own box; a short gap tells its last events only', async ({ wp, page }) => {
+  await wp.boot({ we: false });
+  await page.setViewportSize({ width: 390, height: 600 }); await wp.run(() => { resize(); UI.refresh(); });
+  const fit = () => wp.run(() => { const q = e => e.getBoundingClientRect(), c = q(document.getElementById('card')); return { bot: c.bottom, view: q(document.getElementById('view')).top, top: c.top, bar: q(document.getElementById('bar')).bottom, n: document.querySelectorAll('#card .sw').length, pg: (document.querySelector('#card .pg') || {}).textContent || '', men: document.querySelectorAll('#card [data-act="man"]').length }; });
+  await wp.run(() => { UI.open({ type: 'paint', tab: 'heli' }, 0, 0); });
+  let r = await fit(); expect(r.bot, JSON.stringify(r)).toBeLessThanOrEqual(r.view + 1); expect(r.top).toBeGreaterThanOrEqual(r.bar); expect(r.n).toBeLessThan(17); expect(r.n).toBeGreaterThanOrEqual(4); expect(r.pg).toMatch(/^1 \/ [2-5]$/);
+  const first = await wp.run(() => document.querySelector('#card .sw').dataset.id); await page.click('#card [data-act="ppage"][data-p="1"]');
+  expect(await wp.run(() => document.querySelector('#card .sw').dataset.id)).not.toBe(first);
+  // the roster: cut for a short window, back when the window is tall again
+  await wp.run(() => { for (let k = 0; k < 14; k++) SIM.enlist(GAME.S, 1); UI.close(); UI.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); }); r = await fit(); const short = r.men; expect(r.bot).toBeLessThanOrEqual(r.view + 1);
+  await page.setViewportSize({ width: 390, height: 900 }); await wp.run(() => { resize(); UI.refresh(); }); r = await fit(); expect(r.men, 'more room, more rows').toBeGreaterThan(short); expect(r.bot).toBeLessThanOrEqual(r.view + 1);
+  // the interface inside a safe area: the card is placed in the hud's box, not the window's
+  await wp.run(() => { const h = document.getElementById('hud'); h.style.top = '40px'; h.style.bottom = '24px'; UI.close(); UI.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); }); r = await fit(); expect(r.bot, 'still over the view buttons').toBeLessThanOrEqual(r.view + 1); expect(r.top).toBeGreaterThanOrEqual(r.bar);
+  // a gap under the summary's threshold: the last few events to the radio, not all of them
+  const n = await wp.run(() => { const keep = SIM.resume; SIM.resume = () => ({ away: 500, credited: 500, capped: false, gain: { money: 0, oil: 0, fuel: 0, mat: 0 }, events: Array.from({ length: 30 }, (_, k) => ({ type: k === 3 ? 'frame' : 'shipin', i: 0, j: 0 })) }); const n0 = GAME.evN; GAME.back(Date.now()); SIM.resume = keep; return [GAME.evN - n0, GAME.events.slice(-(GAME.evN - n0)).filter(e => e.type === 'frame').length]; });
+  expect(n).toEqual([4 + 1, 1]);
 });

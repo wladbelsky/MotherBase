@@ -27,7 +27,7 @@ if (QS.has('shadows')) CFG.shadows = QS.get('shadows') !== '0';
 
 /* ---- Wallpaper Engine properties ---- */
 window.wallpaperPropertyListener = {
-  applyUserProperties(p, web) {   // web: from the browser's own settings card (webSet), not from Wallpaper Engine
+  applyUserProperties(p, web) {   // web: from the browser's own settings (webSet), not from Wallpaper Engine — true: a click in the SETTINGS card, 'load': put back at a start
     if (!web) CFG.we = true;
     const has = k => p[k] !== undefined && p[k] !== null;
     if (has('zoom')) CFG.zoom = p.zoom.value;
@@ -47,7 +47,7 @@ window.wallpaperPropertyListener = {
     if (has('progression')) { CFG.progression = p.progression.value; if (GAME.on) GAME.setProgression(CFG.progression); }
     if (has('autopilot')) { CFG.autopilot = p.autopilot.value; if (GAME.on) GAME.prop('autopilot', CFG.autopilot, 'setPilot'); }
     if (has('doctrine')) { CFG.doctrine = p.doctrine.value; if (GAME.on) GAME.prop('doctrine', CFG.doctrine, 'setDoctrine'); }
-    if (has('raids')) { CFG.raids = p.raids.value; if (GAME.on) GAME.prop('raids', CFG.raids, 'setRaids', web); }   // from the SETTINGS card: applied whatever was applied last (the mode may have been changed in the game since)
+    if (has('raids')) { CFG.raids = p.raids.value; if (GAME.on) GAME.prop('raids', CFG.raids, 'setRaids', web === true); }   // a click in the SETTINGS card: applied whatever was applied last (the mode may have been changed in the game since); at a start: only if it is news, so what was picked in the game stays
     if (has('audiosensitivity')) CFG.sens = p.audiosensitivity.value;
     if (has('interface')) { CFG.hud = p.interface.value; applyHud(); }
     if (has('resetprogress')) resetProp(p.resetprogress.value);
@@ -64,7 +64,7 @@ window.wallpaperPropertyListener = {
 const WEB_KEY = 'mb.web', WEB_QS = { time: 'hour', weather: 'weather', cameramode: 'cam', cameraangle: 'az', waveheight: 'waves', progression: 'prog', raids: 'raids', bloom: 'bloom', shadows: 'shadows', demo: 'demo' };
 function webSet(k, v, keep) {
   if (k === 'demo') AUD.demo = v;
-  else window.wallpaperPropertyListener.applyUserProperties(k === 'time' ? { timemode: { value: v === 'real' ? 'real' : 'fixed' }, fixedhour: { value: v === 'real' ? CFG.fixedHour : v } } : { [k]: { value: v } }, true);
+  else window.wallpaperPropertyListener.applyUserProperties(k === 'time' ? { timemode: { value: v === 'real' ? 'real' : 'fixed' }, fixedhour: { value: v === 'real' ? CFG.fixedHour : v } } : { [k]: { value: v } }, keep === false ? 'load' : true);
   if (keep !== false) try { const m = JSON.parse(localStorage.getItem(WEB_KEY) || '{}'); m[k] = v; localStorage.setItem(WEB_KEY, JSON.stringify(m)); } catch (e) { /* not kept */ }
 }
 function webLoad() { if (CFG.we) return; try { const m = JSON.parse(localStorage.getItem(WEB_KEY) || '{}'); for (const k in m) if (!QS.has(WEB_QS[k] || k)) webSet(k, m[k], false); } catch (e) { /* nothing kept */ } }

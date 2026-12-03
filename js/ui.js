@@ -35,6 +35,7 @@ const WEB_SET = [
   ['raids', 'RAIDS', RAID_MODES, () => GAME.S.raid.mode],
   ['demo', 'TEST MUSIC (A BEAT)', [0, 124], () => AUD.demo ? 124 : 0, onOff]
 ];
+const TOUCH_SLOP = 12;   // px a finger may wander and still be a tap
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
 const AWAY_SHOW = 40, AWAY_IDLE = 300;   // (AWAY_MIN, js/game.js: time away worth a summary;) how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
 const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
@@ -81,12 +82,14 @@ const UI = {
     addEventListener('mouseup', () => { if (this.drag && this.dragged) viewKeep(); this.drag = null; });
     // fingers (a phone's browser; the user, 2026-12-03: the page's own zoom blurred everything): one drags the view, two pinch
     // the game's zoom (VIEW.k). The page itself never zooms (touch-action, the viewport meta). A tap still comes as a click.
-    const span = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), grab = t => { this.touch = t.length >= 2 ? { d: Math.max(1, span(t)), k: VIEW.k } : t.length ? { x: t[0].clientX, y: t[0].clientY, far: 0 } : null; };
+    const span = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), grab = t => { this.touch = t.length >= 2 ? { d: Math.max(1, span(t)), k: VIEW.k } : t.length ? { x: t[0].clientX, y: t[0].clientY, x0: t[0].clientX, y0: t[0].clientY } : null; };
     cv.addEventListener('touchstart', e => { this.idle = 0; this.awaySeen = true; this.dragged = false; grab(e.touches); }, { passive: true });
-    cv.addEventListener('touchmove', e => { const T = this.touch, t = e.touches; if (!T || !t.length) return; e.preventDefault();
-      if (T.d && t.length >= 2) { if (!this.dragged) { this.dragged = true; this.close(); } VIEW.k = T.k * T.d / Math.max(1, span(t)); viewPlace(); updateCamera(); this.roam(); }
-      else if (!T.d) { const dx = t[0].clientX - T.x, dy = t[0].clientY - T.y; T.far += Math.abs(dx) + Math.abs(dy); if (T.far > 6) { if (!this.dragged) { this.dragged = true; this.close(); } viewPan(dx, dy); } T.x = t[0].clientX; T.y = t[0].clientY; } }, { passive: false });
-    const lift = e => { if (this.dragged) viewKeep(); grab(e.touches); if (this.touch && !this.touch.d) this.touch.far = 7; if (!e.touches.length) this.dragged = false; };   // a finger left of a pinch goes on as a drag; no click follows a touch that moved
+    cv.addEventListener('touchmove', e => { const T = this.touch, t = e.touches; if (!T || !t.length) return;
+      if (T.d && t.length >= 2) { e.preventDefault(); if (!this.dragged) { this.dragged = true; this.close(); } VIEW.k = T.k * T.d / Math.max(1, span(t)); viewPlace(); updateCamera(); this.roam(); }
+      else if (!T.d) { const dx = t[0].clientX - T.x, dy = t[0].clientY - T.y;   // a drag once the finger is TOUCH_SLOP from where it came down (not the path it wandered), and only when the view has anywhere to go: a shaky tap stays a tap and closes nothing
+        if (!this.dragged && viewRoam() && Math.hypot(t[0].clientX - T.x0, t[0].clientY - T.y0) > TOUCH_SLOP) { this.dragged = true; this.close(); }
+        if (this.dragged) { e.preventDefault(); viewPan(dx, dy); } T.x = t[0].clientX; T.y = t[0].clientY; } }, { passive: false });
+    const lift = e => { if (this.dragged) viewKeep(); grab(e.touches); if (!e.touches.length) this.dragged = false; };   // a finger left of a pinch goes on as a drag; no click follows a touch that moved
     cv.addEventListener('touchend', lift); cv.addEventListener('touchcancel', lift);
     for (const b of document.querySelectorAll('#view button')) b.onclick = e => { e.stopPropagation(); const v = b.dataset.v, P = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[v]; if (P) viewStep(P[0], P[1]); else if (v === 'set') { if (this.card && this.card.type === 'settings') this.close(); else { this.setMode(null); this.open({ type: 'settings' }, innerWidth, 0); } } else if (v === 'home') viewHome(); else viewZoom(v === 'in' ? 1 : -1); this.roam(); };
     addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
@@ -218,16 +221,18 @@ const UI = {
   open(card, x, y) { this.wake(); this.card = card; this.el.card.hidden = false; this.refresh(); this.place(x, y); },
   close() { this.card = null; this.el.card.hidden = true; },
   /* the room a docked card has: under the bar (three or four rows of it on a phone), over the buttons (two rows of them there); low: the taskbar's room, Wallpaper Engine only */
-  room() { const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, b = this.el.bar; return { top: narrow ? Math.max(100, b.offsetTop + b.offsetHeight + 4) : 44, up: (narrow ? 118 : 64) + low }; },
+  room() { const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, b = this.el.bar, r = this.el.hud.getBoundingClientRect();   // w, h, x, y: the interface's own box — the window less a phone's safe area (cards are placed in it)
+    return { top: narrow ? Math.max(100, b.offsetTop + b.offsetHeight + 4) : 44, up: (narrow ? 118 : 64) + low, w: r.width || innerWidth, h: r.height || innerHeight, x: r.left, y: r.top }; },
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
-    const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, { top, up } = this.room();
-    if (this.card.type === 'settings') { e.style.left = Math.max(6, innerWidth - w - (narrow ? 6 : 18)) + 'px'; e.style.top = Math.max(top, innerHeight - h - up) + 'px'; return; }   // over its button, at the right
-    if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = (narrow ? 6 : 18) + 'px'; e.style.top = Math.max(top, innerHeight - h - up) + 'px'; return; }   // docked over its button, never on top of it
-    e.style.left = clamp(x + 18, 6, Math.max(6, innerWidth - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, top, Math.max(top, innerHeight - h - low - 8)) + 'px';
+    const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, { top, up, w: W, h: H, x: ox, y: oy } = this.room(); x -= ox; y -= oy;
+    if (this.card.type === 'settings') { e.style.left = Math.max(6, W - w - (narrow ? 6 : 18)) + 'px'; e.style.top = Math.max(top, H - h - up) + 'px'; return; }   // over its button, at the right
+    if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = (narrow ? 6 : 18) + 'px'; e.style.top = Math.max(top, H - h - up) + 'px'; return; }   // docked over its button, never on top of it
+    e.style.left = clamp(x + 18, 6, Math.max(6, W - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, top, Math.max(top, H - h - low - 8)) + 'px';
   },
   draw() {
-    const S = GAME.S, c = this.card, e = this.el.card; let h = '';
+    const S = GAME.S, c = this.card, e = this.el.card; let h = '', shrink = null;   // shrink: how this card can be made a step shorter when it does not fit its room (true: done)
+    const fitKey = [innerWidth, innerHeight, c.tab, c.part, c.dept, c.sel].join(); if (c.fitKey !== fitKey) { c.fitKey = fitKey; c.cut = 0; c.pp = 0; }   // what was cut for another window, list or opened line is given back
     const head = (t, sub) => `<div class="hd"><b>${t}</b><span>${sub || ''}</span><button data-act="close">×</button></div>`;
     if (c.type === 'site') {
       h = head('NEW PLATFORM', `site ${c.i}, ${c.j}`) + '<div class="list">';
@@ -322,7 +327,7 @@ const UI = {
       if (c.dept != null) { const o = SIM.deptOpens(S, c.dept), on = o.filter(x => x.open), nx = o.find(x => !x.open);   // the contracts its level opens: those open, and the next one only
         if (o.length) h += `</div><div class="note">Contracts: ${on.length ? on.map(x => x.name).join(', ') : 'none yet'}${nx ? ` — next at level ${nx.need}` : ''}</div><div class="list">`; }
       const all = S.staff.filter(p => c.dept == null || p.d === c.dept).sort((a, b) => a.d - b.d || b.g - a.g || a.id - b.id), per = Math.max(3, clamp(Math.floor((innerHeight - 500) / 24), 5, 14) - (c.cut || 0)), pages = Math.max(1, Math.ceil(all.length / per));
-      c.page = clamp(c.page, 0, pages - 1);
+      c.page = clamp(c.page, 0, pages - 1); shrink = () => per > 3 && (c.cut = (c.cut || 0) + 1, true);
       h += `</div><div class="sub">ROSTER — ${c.dept == null ? 'ALL' : DEPTS[c.dept].name.toUpperCase()}<button class="mini" data-act="page" data-p="-1">◀</button><span class="pg">${c.page + 1} / ${pages}</span><button class="mini" data-act="page" data-p="1">▶</button></div><div class="list">`;
       for (const p of all.slice(c.page * per, (c.page + 1) * per)) {
         const n = SIM.person(p), st = SIM.status(S, p);
@@ -338,8 +343,12 @@ const UI = {
       const mainHex = slot => { const L = LOOKS[slot === 'camo' ? 'base' : 'heli'][S.look[slot === 'camo' ? 'base' : 'heli']]; return (L && L.sw[0]) || 0x8a9399; };   // a camouflage's swatch: its tones over the scheme in use
       h = head('PAINT SHOP', 'looks only') + `<div class="sub">${base ? 'THE BASE' : fr ? 'THE IRON FRAME' : 'THE HELICOPTERS'}<button class="mini${base ? ' on' : ''}" data-act="ptab" data-tab="base">BASE</button><button class="mini${base || fr ? '' : ' on'}" data-act="ptab" data-tab="heli">HELICOPTERS</button>${home ? `<button class="mini${fr ? ' on' : ''}" data-act="ptab" data-tab="frame">IRON FRAME</button>` : ''}</div>`;
       for (const [slot, title] of slots) {
-        h += `<div class="sub">${title}${narrowP ? `<button class="mini" data-act="ppart">${c.part ? '◀ COLOUR SCHEME' : 'CAMOUFLAGE ▶'}</button>` : ''}</div><div class="sws">`;
-        for (const id in LOOKS[slot]) {
+        let ids = Object.keys(LOOKS[slot]), pg = '';
+        if (narrowP) { const per = c.pp || ids.length, pages = Math.ceil(ids.length / per); c.pg = clamp(c.pg || 0, 0, pages - 1);   // a phone too short for the whole list: pages of it (no scrolling), two swatches fewer until it fits
+          if (pages > 1) pg = `<button class="mini" data-act="ppage" data-p="-1">◀</button><span class="pg">${c.pg + 1} / ${pages}</span><button class="mini" data-act="ppage" data-p="1">▶</button>`;
+          const n = ids.length; ids = ids.slice(c.pg * per, c.pg * per + per); shrink = () => per > 4 && (c.pp = Math.max(4, (per - 1 & ~1)), n > 4); }
+        h += `<div class="sub">${title}${pg}${narrowP ? `<button class="mini" data-act="ppart">${c.part ? '◀ SCHEMES' : 'CAMOUFLAGE ▶'}</button>` : ''}</div><div class="sws">`;
+        for (const id of ids) {
           const L = LOOKS[slot][id], st = SIM.lookState(S, slot, id), on = S.look[slot] === id, buy = !st.open && st.why === 'price', can = buy && S.res.money >= st.price;
           h += `<button class="sw${on ? ' on' : ''}${st.open ? '' : buy ? (can ? ' buy' : ' poor locked') : ' locked'}" data-act="look" data-slot="${slot}" data-id="${id}"${st.open || can ? '' : ' disabled'}>` +
             `<span class="chips">${(L.tone ? camoTones(L, mainHex(slot)) : L.sw).map(x => `<i style="background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span><b>${L.name}</b>` +
@@ -349,9 +358,9 @@ const UI = {
       }
     }
     e.classList.toggle('wide', c.type === 'paint');
-    if (c.type === 'crew' && e.innerHTML !== h) {   // the roster is as long as the card has room for: a row fewer until it fits between the bar and the buttons (a phone)
-      e.innerHTML = h; const R = this.room(); if (e.offsetHeight > innerHeight - R.top - R.up && (c.cut || 0) < 11) { c.cut = (c.cut || 0) + 1; return this.draw(); } e.innerHTML = ''; }
-    if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h; if ((c.type === 'ops' || c.type === 'crew' || c.type === 'paint') && e.offsetHeight !== was) this.place(0, 0); }   // its buttons are pressed through the card itself (UI.press)
+    if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h;
+      if (shrink) { const R = this.room(); if (e.offsetHeight > R.h - R.top - R.up && (c.fits = (c.fits || 0) + 1) < 14 && shrink()) return this.draw(); c.fits = 0; }   // as long as the card has room for, between the bar and the buttons: a step shorter until it fits
+      if ((c.type === 'ops' || c.type === 'crew' || c.type === 'paint') && e.offsetHeight !== was) this.place(0, 0); }   // its buttons are pressed through the card itself (UI.press)
   },
   act(d) {
     const c = this.card;
@@ -363,10 +372,11 @@ const UI = {
     else if (d.act === 'auto') { GAME.cmd('setAuto', !GAME.S.ops.auto); this.draw(); }
     else if (d.act === 'dept') { c.dept = c.dept === +d.d ? null : +d.d; c.page = 0; this.draw(); }
     else if (d.act === 'page') { c.page += +d.p; this.draw(); }
-    else if (d.act === 'ppart') { c.part = !c.part; this.draw(); }
+    else if (d.act === 'ppart') { c.part = !c.part; c.pg = 0; this.draw(); }
+    else if (d.act === 'ppage') { c.pg = (c.pg || 0) + +d.p; this.draw(); }
     else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }
     else if (d.act === 'prio') { GAME.cmd('setPrio', PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length]); this.draw(); }
-    else if (d.act === 'ptab') { c.tab = d.tab; this.draw(); }
+    else if (d.act === 'ptab') { c.tab = d.tab; c.pg = 0; this.draw(); }
     else if (d.act === 'look') { GAME.cmd(SIM.lookState(GAME.S, d.slot, d.id).open ? 'setLook' : 'buyLook', d.slot, d.id); this.draw(); }
     else if (d.act === 'sell') { if (c.sure === +d.id) { GAME.cmd('sellHeli', +d.id); c.sure = 0; } else c.sure = +d.id; this.draw(); }
     else if (d.act === 'heli') { GAME.cmd('buyHeli', c.i, c.j, d.type); this.draw(); }

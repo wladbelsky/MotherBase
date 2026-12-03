@@ -156,6 +156,15 @@ the frame and the smoke pool is 900; a turned dock's ship starts its run beyond 
 (`SHIPS.far(P)`); every summary waits for a mouse movement of its own; a boat on the hook keeps its crane when
 its platform is built again.
 
+**The third review** (2026-12-03, what came after the second): the browser's kept settings are put back at a start
+without force (`applyUserProperties(p, 'load')`), so the raid mode picked in the game stays; cards are placed in
+the interface's own box (`UI.room`: `#hud` inside a phone's safe area), and any docked card that does not fit is
+made a step shorter (`shrink` in `UI.draw`: the roster a row, the PAINT list two swatches with pages; given back
+when the window, the list or an opened line changes — `fitKey`); `sw.js` keeps one copy a file and falls back to
+it after 4 s without an answer; a gap too short for a summary tells its last `AWAY_SAY` 4 events only; a finger
+is a drag `TOUCH_SLOP` 12 px from where it came down, and only when the view can move; the radio's height
+follows the window.
+
 **After the plan — what is still open** (none of it is a stage; do it when the user asks):
 - the Save card (snapshots listed and restored, export / import): waits for the user's run of the stage 1 spike in
   Wallpaper Engine (clipboard, text property length), after which `js/spike.js` goes;
@@ -220,7 +229,7 @@ What a finished base still works towards. One piece so far, the user's:
   values for the paint roles (legs, structure, buildings, cranes, helideck, accents) — and one for the helicopters.
   The first few are free; the rest are unlocked.
 - **Camouflage**: patterns laid over the paint of platforms and helicopters (blotches, splinter, stripes, dazzle, a
-  plain weathered one…), each in a few colourways. Unlocked by progress: milestones (platforms built, contracts
+  plain weathered one…), in the paint's own colours (no colourways: see "The paint shop"). Unlocked by progress: milestones (platforms built, contracts
   flown, raids repelled, days played), some bought with money as a late sink. Looks only.
 - Picked in a "Paint" tab of the panel: paged swatches, locked ones shown with what unlocks them. The choice and the
   unlocked set live in the save.
@@ -397,7 +406,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 | `js/staff.js` | **the people, part of `SIM`** (pure): `DEPTS` (the six departments and what each one's level pays), `DEPT_OF` (a module's department), `GRADES`, `NAMES` / `CALLS` (the name pools: append-only), `CREW` (seats by helicopter), `WOUND`; `SIM.staffInit`, `enlist` / `assign` / `hire` / `intake`, `deptPts` / `deptLevel` / `deptMul` / `deptCheck`, `person` (a name from the seed), `status`, `promote`, `crewFor` / `crewBack`, `staffJob`, `staffBeat`, `MIGRATE[2]` |
 | `js/xo.js` | **the autopilot, part of `SIM`** (pure): `PILOTS` (off / assist / full), `DOCTRINES` (a weight per module), `XO_BEAT`, `XO_JOBS`; `SIM.pilotInit`, `setPilot`, `setDoctrine`, `xoSites`, `xoPlan` (what the XO would do next), `xoStep`, `MIGRATE[3]` |
 | `js/threat.js` | **raids as the game counts them, part of `SIM`** (pure): `RAID_MODES`, `RAID_DAY`, `RAID_SHARE`, `REPAIR_K`, `HELI_PRICE`; `SIM.raidInit`, `setRaids`, `raidMax`, `raidAlert`, `threat` / `defence` / `repelChance`, `raidBudget`, **`raidWave`** (a wave decided), `raidLoss`, `repairCost` / `canRepair` / `repair`, `fixStep` (damage control), `MIGRATE[4]` |
-| `js/looks.js` | **looks, part of `SIM`** (pure): `LOOK_SLOTS` (base, heli, camo, camoH), `LOOKS` (every scheme and camouflage: how it opens, its colours), `LOOK_NEED`; `SIM.lookInit`, `lookStat`, `lookState`, `lookPrice`, `setLook`, `buyLook`, `grantLook`, `MIGRATE[5]` |
+| `js/looks.js` | **looks, part of `SIM`** (pure): `LOOK_SLOTS` (base, heli, camo, camoH), `LOOKS` (every scheme: how it opens, its colours; every camouflage: its pattern and tones), `camoTones`, `LOOK_NEED`; `SIM.lookInit`, `lookStat`, `lookState`, `lookPrice`, `setLook`, `buyLook`, `grantLook`, `MIGRATE[5]` |
 | `js/glory.js` | **the long game, part of `SIM`** (pure): `RATING`, `RANKS`, `SAGA` (the special contracts), `SAGA_WAIT`, `SAGA_RETRY`; `SIM.ratingParts` / `rating` / `rank`, `sagaInit`, `sagaMissing`, `sagaOffer`, `sagaOut`, `sagaDone`, `MIGRATE[6]` |
 | `js/save.js` | `SAVE`: slots `mb.a` / `mb.b` written in turn (envelope `{ seq, at, v, sum, data }`), `snapshot` (daily 7, weekly 4, pre-migration / restore / reset / import 3), `load` (newest valid slot → newest snapshot; broken slots set aside as `mb.corrupt.*`), `peek` (the newest slot, read without touching anything), `MIGRATIONS`, `restore`, `reset`, `exportCode` / `importCode` (`MB1.<base64>.<sum>`); storage and time are passed in |
 | `js/game.js` | `GAME`: the state `GAME.S`, `init` (load or new, `SIM.resume` → `GAME.away`), `step`, **`cmd(fn, …args)`** (every action of the player: a SIM action by name, `CMDS`), `prop` (a WE property applied when it changes), the instances' lock (`claim`, `beat`, `follow`, `post`, `leave`; `leader`, `id`), `save` (every `SAVE_EVERY` 15 s when changed, on events, on the way out), `sync` (the scene follows the cells: a `site` platform until the module stands), `note` (events for the view and the radio: `events`, `evN`), actions `build` / `upgrade` / `buy` / `setProgression`, `restore`, `importCode` / `exportCode`, `reset` |
@@ -674,8 +683,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   platform and turns with a helicopter) over the vertices whose `aPaint` is 1 (platform paint) or 2 (helicopter
   paint). `mergeStatic` writes `aPaint` from `PAINT_OF` (colour → flag), which `PAINT.roles()` fills: the `PAL`
   roles `PAINT_ROLES` (leg, white, sand, olive) and the helicopters' C / C2. Decks, steel, pipes, glass, containers,
-  rotors and the raiders are not paint. Styles: `blotch`, `splinter`, `stripes`, `dazzle`, `digital`, `weather` (the paint
-  faded and streaked with rust, the only one that keeps the scheme's colours). `CAMO.set` rebuilds the node:
+  rotors and the raiders are not paint. Styles: `blotch`, `splinter`, `stripes`, `dazzle`, `digital`, `wave`, `spots`, `mist`, `bands`,
+  `leopard`, `weather` (the paint faded and streaked with rust: the one fixed colour) — all in the paint's own tones (below). `CAMO.set` rebuilds the node:
   those few materials compile again, once.
 - **A camouflage has no colours of its own** (the user, 2026-12-03): it is a pattern over the paint under it — the
   vertex colour, a darker and a paler tone of it (`tone` in `LOOKS`, `CAMO.node`), so every scheme wears every
@@ -850,7 +859,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=53`.
+  (WE's CEF caches aggressively). Current: `v=54`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

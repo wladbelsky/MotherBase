@@ -148,7 +148,7 @@ test('CREW: the departments, the roster a page at a time, a department picked, a
   await wp.run(() => { GAME.note([{ type: 'dept', d: 2, lvl: 4 }, { type: 'hired', ids: [1] }, { type: 'built', key: 'rig' }]); });
   await wp.sim(6);
   const lines = await wp.run(() => [...document.querySelectorAll('#radio div')].map(d => d.textContent.replace(/^\d\d:\d\d/, '')));
-  expect(lines[0]).toBe('Engineering is now level 4.'); expect(lines[1]).toMatch(/^Welcome aboard: .+ “.+” — Extraction\.$/); expect(lines[2]).toBe('Drilling rig is standing.');
+  expect(lines[0], 'a level gained names the contracts it opens').toBe('Engineering is now level 4. New contracts: Tower section lift.'); expect(lines[1]).toMatch(/^Welcome aboard: .+ “.+” — Extraction\.$/); expect(lines[2]).toBe('Drilling rig is standing.');
 });
 
 test('back after hours: "while you were away" sums it up and the radio says welcome; the command card holds the autopilot', async ({ wp }) => {

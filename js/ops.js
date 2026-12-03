@@ -26,7 +26,8 @@ const CONTRACTS = {
 };
 /* More kinds by name (the user, 2026-12-03): the same five mechanically, each variant with its own length (`len`),
    pay (`mul`; `ppl` for the people it brings), risk, the helicopters that may fly it (`heli`) and what the base
-   must have for it to be offered (`need`: tier = the Comms tier, else a module's level). A contract on the board
+   must have for it to be offered (`need`: tier = the Comms tier, a department's key = its level — through SIM.need,
+   so the difficulty scales it —, else a module's level; `intel`: the intel a survey brings instead of 1). A contract on the board
    carries its variant's key in `var` (none: the kind's stock contract, weight VAR_STOCK). Keys are saved: append,
    never rename. */
 const VAR_STOCK = 3, VARIANTS = {
@@ -47,7 +48,29 @@ const VAR_STOCK = 3, VARIANTS = {
   seabed:     { kind: 'recon',   name: 'Seabed mapping',      w: 1,   len: 1.7,  mul: 1.6, need: { tier: 1 } },
   picket:     { kind: 'combat',  name: 'Picket patrol',       w: 1.5, len: 0.6,  mul: 1.0, risk: 0.05 },
   convoy:     { kind: 'combat',  name: 'Convoy cover',        w: 1,   len: 1.5,  mul: 1.3, risk: -0.04, need: { defence: 2 } },
-  intercept:  { kind: 'combat',  name: 'Intercept',           w: 1,   len: 0.9,  mul: 1.5, risk: -0.08, need: { tier: 2 } }
+  intercept:  { kind: 'combat',  name: 'Intercept',           w: 1,   len: 0.9,  mul: 1.5, risk: -0.08, need: { tier: 2 } },
+  /* opened by a department's level (the user, 2026-12-03): Extraction — work on other people's fields; Intel — more
+     to find out; Security — patrols, boardings, assaults; the other three a couple each */
+  wellwork:   { kind: 'cash',    name: 'Well workover',       w: 1.5, len: 0.9,  mul: 1.35, need: { ext: 2 } },
+  spill:      { kind: 'cash',    name: 'Spill cleanup',       w: 1.5, len: 1.2,  mul: 1.7,  need: { ext: 3 } },
+  drillcrew:  { kind: 'cash',    name: 'Drilling crew loan',  w: 1,   len: 1.5,  mul: 1.9,  heli: ['medium', 'heavy'], need: { ext: 4 } },
+  blowout:    { kind: 'cash',    name: 'Blowout control',     w: 1,   len: 1.1,  mul: 2.6,  risk: -0.09, need: { ext: 5 } },
+  crude:      { kind: 'supply',  name: 'Wellhead spares',     w: 1,   len: 1.0,  mul: 1.6,  need: { ext: 3 } },
+  sweep:      { kind: 'recon',   name: 'Signal sweep',        w: 1.5, len: 0.8,  mul: 1.5,  need: { int: 2 } },
+  shadow:     { kind: 'recon',   name: 'Shadowing a freighter', w: 1.5, len: 1.3, mul: 2.0, risk: -0.04, need: { int: 3 } },
+  wreck:      { kind: 'recon',   name: 'Wreck search',        w: 1,   len: 1.6,  mul: 2.2,  intel: 2, need: { int: 4 } },
+  deepfield:  { kind: 'recon',   name: 'Deep-field survey',   w: 1,   len: 2.0,  mul: 2.8,  intel: 3, risk: -0.05, need: { int: 5 } },
+  patrol:     { kind: 'combat',  name: 'Sector patrol',       w: 1.5, len: 0.8,  mul: 1.2,  risk: 0.03, need: { sec: 2 } },
+  boarding:   { kind: 'combat',  name: 'Boarding party',      w: 1.5, len: 1.0,  mul: 1.7,  risk: -0.06, need: { sec: 3 } },
+  seizure:    { kind: 'combat',  name: 'Seizing a rig',       w: 1,   len: 1.3,  mul: 2.3,  risk: -0.1,  need: { sec: 4 } },
+  storm:      { kind: 'combat',  name: 'Night assault',       w: 1,   len: 1.2,  mul: 2.8,  risk: -0.13, need: { sec: 5 } },
+  blacktask:  { kind: 'combat',  name: 'Special task',        w: 0.8, len: 1.8,  mul: 3.6,  risk: -0.15, need: { sec: 6 } },
+  ferry:      { kind: 'cash',    name: 'Ferry flight',        w: 1,   len: 1.4,  mul: 1.5,  need: { avi: 3 } },
+  longhaul:   { kind: 'supply',  name: 'Long-range haul',     w: 1,   len: 1.9,  mul: 1.8,  need: { avi: 4 } },
+  refit:      { kind: 'cash',    name: 'Platform refit',      w: 1,   len: 1.3,  mul: 1.6,  need: { eng: 3 } },
+  section:    { kind: 'supply',  name: 'Tower section lift',  w: 1,   len: 1.1,  mul: 2.4,  heli: ['heavy'], need: { eng: 4 } },
+  mercy:      { kind: 'cash',    name: 'Hospital ship run',   w: 1,   len: 0.8,  mul: 1.6,  need: { med: 2 } },
+  relief:     { kind: 'recruit', name: 'Relief mission',      w: 1,   len: 1.4,  mul: 1.5,  ppl: 1.5, need: { med: 4 } }
 };
 /* what a contract is called: a board entry, a helicopter's `c`, or an event with kind / var */
 function contractName(c) { const v = c.var && VARIANTS[c.var]; return v ? v.name : CONTRACTS[c.kind].name; }
@@ -123,14 +146,16 @@ Object.assign(SIM, {
     else if (kind === 'recruit') { c.reward.people = 1 + Math.floor(q * (2 + tier)); c.reward.money = Math.round(min * 12 * k); }
     else if (kind === 'recon') { c.reward.intel = 1; c.reward.money = Math.round(min * 18 * k); }
     else { c.reward.money = Math.round(min * 135 * k); c.chance = 0.86 - q * 0.14; }
-    if (vk) { c.var = V; c.chance = Math.min(0.98, c.chance + (vk.risk || 0)); if (c.reward.people && vk.ppl) c.reward.people = Math.max(1, Math.round(c.reward.people * vk.ppl)); }
+    if (vk) { c.var = V; if (vk.intel && c.reward.intel) c.reward.intel = vk.intel; c.chance = Math.min(0.98, c.chance + (vk.risk || 0)); if (c.reward.people && vk.ppl) c.reward.people = Math.max(1, Math.round(c.reward.people * vk.ppl)); }
     return c;
   },
+  /* the contracts a department's level opens: [{ key, name, need (under the difficulty), open }], lowest first */
+  deptOpens(S, d) { const k = DEPTS[d].key, l = this.deptLevel(S, d); return Object.keys(VARIANTS).filter(v => VARIANTS[v].need && k in VARIANTS[v].need).map(v => { const need = this.need(S, VARIANTS[v].need[k]); return { key: v, name: VARIANTS[v].name, need, open: l >= need }; }).sort((a, b) => a.need - b.need); },
   /* which variant of a kind comes up at u (0–1): null = the stock contract; only those the base is up to, and a
      helicopter-bound one only when such a helicopter is owned */
   variant(S, kind, u) {
     const ks = Object.keys(VARIANTS).filter(v => { const V = VARIANTS[v]; if (V.kind !== kind) return false; if (V.heli && !S.helis.some(h => V.heli.includes(h.type))) return false;
-      for (const n in V.need || {}) if ((n === 'tier' ? this.tier(S) : this.level(S, n)) < V.need[n]) return false; return true; });
+      for (const n in V.need || {}) if (n in DEPT_I ? this.deptLevel(S, n) < this.need(S, V.need[n]) : (n === 'tier' ? this.tier(S) : this.level(S, n)) < V.need[n]) return false; return true; });
     let r = u * (VAR_STOCK + ks.reduce((s, v) => s + VARIANTS[v].w, 0)) - VAR_STOCK; if (r < 0) return null;
     for (const v of ks) if ((r -= VARIANTS[v].w) < 0) return v;
     return null;

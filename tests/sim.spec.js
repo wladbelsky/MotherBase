@@ -778,10 +778,36 @@ test('contracts come under many names: each a kind with its own length, pay and 
   expect([SIM.fits(light, seen.vip), SIM.fits(medium, seen.vip), SIM.fits(attack, seen.vip), SIM.fits(attack, seen.mail), SIM.fits(medium, seen.mail)]).toEqual([true, false, false, true, true]);
   // the base grown: the rest turn up
   S.cells.push({ i: 1, j: 0, key: 'comms', lvl: 2, job: null }, { i: 2, j: 0, key: 'medbay', lvl: 1, job: null }, { i: 3, j: 0, key: 'dock', lvl: 1, job: null }, { i: 4, j: 0, key: 'quarters', lvl: 2, job: null }, { i: 5, j: 0, key: 'refinery', lvl: 1, job: null }, { i: 6, j: 0, key: 'defence', lvl: 2, job: null });
+  for (let d = 0; d < 6; d++) for (let k = 0; k < 8; k++) SIM.enlist(S, d, 5);   // every department at level 6
   for (const t of ['medium', 'heavy', 'attack']) S.helis.push({ id: S.ops.nextId++, type: t, i: 0, j: 0, slot: 1, st: 'ready', t: 0, c: null, crew: [] });
   seen = draw(3000); expect(Object.keys(seen).filter(k => VARIANTS[k]).sort()).toEqual(Object.keys(VARIANTS).sort());
   // flown like any other: the name goes with it, the reward is its kind's
   rich(S); S.res.fuel = 1e6; const c = seen.heavylift; S.board = [c]; const heavy = S.helis.find(h => h.type === 'heavy');
   expect(SIM.canDispatch(S, light.id, c.id).why).toBe('type'); const ev = []; expect(SIM.dispatch(S, heavy.id, c.id, ev).ok).toBe(true);
   expect(heavy.c).toMatchObject({ kind: 'supply', var: 'heavylift' }); expect(heavy.c.reward.mat).toBeGreaterThan(0); expect(ev[0]).toMatchObject({ type: 'launch', kind: 'supply', var: 'heavylift' });
+});
+
+test('a department\'s level opens contracts of its own: Extraction field work, Intel surveys, Security patrols and assaults', () => {
+  const { SIM, VARIANTS, DEPT_I } = load(), S = quiet(SIM, 21);
+  S.helis.push({ id: S.ops.nextId++, type: 'attack', i: 0, j: 0, slot: 1, st: 'ready', t: 0, c: null, crew: [] }, { id: S.ops.nextId++, type: 'heavy', i: 0, j: 0, slot: 2, st: 'ready', t: 0, c: null, crew: [] });
+  const byDept = k => Object.keys(VARIANTS).filter(v => VARIANTS[v].need && k in VARIANTS[v].need);
+  expect(byDept('ext').length).toBeGreaterThanOrEqual(4); expect(byDept('int').length).toBeGreaterThanOrEqual(4); expect(byDept('sec').length).toBeGreaterThanOrEqual(4);
+  for (const k of ['ext', 'int', 'sec', 'avi', 'eng', 'med']) expect(byDept(k).length, k).toBeGreaterThanOrEqual(2);
+  for (const v of byDept('sec')) expect(VARIANTS[v].kind, v).toBe('combat'); for (const v of byDept('int')) expect(VARIANTS[v].kind, v).toBe('recon');
+  const draw = () => { const seen = new Set(); for (let k = 0; k < 4000; k++) { const c = SIM.offer(S); if (c.var) seen.add(c.var); } return seen; };
+  const dept = v => Object.keys(VARIANTS[v].need || {}).find(n => n in DEPT_I);
+  // a new game: every department at level 1 — none of them
+  let seen = draw(); expect([...seen].filter(v => dept(v))).toEqual([]);
+  expect(SIM.deptOpens(S, DEPT_I.sec).map(o => [o.need, o.open])).toEqual(byDept('sec').map(v => [VARIANTS[v].need.sec, false]).sort((a, b) => a[0] - b[0]));
+  // Security at level 3: its contracts up to that level, nobody else's
+  while (SIM.deptLevel(S, 'sec') < 3) SIM.enlist(S, DEPT_I.sec, 5);
+  seen = draw(); expect([...seen].filter(v => dept(v)).sort()).toEqual(byDept('sec').filter(v => VARIANTS[v].need.sec <= 3).sort());
+  expect(SIM.deptOpens(S, DEPT_I.sec).filter(o => o.open).map(o => o.name)).toEqual(['Sector patrol', 'Boarding party']);
+  // the difficulty scales the level asked for
+  SIM.setProgression(S, 'marathon'); expect(SIM.deptOpens(S, DEPT_I.sec).find(o => o.key === 'boarding').need).toBe(SIM.need(S, 3)); SIM.setProgression(S, 'standard');
+  // all of them high: everything, and a deep survey brings more intel than one
+  for (let d = 0; d < 6; d++) while (SIM.deptLevel(S, d) < 6) SIM.enlist(S, d, 5);
+  seen = draw(); expect([...seen].filter(v => dept(v)).sort()).toEqual(Object.keys(VARIANTS).filter(v => dept(v)).sort());
+  let deep = null; for (let k = 0; k < 4000 && !deep; k++) { const c = SIM.offer(S); if (c.var === 'deepfield') deep = c; } expect(deep.reward.intel).toBe(3);
+  const light = S.helis[0]; expect(SIM.sortie(S, light, deep).reward.intel, 'intel is not scaled by the helicopter').toBe(3);
 });

@@ -381,6 +381,12 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   (`need`: the Comms tier or a module's level). A board entry carries `var` (none: the kind's stock contract);
   `contractName(c)` is what the player reads. The variant comes off the same random draw as the contract's
   length, so the stream is unchanged. A new variant is a row in that table (keys are saved: append only).
+  **A department's level opens contracts of its own** (`need: { ext | int | sec | avi | eng | med: level }`,
+  through `SIM.need`): Extraction — field work for others (Well workover 2, Spill cleanup 3, Drilling crew loan 4,
+  Blowout control 5); Intel — surveys (Signal sweep 2 … Deep-field survey 5, the deep ones bring 2–3 intel);
+  Security — Sector patrol 2, Boarding party 3, Seizing a rig 4, Night assault 5, Special task 6 (the attack
+  helicopter's); Aviation, Engineering, Medical two each. `SIM.deptOpens(S, d)` lists them: the CREW card shows a
+  picked department's open ones and the level of the next, the radio names the new ones when a level is gained.
 - Contracts: supply (materials), charter (money), crew pickup (people), survey (intel: charters pay more), escort
   (money, attack helicopters only — offered once one is based). `SIM.sortie(S, h, c)` is the only place a contract is
   turned into numbers for a helicopter. Rewards grow with the Comms tier.
@@ -731,7 +737,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=32`.
+  (WE's CEF caches aggressively). Current: `v=33`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

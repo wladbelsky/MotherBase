@@ -258,6 +258,8 @@ const UI = {
         h += `<button class="row${c.dept === i ? ' sel' : ''}" data-act="dept" data-d="${i}"><b>${d.name}</b><span class="what">${n} ${n === 1 ? 'person' : 'people'} · ${d.gives} +${Math.round(b)} %</span>` +
           `<span class="cost">level ${l}${l < DEPT_MAX ? `<br>${pts} / ${(l + 1) * (l + 1)}` : ''}</span></button>`;
       });
+      if (c.dept != null) { const o = SIM.deptOpens(S, c.dept), on = o.filter(x => x.open), nx = o.find(x => !x.open);   // the contracts its level opens: those open, and the next one only
+        if (o.length) h += `</div><div class="note">Contracts: ${on.length ? on.map(x => x.name).join(', ') : 'none yet'}${nx ? ` — next at level ${nx.need}` : ''}</div><div class="list">`; }
       const all = S.staff.filter(p => c.dept == null || p.d === c.dept).sort((a, b) => a.d - b.d || b.g - a.g || a.id - b.id), per = clamp(Math.floor((innerHeight - 500) / 24), 5, 14), pages = Math.max(1, Math.ceil(all.length / per));
       c.page = clamp(c.page, 0, pages - 1);
       h += `</div><div class="sub">ROSTER — ${c.dept == null ? 'ALL' : DEPTS[c.dept].name.toUpperCase()}<button class="mini" data-act="page" data-p="-1">◀</button><span class="pg">${c.page + 1} / ${pages}</span><button class="mini" data-act="page" data-p="1">▶</button></div><div class="list">`;

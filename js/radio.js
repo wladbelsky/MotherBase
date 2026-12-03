@@ -30,7 +30,7 @@ const RADIO = {
       case 'frame': return 'All hands: the Iron Frame is coming home.';
       case 'shipin': return 'Supply ship alongside the dock.';
       case 'shipout': return e.oil ? `Supply ship away with ${fmt(e.oil)} oil — $${fmt(e.money)}.` : 'Supply ship has cast off.';
-      case 'dept': return `${DEPTS[e.d].name} is now level ${e.lvl}.`;
+      case 'dept': { const nw = SIM.deptOpens(S, e.d).filter(o => o.need === e.lvl).map(o => o.name); return `${DEPTS[e.d].name} is now level ${e.lvl}.` + (nw.length ? ` New contracts: ${nw.join(', ')}.` : ''); }
       case 'repelled': case 'breach': return e.said ? this.raidLine(e) : null;   // a wave is decided when it starts: RAID says how it went when that has been seen
     }
     return null;

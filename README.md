@@ -23,7 +23,7 @@ It is a piece of entertainment in the style of a video game, not a model of anyt
   credited up to a cap, with a summary when you come back.
 - **Music brings raids.** The wallpaper listens to what is playing (it never plays a sound): after a few seconds of
   music the base goes to alert, raiders come from beyond the frame and the defences fire on the beat. Losses are
-  capped per day and can be switched off.
+  capped per day (by the progression) and can be switched off.
 - **Paint.** Colour schemes and camouflage for the base and the helicopters, unlocked by milestones or bought.
 - **A long game.** A base rating with ranks, a lighthouse to sink a fortune into, a chain of special contracts with
   rewards of their own — and something at the end of it.
@@ -43,9 +43,8 @@ Everything is done with clicks (Wallpaper Engine passes no keyboard and no mouse
 |---|---|
 | Camera zoom / mode / angle / rotation | static, orbit or drift |
 | Time of day | the PC clock or a fixed hour |
-| Music: raids on the base | off (the music only makes the flares leap) / cosmetic / with losses |
-| Losses a day at most | 0–5, counted over 24 h of real time |
-| Audio sensitivity | how loud the music must be |
+| Music: raids on the base | off (the music only makes the flares leap) / cosmetic / with losses (flights then go out quicker under a raid; how many losses a day — 1 to 4 — follows Progression) |
+| Audio sensitivity | how loud the music must be: to count as a beat, and to bring a raid at all |
 | Wave height, weather, weather strength | the weather harms nothing |
 | Interface | full / the radio feed only / none (set Autopilot to Full) |
 | Interface size, hide while the mouse is still | |
@@ -55,7 +54,8 @@ Everything is done with clicks (Wallpaper Engine passes no keyboard and no mouse
 | Reset progress | asks once more on the wallpaper; a snapshot of the old game is kept |
 
 ## Saving
-Progress is written every 15 s and when the wallpaper is paused or closed, to two slots in turn, with daily and
+Progress is written every 15 s and when the wallpaper is paused or closed (time it stood paused, or the PC slept, is
+credited like time away), to two slots in turn, with daily and
 weekly snapshots. **A local project and its Workshop copy have separate storage in Wallpaper Engine** — and so does
 every browser: progress does not move between them by itself. Clearing Wallpaper Engine's web cache deletes it.
 Several monitors show one game: one instance runs it, the others follow.

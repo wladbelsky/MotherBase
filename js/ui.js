@@ -23,11 +23,11 @@ const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 %
 const AWAY_MIN = 60, AWAY_SHOW = 40;   // time away worth a summary (s); how long it stays up
 const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
 /* the raids' line on the command platform's card: the mode, the day's limit, how the base stands */
-const RAID_NOTE = { off: 'Music brings no raids; it only stirs the flare.', cosmetic: 'Raids for show: nothing is ever lost.', losses: 'Raids can knock a module out or hit a helicopter — within the daily limit.' };
+const RAID_NOTE = { off: 'Music brings no raids; it only stirs the flare.', cosmetic: 'Raids for show: nothing is ever lost.', losses: 'Raids can knock out a module or a helicopter. Under a raid flights go out a quarter quicker.' };
 function raidHtml(S) {
-  const R = S.raid, b = SIM.raidBudget(S, Date.now()), used = R.max - b.left;
-  return `<div class="sub">RAIDS<button class="mini${R.mode !== 'off' ? ' on' : ''}" data-act="raids">${R.mode.toUpperCase()}</button><button class="mini" data-act="raidmax"${R.mode === 'losses' ? '' : ' disabled'}>${R.max} A DAY</button></div>` +
-    `<div class="note">${RAID_NOTE[R.mode]}` + (R.mode !== 'off' ? `<br>Holds a wave ${Math.round(SIM.repelChance(S) * 100)} % of the time · ${R.repelled} of ${R.waves} held` + (R.mode === 'losses' ? ` · ${used} of ${R.max} losses today` : '') : '') + '</div>';
+  const R = S.raid;
+  return `<div class="sub">RAIDS<button class="mini${R.mode !== 'off' ? ' on' : ''}" data-act="raids">${R.mode.toUpperCase()}</button></div>` +
+    `<div class="note">${RAID_NOTE[R.mode]}` + (R.mode !== 'off' ? `<br>Holds a wave ${Math.round(SIM.repelChance(S) * 100)} % of the time · ${R.repelled} of ${R.waves} held` : '') + '</div>';
 }
 const HELI_ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'being made ready', repair: 'under repair' };
 const HELI_NOTE = { light: 'fast, light loads, crew pickups', medium: 'the all-rounder', heavy: 'big loads, thirsty', attack: 'escorts; defends the base in a raid' };
@@ -54,8 +54,8 @@ const UI = {
     this.el.ops.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'ops') this.close(); else { this.setMode(null); this.open({ type: 'ops' }, 150, innerHeight - 120); } };
     this.el.hud.hidden = false; this.on = true;
     this.el.build.onclick = e => { e.stopPropagation(); this.setMode(this.mode === 'build' ? null : 'build'); };
-    this.el.card.onclick = e => e.stopPropagation();
-    this.el.bar.onclick = e => { e.stopPropagation(); const k = e.target.closest('[data-res]'); if (k && k.dataset.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); else if (k && k.dataset.res === 'fleet') this.open({ type: 'ops' }, e.clientX - 380, e.clientY + 30); else if (k && k.dataset.res === 'crew') this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); };
+    this.press(this.el.card, '[data-act]', d => this.act(d));
+    this.press(this.el.bar, '[data-res]', (d, e) => { if (d.res === 'mat') this.open({ type: 'market' }, e.clientX, e.clientY + 30); else if (d.res === 'fleet') this.open({ type: 'ops' }, e.clientX - 380, e.clientY + 30); else if (d.res === 'crew') this.open({ type: 'crew', dept: null, page: 0, sel: 0 }, 0, 0); });
     const cv = document.getElementById('c');
     cv.addEventListener('click', e => { if (this.dragged) { this.dragged = false; return; } this.click(e.clientX, e.clientY); });
     // a drag on the scene moves the view (a press that does not travel is a click)
@@ -72,6 +72,16 @@ const UI = {
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
     this.refresh();
   },
+  /* Clicks on what is drawn again and again (the bar four times a second, a card whenever its text changes): the
+     element pressed may be gone by the time the button comes up, and then no click ever reaches it. So a press is
+     taken on the container: the same thing (by its data-*) under the pointer at mouse down and at mouse up. A
+     click that comes without them (a scripted one) is taken as it is. */
+  press(box, sel, fn) {
+    const sig = t => JSON.stringify(t.dataset); let down = null, done = false;
+    box.addEventListener('mousedown', e => { const t = e.button === 0 && e.target.closest(sel); down = t && !t.disabled ? sig(t) : null; done = false; });
+    box.addEventListener('mouseup', e => { const t = e.target.closest(sel), ok = !!t && !t.disabled && down !== null && sig(t) === down; down = null; if (ok) { done = true; fn(Object.assign({}, t.dataset), e); } });
+    box.addEventListener('click', e => { e.stopPropagation(); if (done) { done = false; return; } const t = e.target.closest(sel); if (t && !t.disabled) fn(Object.assign({}, t.dataset), e); });
+  },
   /* a question in the middle of the screen, two buttons (it shows whatever the interface is set to) */
   ask(html, yes, fn) {
     const e = this.el.ask; if (!e) return;
@@ -79,7 +89,7 @@ const UI = {
     e.querySelector('[data-a=y]').onclick = () => { e.hidden = true; fn(); }; e.querySelector('[data-a=n]').onclick = () => { e.hidden = true; };
   },
   /* the WE property "Reset progress" switched on: nothing is reset without this click */
-  askReset() { this.ask('<b>RESET ALL PROGRESS?</b><span>The base starts again from one platform. A snapshot of this game is kept.</span>', 'RESET', () => { this.close(); this.setMode(null); GAME.reset(); RADIO.say('Progress reset — a new base.'); }); },
+  askReset() { this.ask('<b>RESET ALL PROGRESS?</b><span>The base starts again from one platform. A snapshot of this game is kept.</span>', 'RESET', () => { this.close(); this.setMode(null); RADIO.say(GAME.reset() === 'done' ? 'Progress reset — a new base.' : 'Reset sent to the display that runs the game.'); }); },
   /* "while you were away": what the time away brought, shown once on return (a click or AWAY_SHOW s put it away) */
   welcome(a) {
     if (!a || a.credited < AWAY_MIN) return;
@@ -286,7 +296,7 @@ const UI = {
       }
     }
     e.classList.toggle('wide', c.type === 'paint');
-    if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h; if ((c.type === 'ops' || c.type === 'crew' || c.type === 'paint') && e.offsetHeight !== was) this.place(0, 0); for (const b of e.querySelectorAll('[data-act]')) b.onclick = ev => { ev.stopPropagation(); this.act(b.dataset); }; }
+    if (e.innerHTML !== h) { const was = e.offsetHeight; e.innerHTML = h; if ((c.type === 'ops' || c.type === 'crew' || c.type === 'paint') && e.offsetHeight !== was) this.place(0, 0); }   // its buttons are pressed through the card itself (UI.press)
   },
   act(d) {
     const c = this.card;
@@ -308,7 +318,6 @@ const UI = {
     else if (d.act === 'keep') { c.scrap = false; this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }
     else if (d.act === 'raids') { GAME.cmd('setRaids', RAID_MODES[(RAID_MODES.indexOf(GAME.S.raid.mode) + 1) % RAID_MODES.length]); this.draw(); }
-    else if (d.act === 'raidmax') { GAME.cmd('setRaidMax', (GAME.S.raid.max + 1) % (RAID_MAX + 1)); this.draw(); }
     else if (d.act === 'pilot') { GAME.cmd('setPilot', PILOTS[(PILOTS.indexOf(GAME.S.auto.mode) + 1) % PILOTS.length]); this.draw(); }
     else if (d.act === 'doc') { const k = Object.keys(DOCTRINES); GAME.cmd('setDoctrine', k[(k.indexOf(GAME.S.auto.doc) + 1) % k.length]); this.draw(); }
     this.refresh();

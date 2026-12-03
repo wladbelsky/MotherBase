@@ -9,12 +9,13 @@
 
 const SIM_V = 8;                      // the state's schema version (SAVE migrates older ones, js/save.js)
 
-/* Progression difficulty: multipliers on what is asked for — costs, durations, thresholds. Never on income. */
+/* Progression difficulty: multipliers on what is asked for — costs, durations, thresholds. Never on income.
+   raids: the losses a raid may cause in a day (js/threat.js) — a longer game is a harder one. */
 const PROGRESSION = {
-  relaxed:  { name: 'Relaxed',  cost: 0.6, time: 0.5, need: 0.75 },
-  standard: { name: 'Standard', cost: 1.0, time: 1.0, need: 1.0 },
-  long:     { name: 'Long',     cost: 1.6, time: 2.0, need: 1.25 },
-  marathon: { name: 'Marathon', cost: 2.5, time: 4.0, need: 1.5 }
+  relaxed:  { name: 'Relaxed',  cost: 0.6, time: 0.5, need: 0.75, raids: 1 },
+  standard: { name: 'Standard', cost: 1.0, time: 1.0, need: 1.0, raids: 2 },
+  long:     { name: 'Long',     cost: 1.6, time: 2.0, need: 1.25, raids: 3 },
+  marathon: { name: 'Marathon', cost: 2.5, time: 4.0, need: 1.5, raids: 4 }
 };
 
 /* The market: what a unit sells for; materials can be bought dear (the dock and the helicopters bring them cheap) */
@@ -163,7 +164,7 @@ const SIM = {
   build(S, i, j, key) {
     const r = this.canBuild(S, i, j, key); if (!r.ok) return r;
     this.pay(S, r.cost);
-    S.cells.push({ i, j, key, lvl: 0, job: { to: 1, left: r.time, total: r.time } });
+    S.cells.push({ i, j, key, lvl: 0, job: { to: 1, left: r.time, total: r.time }, w: this.worthOf(r.cost) });   // w: what it has added to the base's worth
     return r;
   },
   /* a platform taken down (the user, 2026-12-03: a base built into a corner — eight platforms and no store — must
@@ -184,7 +185,7 @@ const SIM = {
     const r = this.canDemolish(S, i, j); if (!r.ok) return r;
     S.cells.splice(S.cells.indexOf(r.cell), 1);
     S.res.money += r.back.money; S.res.mat = Math.max(S.res.mat, Math.min(this.cap(S).mat, S.res.mat + r.back.mat));
-    S.stats.spent = Math.max(0, S.stats.spent - r.spent.money - r.spent.mat * PRICE.mat);   // it no longer counts in the base's worth
+    S.stats.spent = Math.max(0, S.stats.spent - (r.cell.w != null ? r.cell.w : this.worthOf(r.spent)));   // out of the base's worth goes what it put in (a platform from before `w`: today's price of its levels)
     if (ev) ev.push({ type: 'demolished', i, j, key: r.cell.key, money: r.back.money, mat: r.back.mat });
     return { ok: true, back: r.back };
   },
@@ -200,9 +201,10 @@ const SIM = {
   /* an upgrade keeps the module working at its old level until it is done */
   upgrade(S, i, j) {
     const r = this.canUpgrade(S, i, j); if (!r.ok) return r;
-    this.pay(S, r.cost); this.at(S, i, j).job = { to: this.at(S, i, j).lvl + 1, left: r.time, total: r.time };
+    const c = this.at(S, i, j); this.pay(S, r.cost); c.job = { to: c.lvl + 1, left: r.time, total: r.time }; if (c.w != null) c.w += this.worthOf(r.cost);
     return r;
   },
+  worthOf(c) { return c.money + c.mat * PRICE.mat; },
   pay(S, c) { S.res.money -= c.money; S.res.mat -= c.mat; S.stats.spent += c.money + c.mat * PRICE.mat; },
   /* buy materials at the market price, as many as there is room and money for; returns how many */
   buy(S, n) {
@@ -270,8 +272,10 @@ const SIM = {
   valid(S) {
     return !!S && typeof S === 'object' && Number.isInteger(S.v) && S.res && ['money', 'oil', 'fuel', 'mat'].every(k => Number.isFinite(S.res[k]) && S.res[k] >= 0)
       && Array.isArray(S.cells) && S.cells.length > 0 && S.cells.every(c => DEFS[c.key] && Number.isInteger(c.i) && Number.isInteger(c.j) && c.lvl >= 0 && c.lvl <= 3)
-      && S.cells.some(c => c.key === 'command') && Number.isFinite(S.lastSeen) && !!PROGRESSION[S.prog] && !!S.stats && !!S.sell
-      && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people))
+      && S.cells.some(c => c.key === 'command') && Number.isFinite(S.lastSeen) && Number.isFinite(S.t) && Number.isFinite(S.rng) && !!PROGRESSION[S.prog] && !!S.stats && !!S.sell
+      && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people
+        && S.helis.every(h => h && HELI[h.type] && HELI_STATES.includes(h.st) && Number.isFinite(h.t) && ((h.st !== 'out' && h.st !== 'unload') || (!!h.c && !!CONTRACTS[h.c.kind] && !!h.c.reward)))   // what every frame reads
+        && S.board.every(c => c && CONTRACTS[c.kind] && !!c.reward && (c.kind !== 'special' || !!SAGA[c.leg]))))
       && (S.v < 3 || (Array.isArray(S.staff) && !!S.hr && S.staff.every(p => DEPTS[p.d] && p.g >= 1 && p.g <= 5)))
       && (S.v < 4 || (!!S.auto && PILOTS.includes(S.auto.mode) && !!DOCTRINES[S.auto.doc]))
       && (S.v < 5 || (!!S.raid && RAID_MODES.includes(S.raid.mode) && Array.isArray(S.raid.log)))

@@ -252,7 +252,7 @@ const HELIS = {
   /* a view object per helicopter in the state */
   sync() {
     const S = GAME.S;
-    for (let k = this.list.length - 1; k >= 0; k--) { const V = this.list[k]; if (!S.helis.some(h => h.id === V.id && h.type === V.type)) { this.free(V); V.g.removeFromParent(); disposeTree(V.g); V.extra.forEach(m => { m.removeFromParent(); if (m.isGroup) disposeTree(m); }); this.list.splice(k, 1); } }
+    for (let k = this.list.length - 1; k >= 0; k--) { const V = this.list[k]; if (!S.helis.some(h => h.id === V.id && h.type === V.type)) { this.free(V); this.unview(V); this.list.splice(k, 1); } }
     for (const h of S.helis) if (!this.list.some(V => V.id === h.id)) {
       const g = buildHeli(h.type, PAINT.heliPaint(h.type)); g.visible = false; scene.add(g);
       const V = { id: h.id, type: h.type, g, ph: 'away', t: 0, rot: 0, pad: null, from: new V3(), to: new V3(), rotors: ['', '2'].map(x => ({ r: g.getObjectByName('rotor' + x), blades: g.getObjectByName('blades' + x), disc: g.getObjectByName('disc' + x) })).filter(o => o.r), disc: g.getObjectByName('disc'), tr: g.getObjectByName('trotor'),
@@ -262,7 +262,9 @@ const HELIS = {
     }
   },
   /* every model made again (a new colour scheme): the views are dropped, sync makes them anew where the state says */
-  repaint() { for (const V of this.list) { V.g.traverse(o => { const k = NAV_MATS.indexOf(o.material); if (k >= 0) NAV_MATS.splice(k, 1); }); V.g.removeFromParent(); disposeTree(V.g); V.extra.forEach(m => { m.removeFromParent(); if (m.isGroup) disposeTree(m); }); } this.list.length = 0; this.busy.clear(); this.want.clear(); },
+  repaint() { for (const V of this.list) this.unview(V); this.list.length = 0; this.busy.clear(); this.want.clear(); },
+  /* a view taken off the scene: its model, its lights (out of NAV_MATS), its container and figures */
+  unview(V) { V.g.traverse(o => { const k = NAV_MATS.indexOf(o.material); if (k >= 0) NAV_MATS.splice(k, 1); }); V.g.removeFromParent(); disposeTree(V.g); V.extra.forEach(m => { m.removeFromParent(); if (m.isGroup) disposeTree(m); }); },
   /* the pad a helicopter calls home: { key, x, y, z, r } or null (its platform is not built, or has no pad) */
   padOf(h) {
     const P = PLATFORMS.find(p => p.i === h.i && p.j === h.j && p.stage == null); if (!P || !P.pads.length) return null;
@@ -285,9 +287,10 @@ const HELIS = {
       switch (V.ph) {
         case 'away':                                                      // not on screen: flying its sortie, or in the hangar
           g.visible = false;
-          if (out && h.t > FLY.lead + FLY.sling + 1) { if (h.c.time - h.t < 1.5 && this.claim(V, pad)) this.place(V, 'spool'); }
+          const sling = out && !!pad && h.c.kind === 'supply' && h.c.ok && V.type !== 'attack';   // a load to set down first: it comes in earlier
+          if (out && h.t > FLY.lead + (sling ? FLY.sling : 0) + 1) { if (h.c.time - h.t < 1.5 && this.claim(V, pad)) this.place(V, 'spool'); }
           else if (out) {
-            const drop = pad && h.c.kind === 'supply' && h.c.ok && V.type !== 'attack' ? this.dropOf(pad) : null;   // a load to set down first: it comes in earlier
+            const drop = sling ? this.dropOf(pad, V) : null;
             if (!drop && h.t > FLY.lead + 1) break;
             if (this.claim(V, pad)) { V.kind = h.c.kind; V.ok = h.c.ok; V.drop = drop; this.far(V, V.from); this.cargoOn(V);
               if (drop) { V.hopT = clamp(Math.hypot(drop.x - pad.x, drop.z - pad.z) / 22, FLY.hop[0], FLY.hop[1]); V.to.set(drop.x, drop.y + FLY.hang + FLY.over, drop.z); V.T = Math.max(4, h.t - FLY.descend - FLY.lower - V.hopT); }
@@ -330,8 +333,9 @@ const HELIS = {
           if (k >= 1) { V.from.copy(g.position); this.go(V, V.drop && V.cargo && V.cargo.userData.slung ? 'lower' : 'descend'); }
           break; }
         case 'lower': {   // over the deck that takes the load: down until the container stands on it, and let go
+          if (!PLATFORMS.some(P => P.i === V.drop.i && P.j === V.drop.j && P.drop && P.stage == null)) { V.drop = null; V.from.copy(g.position); V.to.set(V.pad.x, V.pad.y + FLY.rise, V.pad.z); this.go(V, 'hop'); break; }   // the deck is gone (dismantled meanwhile): home with the load
           const k = smoothstep(0, 1, V.t / FLY.lower); g.position.y = V.from.y - FLY.over * k; g.rotation.z = 0.1 * (1 - k);
-          if (V.t >= FLY.lower) { V.cargo.userData.slung = false; V.cargo.position.set(V.drop.x, V.drop.y, V.drop.z); V.from.copy(g.position); V.to.set(V.pad.x, V.pad.y + FLY.rise, V.pad.z); this.go(V, 'hop'); }
+          if (V.t >= FLY.lower) { V.cargo.userData.slung = false; V.restAt = V.drop.i + ',' + V.drop.j; V.cargo.position.set(V.drop.x, V.drop.y, V.drop.z); V.from.copy(g.position); V.to.set(V.pad.x, V.pad.y + FLY.rise, V.pad.z); this.go(V, 'hop'); }
           break; }
         case 'hop': {     // light again: a moment's hover, then over to its own pad
           const e = smoothstep(0, 1, clamp((V.t - 1.2) / (V.hopT - 1.2), 0, 1)); g.position.lerpVectors(V.from, V.to, e); g.position.y += Math.sin(Math.PI * e) * 5;
@@ -354,11 +358,18 @@ const HELIS = {
   offScreen(p) { _hq.copy(p).project(camera); return Math.abs(_hq.x) > 1.25 || Math.abs(_hq.y) > 1.3; },
   /* a supply run comes home with a container slung under it: set down on the cargo deck (`cargoDeck`: P.drop) of the
      storage platform nearest its pad, or the command platform's without one, before it lands; taken away as it
-     unloads. No cargo deck standing: beside the helicopter, as it touches down. */
-  dropOf(pad) {
+     unloads. One helicopter over a deck at a time (the next takes another deck, or the command platform's). No
+     cargo deck free: beside the helicopter, as it touches down. */
+  dropOf(pad, V) {
     for (const key of ['storage', 'command']) {
       let best = null, bd = 1e9;
-      for (const P of PLATFORMS) if (P.key === key && P.stage == null) { const s = P.drop; if (!s) continue; const x = P.group.position.x + s.x, z = P.group.position.z + s.z, d = Math.hypot(x - pad.x, z - pad.z); if (d < bd) { bd = d; best = { x, y: s.y, z }; } }
+      for (const P of PLATFORMS) if (P.key === key && P.stage == null) {
+        const s = P.drop; if (!s) continue;
+        // one helicopter over a deck at a time; a container still standing there is stacked on (two at most)
+        if (this.list.some(W => W !== V && W.drop && W.drop.i === P.i && W.drop.j === P.j && W.cargo && W.cargo.userData.slung)) continue;
+        const n = this.list.filter(W => W !== V && W.cargo && W.cargo.visible && !W.cargo.userData.slung && W.restAt === P.i + ',' + P.j).length; if (n > 1) continue;
+        const x = P.group.position.x + s.x, z = P.group.position.z + s.z, d = Math.hypot(x - pad.x, z - pad.z); if (d < bd) { bd = d; best = { i: P.i, j: P.j, x, y: s.y + n * 2.6, z }; }
+      }
       if (best) return best;
     }
     return null;

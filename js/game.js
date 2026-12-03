@@ -11,8 +11,9 @@
    and write nothing but the commands of their own clicks into mb.cmd, which the leader carries out. A follower
    takes the lead when the heartbeat is LOCK_STALE ms old (the leader's monitor went away). No storage events are
    relied on: both sides poll on the beat. */
+const STALL = 10000, EV_SAVE = 2;   // ms the game may stand still before the gap counts as time away; s between saves that events ask for
 const SAVE_EVERY = 15, LOCK_BEAT = 1000, LOCK_STALE = 6000, LOCK_KEY = 'mb.lock', CMD_KEY = 'mb.cmd', PROP_KEY = 'mb.prop.';
-const CMDS = ['build', 'upgrade', 'demolish', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'setLook', 'buyLook', 'setRaids', 'setRaidMax', 'raidWave', 'raidAlert'];
+const CMDS = ['build', 'upgrade', 'demolish', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'setLook', 'buyLook', 'setRaids', 'raidWave', 'raidAlert'];
 const GAME = {
   S: null, on: false, saveT: SAVE_EVERY, away: null, recovered: false, events: [], evN: 0,
   store: null, id: '', leader: true, beatAt: 0, seq: 0,
@@ -29,9 +30,7 @@ const GAME = {
     this.seq = SAVE.seq;
     if (this.leader) {
       this.away = r.state ? SIM.resume(this.S, now) : null; // the summary for "while you were away"
-      if (CFG.progression && PROGRESSION[CFG.progression]) SIM.setProgression(this.S, CFG.progression);
-      this.prop('autopilot', CFG.autopilot, 'setPilot'); this.prop('doctrine', CFG.doctrine, 'setDoctrine');
-      this.prop('raids', CFG.raids, 'setRaids'); this.prop('raidlosses', CFG.raidMax, 'setRaidMax');
+      this.applyProps(!r.state);                            // a new game takes every property, whatever was applied before
     }
     for (const c of this.S.cells) { const P = PLATFORMS.find(p => p.i === c.i && p.j === c.j); if (P) P.down = !!c.down; }
     this.on = true; this.sync(); this.save(now, true);
@@ -39,11 +38,17 @@ const GAME = {
   /* a setting that both a WE property and the game's own buttons change: the property is applied when its value
      changes, not at every start (WE sends them all each time), so what was picked in the game stays. The leader's
      business: a follower leaves the key alone. */
-  prop(name, v, fn) {
+  /* the properties a game is run by (the progression always wins over the save; the rest when they change — or all
+     of them, `force`, for a game that has just been made: a first start, a reset) */
+  applyProps(force) {
+    if (CFG.progression && PROGRESSION[CFG.progression]) SIM.setProgression(this.S, CFG.progression);
+    this.prop('autopilot', CFG.autopilot, 'setPilot', force); this.prop('doctrine', CFG.doctrine, 'setDoctrine', force); this.prop('raids', CFG.raids, 'setRaids', force);
+  },
+  prop(name, v, fn, force) {
     if (v == null || !this.S || !this.leader) return;
     if (this.store) {
       let was = null; try { was = this.store.getItem(PROP_KEY + name); } catch (e) { /* unreadable: apply */ }
-      if (was === String(v)) return;
+      if (was === String(v) && !force) return;
       try { this.store.setItem(PROP_KEY + name, String(v)); } catch (e) { /* full: applied all the same */ }
     }
     const r = SIM[fn](this.S, v); if (this.on && r.ok) this.save(Date.now());
@@ -51,14 +56,20 @@ const GAME = {
   step(dt, now) {
     if (!this.on) return;
     if (now - this.beatAt >= LOCK_BEAT || now < this.beatAt) this.beat(now);
+    if (this.leader && now - this.S.lastSeen > STALL) this.back(now);   // the wallpaper stood still (paused, the PC asleep, the tab hidden): time away
     const ev = SIM.tick(this.S, dt); if (this.leader) SIM.seen(this.S, now);
-    if (ev.length) { this.note(ev); this.sync(); this.save(now); }
+    if (ev.length) { this.note(ev); this.sync(); this.dirty = true; }   // written soon, not at every event (a busy base has one every second)
     else if (this.staged()) this.sync();
-    if ((this.saveT -= dt) <= 0) this.save(now);
+    if ((this.saveT -= dt) <= 0 || (this.dirty && this.saveT <= SAVE_EVERY - EV_SAVE)) this.save(now);
+  },
+  /* back after standing still: the gap is credited as time away is at a start, with its summary */
+  back(now) {
+    const a = SIM.resume(this.S, now); this.away = a; this.sync(); this.save(now, true);
+    if (typeof UI !== 'undefined' && UI.on) UI.welcome(a);
   },
   /* events for the view and the radio feed: the last 50 kept, evN counts them all */
   note(ev) { this.events.push(...ev); this.evN += ev.length; if (this.events.length > 50) this.events.splice(0, this.events.length - 50); },
-  save(now, force) { this.saveT = SAVE_EVERY; if (!this.on || !this.leader) return false; const ok = SAVE.write(this.S, now, force); this.seq = SAVE.seq; return ok; },
+  save(now, force) { this.saveT = SAVE_EVERY; this.dirty = false; if (!this.on || !this.leader) return false; const ok = SAVE.write(this.S, now, force); this.seq = SAVE.seq; return ok; },
 
   /* ---- several instances: the leader's lock, the followers' commands ---- */
   lockRead() { try { return JSON.parse(this.store.getItem(LOCK_KEY)); } catch (e) { return null; } },
@@ -75,7 +86,7 @@ const GAME = {
     if (this.leader) {
       if (!was) { this.follow(true); SIM.resume(this.S, now); this.sync(); this.save(now, true); }   // took the lead: from the last save, the gap credited
       let q = null; try { q = JSON.parse(this.store.getItem(CMD_KEY)); this.store.removeItem(CMD_KEY); } catch (e) { q = null; }
-      if (Array.isArray(q)) for (const c of q) if (c && Array.isArray(c.args)) this.cmd(c.fn, ...c.args);
+      if (Array.isArray(q)) for (const c of q) if (c && Array.isArray(c.args)) { if (c.fn === '@reset') this.reset(); else this.cmd(c.fn, ...c.args); }
     } else this.follow();
   },
   /* a follower takes the leader's save when it has moved, and plays the seconds since it was written */
@@ -124,10 +135,15 @@ const GAME = {
   setProgression(name) { return this.cmd('setProgression', name); },
   /* a snapshot or an imported code becomes the game (the leader's business) */
   adopt(state, now) { this.S = state; SIM.seen(state, now); this.sync(); this.save(now, true); },
-  restore(key) { if (!this.leader) return false; const s = SAVE.restore(key, this.S, Date.now()); if (s && SIM.valid(s)) { this.adopt(s, Date.now()); return true; } return false; },
+  restore(key) { if (!this.leader) return false; const s = SAVE.restore(key, this.S, Date.now(), s => SIM.valid(s)); if (s) { this.adopt(s, Date.now()); return true; } return false; },
   importCode(code) { if (!this.leader) return { error: 'follower' }; const r = SAVE.importCode(code, s => SIM.valid(s)); if (r.state) { SAVE.snapshot('m', 'import.' + Date.now(), SAVE.envelope(this.S, Date.now())); this.adopt(r.state, Date.now()); } return r; },
   exportCode() { return SAVE.exportCode(this.S); },
-  reset() { if (!this.leader) return; SAVE.reset(this.S, Date.now()); this.S = SIM.create(Date.now(), (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0); this.sync(); this.save(Date.now(), true); }
+  /* start over: 'done' here, or 'sent' to the instance that leads (a follower owns no game to reset) */
+  reset() {
+    if (!this.leader) { this.post('@reset', []); return 'sent'; }
+    SAVE.reset(this.S, Date.now()); this.S = SIM.create(Date.now(), (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0);
+    this.applyProps(true); this.sync(); this.save(Date.now(), true); return 'done';
+  }
 };
 // save on the way out too (closing / reloading the tab, WE unloading or hiding the wallpaper)
 addEventListener('pagehide', () => GAME.leave(Date.now()));

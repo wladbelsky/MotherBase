@@ -47,7 +47,9 @@ const SAVE = {
     const key = this.P + 'snap.' + kind + '.' + id.padStart(8, '0');
     if (!replace && this.store.getItem(key)) return;
     this.put(key, env);
-    const all = this.keys('snap.' + kind + '.'); while (all.length > this.KEEP[kind]) this.store.removeItem(all.shift());
+    // the oldest go, by the time they were taken (not by name: 'import.…' sorts before 'reset.…'); never the one just written
+    const all = this.keys('snap.' + kind + '.').map(k => { let at = 0; try { at = JSON.parse(this.store.getItem(k)).at || 0; } catch (e) { /* unreadable: the first to go */ } return { k, at }; }).sort((a, b) => a.at - b.at || (a.k < b.k ? -1 : 1));
+    while (all.length > this.KEEP[kind]) this.store.removeItem(all.splice(all[0].k === key ? 1 : 0, 1)[0].k);
   },
   /* every snapshot, newest first: { key, kind, at, state } (for the Save tab) */
   snapshots() {
@@ -89,11 +91,13 @@ const SAVE = {
     for (const s of 'ab') { try { const raw = this.store.getItem(this.P + s); if (raw) this.store.setItem(this.P + 'corrupt.' + now + '.' + s, raw); } catch (e) { /* storage full: they stay where they are */ } }
     const all = this.keys('corrupt.'); while (all.length > this.KEEP.corrupt * 2) this.store.removeItem(all.shift());
   },
-  /* bring a snapshot back: the present state is snapshotted first, then the snapshot becomes the save */
-  restore(key, current, now) {
+  /* bring a snapshot back: the present state is snapshotted first, then the snapshot becomes the save (null, and
+     nothing touched, when the snapshot is missing, will not migrate or is not `valid`) */
+  restore(key, current, now, valid) {
     const e = this.read(key); if (!e) return null;
+    const state = this.migrated(e.state); if (!state || (valid && !valid(state))) return null;   // one that cannot run changes nothing
     if (current) this.snapshot('m', 'restore.' + now, this.envelope(current, now));
-    const state = this.migrated(e.state); this.write(state, now, true); return state;
+    this.write(state, now, true); return state;
   },
   /* start over: the present state is kept as a snapshot, the slots go */
   reset(current, now) {

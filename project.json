@@ -290,15 +290,6 @@
 					}
 				]
 			},
-			"raidlosses": {
-				"order": 11,
-				"text": "Losses a day at most",
-				"type": "slider",
-				"value": 2,
-				"min": 0,
-				"max": 5,
-				"step": 1
-			},
 			"audiosensitivity": {
 				"order": 12,
 				"text": "Audio sensitivity (%)",

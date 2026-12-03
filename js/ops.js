@@ -79,7 +79,7 @@ function contractName(c) { const v = c.var && VARIANTS[c.var]; return v ? v.name
 const HELI_COST = { light: { money: 1200, mat: 30 }, medium: { money: 3000, mat: 60 }, heavy: { money: 12000, mat: 200 }, attack: { money: 16000, mat: 250 } };
 const HELI_LVL = { light: 1, medium: 1, heavy: 2, attack: 3 }, HELI_PREP = 60, SELL_BACK = 0.5;
 const UNLOAD = 20, SERVICE = 30, REPAIR = 240, OPS_BEAT = 5, BOARD_LIFE = [600, 1500];
-const PRIOS = ['balanced', 'money', 'mat', 'people'];
+const PRIOS = ['balanced', 'money', 'mat', 'people'], HELI_STATES = ['ready', 'out', 'unload', 'service', 'repair'];
 
 Object.assign(SIM, {
   opsInit(S) {
@@ -116,7 +116,7 @@ Object.assign(SIM, {
     const r = this.canSellHeli(S, id); if (!r.ok) return r;
     const cost = this.heliCost(S, r.heli.type);
     S.helis.splice(S.helis.indexOf(r.heli), 1); S.res.money += r.money;
-    S.stats.spent = Math.max(0, S.stats.spent - cost.money - cost.mat * PRICE.mat);   // it no longer counts in the base's worth
+    S.stats.spent = Math.max(0, S.stats.spent - (r.heli.w != null ? r.heli.w : this.worthOf(cost)));   // out of the base's worth goes what it put in
     if (ev) ev.push({ type: 'sold', id, heli: r.heli.type, money: r.money });
     return { ok: true, money: r.money };
   },
@@ -125,7 +125,7 @@ Object.assign(SIM, {
     const r = this.canBuyHeli(S, i, j, type); if (!r.ok) return r;
     this.pay(S, r.cost);
     const used = this.based(S, this.at(S, i, j)).map(h => h.slot); let slot = 0; while (used.includes(slot)) slot++;
-    const h = { id: S.ops.nextId++, type, i, j, slot, st: 'service', t: Math.ceil(HELI_PREP * this.prog(S).time), c: null, crew: [] };
+    const h = { id: S.ops.nextId++, type, i, j, slot, st: 'service', t: Math.ceil(HELI_PREP * this.prog(S).time), c: null, crew: [], w: this.worthOf(r.cost) };
     S.helis.push(h); if (ev) ev.push({ type: 'bought', id: h.id, heli: type, i, j });
     return Object.assign(r, { id: h.id });
   },
@@ -172,7 +172,7 @@ Object.assign(SIM, {
   sortie(S, h, c) {
     const T = HELI[h.type], p = this.prog(S), reward = {};
     for (const k in c.reward) reward[k] = k === 'intel' || c.kind === 'special' ? c.reward[k] : Math.max(1, Math.round(c.reward[k] * (k === 'people' ? T.people : T.load) * (c.kind === 'combat' ? this.deptMul(S, 'sec') : 1)));
-    return { time: Math.ceil(c.min * 60 / T.speed * p.time / this.deptMul(S, 'avi') * (S.raid && S.raid.alert ? RAID_RUSH : 1)), fuel: Math.ceil(c.fuel * T.fuel * p.cost), reward, chance: Math.min(0.99, c.chance + this.best(S, 'guard', 0) * 0.01 + (this.deptMul(S, 'int') - 1)) };
+    return { time: Math.ceil(c.min * 60 / T.speed * p.time / this.deptMul(S, 'avi') * (this.raidRush(S) ? RAID_RUSH : 1)), fuel: Math.ceil(c.fuel * T.fuel * p.cost), reward, chance: Math.min(0.99, c.chance + this.best(S, 'guard', 0) * 0.01 + (this.deptMul(S, 'int') - 1)) };
   },
   canDispatch(S, hid, cid) {
     const h = S.helis.find(h => h.id === hid), c = S.board.find(c => c.id === cid);
@@ -190,7 +190,7 @@ Object.assign(SIM, {
     S.res.fuel -= s.fuel; S.board.splice(S.board.indexOf(r.contract), 1);
     h.crew = S.staff ? this.crewFor(S, h) : []; h.st = 'out'; h.t = s.time; h.c = { kind: r.contract.kind, time: s.time, reward: s.reward, ok: this.random(S) < s.chance }; if (r.contract.var) h.c.var = r.contract.var;
     if (h.c.kind === 'special') this.sagaOut(S, s.time);
-    if (S.raid && S.raid.alert) { h.c.rush = true; this.raidFlak(S, h, ev); }   // out through the raid: quicker, and it may be hit (js/threat.js)
+    if (this.raidRush(S)) { h.c.rush = true; this.raidFlak(S, h, ev); }   // out through the raid: quicker, and it may be hit (js/threat.js)
     this.fillBoard(S);
     if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, var: h.c.var, crew: h.crew });
     return r;
@@ -238,12 +238,15 @@ Object.assign(SIM, {
       + (r.people || 0) * 90 * (P === 'people' ? 3 : 1) + (r.intel || 0) * 150;
     return v * s.chance / (s.time / 60 + 1);
   },
-  /* every ready helicopter takes the best contract it can fly and fuel; a tenth of the fuel stays for a manual sortie */
+  /* every ready helicopter takes the best contract it can fly and fuel. A special contract on the board is saved
+     up for: nothing else is flown on the fuel it needs (unless the stock could never hold that much) */
   autoDispatch(S, ev) {
+    const sp = S.board.find(c => c.kind === 'special'); let hold = 0;
+    if (sp) { let f = Infinity; for (const h of S.helis) if (this.fits(h, sp)) f = Math.min(f, this.sortie(S, h, sp).fuel); if (f <= this.cap(S).fuel * Math.min(1, S.sell.fuel)) hold = f; }
     for (const h of S.helis) {
       if (h.st !== 'ready') continue;
       let best = null, bs = 0;
-      for (const c of S.board) { if (!this.fits(h, c)) continue; const s = this.sortie(S, h, c); if (s.fuel > S.res.fuel) continue; const v = this.score(S, h, c); if (v > bs) { bs = v; best = c; } }
+      for (const c of S.board) { if (!this.fits(h, c)) continue; const s = this.sortie(S, h, c); if (s.fuel > S.res.fuel || (c.kind !== 'special' && S.res.fuel - s.fuel < hold)) continue; const v = this.score(S, h, c); if (v > bs) { bs = v; best = c; } }
       if (best) this.dispatch(S, h.id, best.id, ev);
     }
   },

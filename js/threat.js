@@ -5,20 +5,23 @@
    out: it gives nothing until repaired), a helicopter's `hit` (damaged on its pad: in 'repair').
    A wave (raidWave, once per wave, when it starts): held off with the chance repelChance — the defences against the
    threat, which grows with the base's worth — and then it pays salvage, more on a streak; or it gets through, and
-   in the mode 'losses' something is lost **if the day's budget allows**: at most S.raid.max losses in any 24 h of
+   in the mode 'losses' something is lost **if the day's budget allows**: at most so many losses (the progression's `raids`: 1–4) in any 24 h of
    real time, worth at most RAID_SHARE of the base together. Past the budget, and in the mode 'cosmetic', a breach
    harms nothing. The command platform is never hit; levels and platforms are never lost; nothing here can make
    money negative. Its own random stream (S.raid.rng). */
-const RAID_MODES = ['off', 'cosmetic', 'losses'], RAID_DAY = 86400000, RAID_SHARE = 0.05, RAID_MAX = 5;
+const RAID_MODES = ['off', 'cosmetic', 'losses'], RAID_DAY = 86400000, RAID_SHARE = 0.05;
 const REPAIR_K = { money: 0.15, mat: 0.1, time: 0.25 };   // a repair against what the module's levels cost
 const RAID_RUSH = 0.75, RAID_FLAK = 0.3;   // a sortie sent out under a raid takes this share of its time; the chance a helicopter crossing a raid is hit, with no defences at all
 const HELI_PRICE = { light: 300, medium: 600, heavy: 1500, attack: 1200 }, HELI_DOWN = 6;   // a hit helicopter: this to mend, HELI_DOWN × the usual repair time
 
 Object.assign(SIM, {
-  raidInit(S) { S.raid = { mode: 'losses', max: 2, rng: ((S.created ^ 0x27d4eb2f) >>> 0) || 1, log: [], waves: 0, repelled: 0, streak: 0, alert: false }; },
+  raidInit(S) { S.raid = { mode: 'losses', rng: ((S.created ^ 0x27d4eb2f) >>> 0) || 1, log: [], waves: 0, repelled: 0, streak: 0, alert: false }; },
   rrand(S) { let s = S.raid.rng = (S.raid.rng + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; },
   setRaids(S, mode) { if (!RAID_MODES.includes(mode)) return { ok: false, why: 'unknown' }; S.raid.mode = mode; if (mode === 'off') S.raid.alert = false; return { ok: true }; },
-  setRaidMax(S, n) { n = Math.round(+n); if (!(n >= 0 && n <= RAID_MAX)) return { ok: false, why: 'unknown' }; S.raid.max = n; return { ok: true }; },
+  /* the losses a day: the progression's (the user, 2026-12-03: no setting of its own) */
+  raidMax(S) { return this.prog(S).raids; },
+  /* flights go out quicker under a raid — where there is something to lose (the mode 'losses'), and the risk with it */
+  raidRush(S) { return !!S.raid && S.raid.alert && S.raid.mode === 'losses'; },
   /* the sirens: while they sound nothing new takes off (set by the view for the length of a wave; never kept over a restart) */
   raidAlert(S, on) { S.raid.alert = !!on && S.raid.mode !== 'off'; return { ok: true }; },
   /* how strong they come, and what stands against them */
@@ -34,7 +37,7 @@ Object.assign(SIM, {
      (a clock set back leaves them in: fewer losses, never more) */
   raidBudget(S, now) {
     const R = S.raid; R.log = R.log.filter(e => now - e.t < RAID_DAY);
-    return { left: Math.max(0, R.max - R.log.length), value: Math.max(0, this.worth(S) * RAID_SHARE - R.log.reduce((s, e) => s + e.v, 0)) };
+    return { left: Math.max(0, this.raidMax(S) - R.log.length), value: Math.max(0, this.worth(S) * RAID_SHARE - R.log.reduce((s, e) => s + e.v, 0)) };
   },
   /* a wave begins: decide it. { ok, repelled, n (how many come), salvage | loss } — loss: { type: 'module', i, j,
      key } | { type: 'heli', id, heli } | null (a breach that harmed nothing) */

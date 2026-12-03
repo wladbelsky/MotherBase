@@ -20,7 +20,6 @@ if (QS.has('weather')) CFG.weather = QS.get('weather');
 if (QS.has('prog')) CFG.progression = QS.get('prog');
 if (QS.has('auto')) CFG.autopilot = QS.get('auto');
 if (QS.has('raids')) CFG.raids = QS.get('raids');
-if (QS.has('raidmax')) CFG.raidMax = parseInt(QS.get('raidmax'), 10);
 if (QS.has('doctrine')) CFG.doctrine = QS.get('doctrine');
 if (QS.has('wint')) CFG.weatherInt = parseFloat(QS.get('wint'));
 if (QS.has('bloom')) CFG.bloom = QS.get('bloom') !== '0';
@@ -49,7 +48,6 @@ window.wallpaperPropertyListener = {
     if (has('autopilot')) { CFG.autopilot = p.autopilot.value; if (GAME.on) GAME.prop('autopilot', CFG.autopilot, 'setPilot'); }
     if (has('doctrine')) { CFG.doctrine = p.doctrine.value; if (GAME.on) GAME.prop('doctrine', CFG.doctrine, 'setDoctrine'); }
     if (has('raids')) { CFG.raids = p.raids.value; if (GAME.on) GAME.prop('raids', CFG.raids, 'setRaids'); }
-    if (has('raidlosses')) { CFG.raidMax = p.raidlosses.value; if (GAME.on) GAME.prop('raidlosses', CFG.raidMax, 'setRaidMax'); }
     if (has('audiosensitivity')) CFG.sens = p.audiosensitivity.value;
     if (has('interface')) { CFG.hud = p.interface.value; applyHud(); }
     if (has('resetprogress')) resetProp(p.resetprogress.value);
@@ -162,9 +160,9 @@ function linkBase() {
   BOUNDS.span = Math.hypot((x1 - x0) * GRID + 40, (z1 - z0) * GRID + 40) / Math.SQRT2;
   BOUNDS.viewH = Math.max(125, 66 + BOUNDS.span * 0.96);
   viewPlace();
-  const c = PLATFORMS[0].group.position;
+  const cmd = PLATFORMS.find(p => p.key === 'command') || PLATFORMS[0], c = cmd.group.position;   // the command platform, wherever it is in the list (it is built again when it is raised)
   [[-18, 16, 18, 4, 6], [20, 20, 6, 4, -6]].forEach(([x, y, z, tx, tz], k) => { floods[k].position.set(c.x + x, MAIN_Y + y, c.z + z); floods[k].target.position.set(c.x + tx, MAIN_Y, c.z + tz); });
-  const f = PLATFORMS.map(p => p.flares[0]).find(Boolean); flareLight.visible = true; flareLight.userData.on = !!f; if (f) flareLight.position.copy(f.p);
+  const f = cmd.flares[0] || PLATFORMS.map(p => p.flares[0]).find(Boolean); flareLight.visible = true; flareLight.userData.on = !!f; if (f) flareLight.position.copy(f.p);
   if (ready) updateCamera();
 }
 /* the base at start-up. 'start': the game's first platform; test layouts (?base=): 'demo' every module on a grid at

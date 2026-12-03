@@ -56,6 +56,26 @@ Commits and pushes only when asked. Update the status here when a stage is finis
     dropped** (the user, 2026-12-03: not needed now that a base goes to 80 platforms and the view moves). Stage 11
     is done.
 
+**The first code review** (2026-12-03, the whole code; `tests/review.spec.js` and the `review:` tests in
+`tests/sim.spec.js` hold each finding, every one of them failing before its fix):
+- time the wallpaper stood still (WE paused, the PC asleep, a hidden tab) is credited as time away: `GAME.step` sees
+  `now − lastSeen` over `STALL` 10 s and calls `GAME.back` (`SIM.resume`, the summary);
+- a game just made (a first start, a reset) takes every WE property (`GAME.applyProps(true)`), whatever `mb.prop.*`
+  remembers; RESET on a follower is sent to the leader (`@reset` in `mb.cmd`) and says so;
+- **clicks are taken on the container** (`UI.press`: the same `data-*` under the pointer at mouse down and at mouse
+  up), because the bar is drawn again four times a second and a card whenever its text changes — an element pressed
+  may be gone before the button comes up. **A new clickable thing in the bar or a card is an element with `data-act`
+  / `data-res`, never an `onclick` of its own**;
+- snapshots are pruned by the time they were taken, never the one just written; `SAVE.restore` takes `valid` and
+  touches nothing for a snapshot that cannot run; `SIM.valid` looks into the helicopters and the board;
+- the save is written `EV_SAVE` 2 s after an event at the soonest, not at each;
+- one helicopter over a cargo deck at a time (`HELIS.dropOf(pad, V)`: the next takes another deck; a container
+  still standing is stacked on, two at most); a deck dismantled meanwhile: home with the load;
+- a platform and a helicopter carry `w` — what they added to the base's worth — and that is what leaves with them;
+- the dispatcher holds back the fuel a special contract on the board needs; the audio sensitivity also scales the
+  level that arms the base; the deck floodlights look for the command platform, not `PLATFORMS[0]`; a view taken
+  off (`HELIS.unview`) takes its lights out of `NAV_MATS`.
+
 **After the plan — what is still open** (none of it is a stage; do it when the user asks):
 - the Save card (snapshots listed and restored, export / import): waits for the user's run of the stage 1 spike in
   Wallpaper Engine (clipboard, text property length), after which `js/spike.js` goes;
@@ -218,7 +238,8 @@ scheme). A prestige / "new field" loop is not in the first version; the save sch
 - **Losses**: a module is knocked out (not removed: it smokes and does nothing until repaired for 10–25 % of its
   price), a helicopter shot down (replaced for money and time), wounded to the medbay. The command module cannot be
   hit. Levels and platform bases are never lost.
-- **Daily loss budget**: at most N loss events in a rolling 24 h of real time (property 0–5, default 2) and at most
+- **Daily loss budget**: at most N loss events in a rolling 24 h of real time (**the progression's `raids`: relaxed 1,
+  standard 2, long 3, marathon 4 — the user, 2026-12-03: no setting of its own, no mention on the card**) and at most
   ~5 % of the base's worth. Budget spent → raids go on, the damage is cosmetic (sparks, soot, mends itself). The
   counter lives in the save, on real time.
 - **Reward**: every wave repelled gives salvage (money / materials), a run without losses a bonus. With a fair defence
@@ -593,7 +614,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   Held: salvage (money and materials, +10 % a wave on a streak, to +100 %). Through, in the mode `losses`: a module
   knocked out (`cell.down`: it gives nothing — `SIM.on(c)` — and one or two of its department are hurt) or a
   helicopter hit on its pad (`hit`: paid for with what money there is, `HELI_DOWN` × the usual repair).
-- **The day's budget** (`raidBudget`): at most `S.raid.max` losses (0–5, default 2) in any 24 h of **real** time
+- **The day's budget** (`raidBudget`): at most `SIM.raidMax(S)` losses (`PROGRESSION[…].raids`: 1 / 2 / 3 / 4) in any 24 h of **real** time
   (`S.raid.log`), together worth at most `RAID_SHARE` 5 % of the base (a loss dearer than what is left of that is
   not taken). Past it, and in the mode `cosmetic`, a breach harms nothing. The command platform is never hit;
   levels and platforms are never lost; money never goes negative. A clock set back does not bring the budget back.
@@ -603,7 +624,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   the REPAIR button on the module's card.
 - **The sirens** (`S.raid.alert`, set by the view for the length of a wave, cleared by `resume`). Nothing stops for
   them (the design said building and flights wait; with music on all day that would stop the game). Instead (the
-  user, 2026-12-02): **a sortie sent out under a raid takes `RAID_RUSH` 75 % of its time, and a helicopter leaving
+  user, 2026-12-02): **in the mode `losses` (`SIM.raidRush`: only where there is something to lose — the user,
+  2026-12-03) a sortie sent out under a raid takes `RAID_RUSH` 75 % of its time, and a helicopter leaving
   or coming home through one may be hit** (`raidFlak`: `RAID_FLAK` 30 % with no defences, less with them) — the
   sortie fails, it lands damaged (`hit`), its crew is hurt. Only in the mode `losses` and only within the same daily
   budget as every other loss. The attack helicopter takes no contract during a raid: it defends.
@@ -622,9 +644,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   does not smoke). Music stopping mid-wave: they turn away, the loss is shown at once.
 - Everything is pooled: 6 boats, 4 drones, 2 helicopters built in `RAID.init`, tracers and sprites from their
   pools; a wave makes no geometry (tested).
-- Settings: the command platform's card (RAIDS: mode, losses a day; it shows how often the base holds, and the
-  day's count), the WE properties `raids`, `raidlosses`, `audiosensitivity` (applied when changed, as the
-  autopilot's), `?raids=`, `?raidmax=`, `?demo=124`.
+- Settings: the command platform's card (RAIDS: the mode; it shows how often the base holds; with losses on it
+  says flights go out quicker), the WE properties `raids`, `audiosensitivity` (applied when changed, as the
+  autopilot's), `?raids=`, `?demo=124`.
 - Left out for now: the tempo speeding the sea.
 
 ### Time away, the autopilot, several monitors (stage 7)
@@ -726,7 +748,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 ## Running & testing
 - Browser preview: `python -m http.server 8769` in this folder → `http://localhost:8769/` (and `/showroom.html`). URL
   parameters: `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit` / `drift`, `?camspeed=3`, `?waves=150`, `?weather=storm` / `?wint=150`, `?bloom=0`,
-  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?prog=long`, `?auto=full` / `?doctrine=economy`, `?raids=cosmetic` / `?raidmax=3`, `?demo=124` (a synthetic beat: music), `?base=` / `?lvl=` (above), `?spike` (the save-code overlay).
+  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?prog=long`, `?auto=full` / `?doctrine=economy`, `?raids=cosmetic`, `?demo=124` (a synthetic beat: music), `?base=` / `?lvl=` (above), `?spike` (the save-code overlay).
 - WE: "Open from File" → `project.json`.
 - Tests: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]` (Playwright in Docker, no
   local Node; `$env:SEED = N`). The harness (`tests/support/harness.js`): seeded `Math.random`, fixed date, no
@@ -737,7 +759,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=34`.
+  (WE's CEF caches aggressively). Current: `v=35`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

@@ -4,7 +4,7 @@ const { test, expect } = require('./support/harness');
 test.setTimeout(15 * 60 * 1000);
 
 test('forty minutes of everything at once leave no more geometry, textures, objects, lights or DOM than ten', async ({ wp }) => {
-  await wp.boot({ query: '?demo=124&weather=auto&raids=losses&raidmax=5&auto=assist' });
+  await wp.boot({ query: '?demo=124&weather=auto&raids=losses&auto=assist' });
   await wp.run(() => {
     const S = GAME.S; S.res.money = 4e5; S.res.mat = 900; S.res.fuel = 600;
     S.cells.push({ i: 1, j: 0, key: 'storage', lvl: 2, job: null }, { i: 0, j: 1, key: 'dock', lvl: 2, job: null }, { i: -1, j: 0, key: 'helipad', lvl: 3, job: null }, { i: 0, j: -1, key: 'defence', lvl: 2, job: null },

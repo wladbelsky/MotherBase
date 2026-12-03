@@ -32,8 +32,7 @@ const CFG = {
   waves: 100,         // wave height, %
   weather: 'auto',    // 'off' | 'auto' | 'clear' | 'overcast' | 'rain' | 'fog' | 'storm' (js/weather.js)
   weatherInt: 100,    // weather strength, % — scales every weather parameter away from the stock look
-  raids: null,        // 'off' | 'cosmetic' | 'losses' from a WE property / ?raids= ; raidMax: losses a day (0–5) from 'raidlosses' / ?raidmax=
-  raidMax: null,
+  raids: null,        // 'off' | 'cosmetic' | 'losses' from a WE property / ?raids=
   sens: 100,          // audio sensitivity, %
   autopilot: null,    // 'off' | 'assist' | 'full' from a WE property / ?auto= (null: what the save holds); doctrine likewise
   doctrine: null,

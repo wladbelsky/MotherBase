@@ -156,6 +156,7 @@ test('cards scrap', async ({ wp }) => {
   await wp.sim(1); fs.mkdirSync('test-results', { recursive: true });
   await wp.run(() => UI.open({ type: 'ops' }, 0, 0)); await wp.snap('test-results/card-contracts.jpg');
   await wp.run(() => UI.open({ type: 'platform', i: 0, j: 1 }, 500, 200)); await wp.page.click('#card [data-act="scrap"]'); await wp.snap('test-results/card-dismantle.jpg');
+  await wp.run(() => UI.open({ type: 'platform', i: 0, j: 0 }, 500, 120)); await wp.snap('test-results/card-command.jpg');
 });
 
 // a supply run's container: over the deck that takes it, set down, the hop home, landed

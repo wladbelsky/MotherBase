@@ -51,7 +51,7 @@ const RAID = {
   start() {
     const r = GAME.cmd('raidWave', Date.now()); if (!r.ok) return;
     GAME.cmd('raidAlert', true);
-    RADIO.say(`Raid alert — ${r.n} contacts inbound. Flights go out hot.`);
+    RADIO.say(`Raid alert — ${r.n} contacts inbound.` + (GAME.S.raid.mode === 'losses' ? ' Flights go out hot.' : ''));
     this.plan = r; this.pend = r.loss || null; if (this.pend) GAME.sync();   // veiled until it is seen to land
     this.phase = 'wave'; this.t = 0; this.fired = false; this.tB = rand(16, 26); this.stats.waves++;
     const near = PLATFORMS.filter(P => P.stage == null).sort((a, b) => a.group.position.distanceToSquared(CAM_TGT) - b.group.position.distanceToSquared(CAM_TGT)).slice(0, 4);

@@ -34,7 +34,8 @@ const AUD = {
       b.prev = e; tot += e;
     }
     this.prev.set(raw); this.level = tot / 3;
-    if (this.level > AUD_ON) { if (this.since < 0 || !this.active) this.since = this.t; this.heard = this.t; }
+    // the sensitivity also sets how loud a sound must be to count at all (to arm the base), not only what is a beat
+    if (this.level > AUD_ON / sens) { if (this.since < 0 || !this.active) this.since = this.t; this.heard = this.t; }
     else if (!this.active) this.since = -1;
   },
   beat(band, k) { if (band === 'low') this.pulse = Math.min(1, 0.5 + 0.25 * k); for (const f of this.listeners) f(band, k); },

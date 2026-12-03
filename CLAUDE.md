@@ -135,7 +135,8 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   (`CFG.we`), nor under automation without `?app`. `manifest.webmanifest` (relative `start_url` / `scope`: it
   lives under `/MotherBase/`), `icons/` (drawn by a script: the splash's diamond), `sw.js` (the network first, so
   `?v=N` works as ever; a copy kept for no connection). `APP.ask` is Chromium's install question: the SETTINGS
-  card's INSTALL AS AN APP row. `index.html` has a viewport meta now, so a phone really gets the narrow layout.
+  card's INSTALL AS AN APP row. `index.html` has a viewport meta now, so a phone really gets the narrow layout; with `viewport-fit=cover`
+  the scene runs under the status bar and the camera cutout, and `#hud` keeps inside the safe area (`env(safe-area-inset-*)`).
 - **A narrow screen** (`@media (max-width: 760px)` in `style.css`, `narrow` in `UI.place`): the bar wraps, the
   view buttons sit a row above the main ones, cards keep inside the screen.
 - **The arrow buttons glide**: `viewStep` adds to `VIEW_GO`, `viewEase` eases it off each step.
@@ -836,7 +837,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=50`.
+  (WE's CEF caches aggressively). Current: `v=51`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input (WE passes neither).

@@ -372,17 +372,21 @@ test('the legs wear the base camouflage, not the helicopters, when both are Yard
 
 test('routes: every way out and home keeps over the sea and its speed, lands on time; under a gangway on `bridges`; the Chinook and a damaged one keep to the easy ones', async ({ wp }) => {
   await wp.boot({ query: '?base=demo&lvl=1' });
-  const r = await wp.run(() => { const out = {}, H = new V3(-GRID + 6, MAIN_Y + 20, 4), V = { id: 3, type: 'medium', g: new THREE.Group(), pad: null }, p = new V3(), q = new V3();
-    for (const kind in ROUTES) { HELIS.path(V, kind, H); const Tc = FLY.depart, T = V.Tm + Tc; let minY = 1e9, maxV = 0, under = false, hit = 0;
+  const r = await wp.run(() => { const out = {}, H = new V3(-GRID + 6, MAIN_Y + 14, 4), V = { id: 3, type: 'medium', g: new THREE.Group(), pad: null }, p = new V3(), q = new V3();   // the hover over a pad on the main deck: the lowest there is
+    for (const kind in ROUTES) { V.td = 0; HELIS.path(V, kind, H); const Tc = FLY.depart, T = V.Tm + Tc; let minY = 1e9, maxV = 0, under = false, hit = 0;
       for (let t = 0; t <= T; t += 0.1) { HELIS.at(V, HELIS.dOut(V, t, Tc), p); if (t > 0) maxV = Math.max(maxV, p.distanceTo(q) / 0.1); q.copy(p); minY = Math.min(minY, p.y);
         for (const P of PLATFORMS) { const o = P.group.position; if (Math.abs(p.x - o.x) < DECK_HALF + 6 && Math.abs(p.z - o.z) < DECK_HALF + 6 && p.y < MAIN_Y + 12) hit++; }
         for (const b of BRIDGES) { const z = Math.abs(b.rotation.y) > 0.1, mx = b.position.x + (z ? 0 : GRID / 2), mz = b.position.z + (z ? GRID / 2 : 0); if (Math.hypot(p.x - mx, p.z - mz) < 5 && p.y < MAIN_Y - 6) under = true; } }
+      let near = 0, wide = 0; for (let d = 0; d < V.Lm; d += 1) { HELIS.at(V, d, p); wide = Math.max(wide, Math.hypot(p.x - H.x, p.z - H.z)); for (const P of PLATFORMS) { const o = P.group.position; if (Math.abs(o.x + GRID) < 1 && Math.abs(o.z) < 1) continue; if (Math.abs(p.x - o.x) < DECK_HALF + 4 && Math.abs(p.z - o.z) < DECK_HALF + 4 && p.y < MAIN_Y + ORBIT_Y) near++; } }   // near: metres of the manoeuvre low over another platform's deck (its cranes, its derrick)
       let turn = 0, a0 = null; for (let d = 1; d < V.L; d += 1) { HELIS.at(V, d - 1, q); HELIS.at(V, d, p); const dx = p.x - q.x, dz = p.z - q.z; if (Math.hypot(dx, dz) < 0.3) continue; const a = Math.atan2(dz, dx); if (a0 != null && Math.abs(angleWrap(a - a0)) > turn) { turn = Math.abs(angleWrap(a - a0)); V.td = d; } a0 = a; }
-      HELIS.at(V, HELIS.dOut(V, T, Tc), p); out[kind] = { turnAt: V.td + ' of ' + Math.round(V.Lm) + ' / ' + Math.round(V.L), turn: +turn.toFixed(3), route: V.route, Tm: +V.Tm.toFixed(1), minY: +minY.toFixed(1), maxV: Math.round(maxV), under, hit, end: +(p.distanceTo(V.pts[V.np - 1])).toFixed(2), start: +V.pts[0].distanceTo(H).toFixed(2) }; }
+      HELIS.at(V, HELIS.dOut(V, T, Tc), p); out[kind] = { near, wide: Math.round(wide), turnAt: V.td + ' of ' + Math.round(V.Lm) + ' / ' + Math.round(V.L), turn: +turn.toFixed(3), route: V.route, Tm: +V.Tm.toFixed(1), minY: +minY.toFixed(1), maxV: Math.round(maxV), under, hit, end: +(p.distanceTo(V.pts[V.np - 1])).toFixed(2), start: +V.pts[0].distanceTo(H).toFixed(2) }; }
     HELIS.force = 'bridges'; const picks = { heavy: HELIS.pickRoute({ type: 'heavy' }, false), light: HELIS.pickRoute({ type: 'light' }, false), hurt: HELIS.pickRoute({ type: 'light' }, true) }; HELIS.force = 'orbit'; picks.heavyOrbit = HELIS.pickRoute({ type: 'heavy' }, false); HELIS.force = null;
     const seen = new Set(), heavy = new Set(); for (let k = 0; k < 300; k++) { seen.add(HELIS.pickRoute({ type: 'light' }, false)); heavy.add(HELIS.pickRoute({ type: 'heavy' }, false)); }
-    return { out, picks, seen: [...seen].sort(), heavy: [...heavy].sort() }; });
+    return { out, picks, seen: [...seen].sort(), heavy: [...heavy].sort(), T: Object.fromEntries(Object.keys(ROUTES).map(k => [k, HELIS.routeT(k)])) }; });
+  const ROUTE_T = r.T;
   for (const k in r.out) { const o = r.out[k]; expect(o.minY, k + ' over the sea: ' + JSON.stringify(o)).toBeGreaterThan(9); expect(o.end, k + ' ends beyond the frame').toBeLessThan(0.5); expect(o.start).toBeLessThan(0.01); expect(o.hit, k + ' through no platform').toBe(0); expect(o.maxV, k).toBeLessThan(160); expect(o.turn, k + ' turns smoothly, no corners (rad a metre): ' + JSON.stringify(o)).toBeLessThan(0.15); }
+  expect(r.out.bridges.near, 'the turn into the lane keeps over open water: ' + JSON.stringify(r.out.bridges)).toBe(0); expect(r.out.spiral.near).toBe(0); expect(r.out.spiral.wide, 'the spiral keeps by its pad').toBeLessThan(18);
+  for (const k in r.out) expect(r.out[k].Tm, k + ': a homecoming has the time for it').toBeLessThan(ROUTE_T[k] + 8);
   expect(r.out.direct.Tm).toBe(0); expect(r.out.orbit.Tm).toBeGreaterThan(8); expect(r.out.bridges.route).toBe('bridges'); expect(r.out.bridges.under, 'under a gangway').toBe(true); expect(r.out.skim.minY).toBeLessThan(14); expect(r.out.orbit.under).toBe(false);
   expect(r.picks).toEqual({ heavy: 'direct', light: 'bridges', hurt: 'direct', heavyOrbit: 'orbit' }); expect(r.seen).toEqual(['bridges', 'direct', 'orbit', 'skim', 'slalom', 'spiral']); expect(r.heavy).toEqual(['direct', 'orbit', 'skim']);
 });
@@ -551,4 +555,11 @@ test('in a browser a card never lies on the bottom buttons: the build list and t
       return { type: UI.card && UI.card.type, bottom: Math.round(r.bottom), over: Math.round(Math.min(...tops)), top: Math.round(r.top), bar: Math.round(document.getElementById('bar').getBoundingClientRect().bottom), scrolls: e.scrollHeight > e.clientHeight + 20 }; }, card);
     expect(a.bottom, JSON.stringify(a)).toBeLessThanOrEqual(a.over); expect(a.top, JSON.stringify(a)).toBeGreaterThanOrEqual(a.bar); if (card.type === 'platform') expect(a.scrolls, JSON.stringify(a)).toBe(true);
   }
+});
+
+test('review 5: a card open when the window changes (a phone turned) takes its height and place again, though its text is the same', async ({ wp, page }) => {
+  await wp.boot({ we: false }); await page.setViewportSize({ width: 390, height: 844 }); await wp.run(() => { resize(); UI.refresh(); UI.open({ type: 'site', i: 1, j: 0 }, 200, 400); });
+  await page.setViewportSize({ width: 844, height: 390 });
+  const a = await wp.run(() => { resize(); UI.refresh(); const e = document.getElementById('card'), r = e.getBoundingClientRect(); return { bottom: Math.round(r.bottom), top: Math.round(r.top), over: Math.round(Math.min(...['btns', 'view'].map(id => document.getElementById(id).getBoundingClientRect().top))), scrolls: e.scrollHeight > e.clientHeight + 20 }; });
+  expect(a.bottom, JSON.stringify(a)).toBeLessThanOrEqual(a.over); expect(a.top).toBeGreaterThanOrEqual(0); expect(a.scrolls).toBe(true);
 });

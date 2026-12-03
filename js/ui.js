@@ -306,7 +306,7 @@ const UI = {
   room() { const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, b = this.el.bar, r = this.el.hud.getBoundingClientRect();   // w, h, x, y: the interface's own box — the window less a phone's safe area (cards are placed in it)
     return { top: narrow ? Math.max(100, b.offsetTop + b.offsetHeight + 4) : 44, up: (narrow ? 118 : 64) + low, w: r.width || innerWidth, h: r.height || innerHeight, x: r.left, y: r.top }; },
   /* how tall a card may be: between the bar and the buttons; in Wallpaper Engine one opened on the scene may go down to the taskbar's strip */
-  tall(c) { const R = this.room(), docked = ['settings', 'save', 'ops', 'crew', 'paint'].includes(c.type); return Math.max(160, R.h - R.top - (docked || !CFG.we ? R.up : CFG.hudBottom + 8)); },   // in a browser every card keeps over the buttons (the user, 2026-12-03: a platform's card lay on them on a phone, and the build list, reaching the foot, had nothing to scroll)
+  tall(c) { const R = this.room(), docked = ['settings', 'save', 'ops', 'crew', 'paint'].includes(c.type); return Math.max(100, R.h - R.top - (docked || !CFG.we ? R.up : CFG.hudBottom + 8)); },   // in a browser every card keeps over the buttons (the user, 2026-12-03: a platform's card lay on them on a phone, and the build list, reaching the foot, had nothing to scroll)
   /* A card taller than its room (the user, 2026-12-03: the build list and the command platform's card ran off a
      phone's screen). In a browser it scrolls (a finger, a wheel: `body.web #card`, its height capped here). Wallpaper
      Engine passes neither, so there it is cut into pages: its rows (the children of its lists, and what stands between
@@ -330,7 +330,7 @@ const UI = {
   },
   draw() {
     const S = GAME.S, c = this.card, e = this.el.card; let h = '', shrink = null;   // shrink: how this card can be made a step shorter when it does not fit its room (true: done)
-    const fitKey = [innerWidth, innerHeight, c.tab, c.part, c.dept, c.sel].join(); if (c.fitKey !== fitKey) { c.fitKey = fitKey; c.cut = 0; c.pp = 0; }   // what was cut for another window, list or opened line is given back
+    const fitKey = [innerWidth, innerHeight, c.tab, c.part, c.dept, c.sel].join(); if (c.fitKey !== fitKey) { if (c.fitKey) { this.cardHtml = null; c.again = true; } c.fitKey = fitKey; c.cut = 0; c.pp = 0; }   // what was cut for another window, list or opened line is given back
     const head = (t, sub) => `<div class="hd"><b>${t}</b><span>${sub || ''}</span><button data-act="close">×</button></div>`;
     if (c.type === 'site') {
       h = head('NEW PLATFORM', `site ${c.i}, ${c.j}`) + '<div class="list">';
@@ -463,7 +463,7 @@ const UI = {
     e.classList.toggle('wide', c.type === 'paint');
     if (this.cardHtml !== h) { const was = e.offsetHeight; this.cardHtml = h; e.innerHTML = h;   // compared with what was last put in, not with the DOM's own spelling of it (disabled → disabled="": a card with a greyed button was written again four times a second and blinked under the pointer)
       if (shrink) { const R = this.room(); e.style.maxHeight = ''; if (e.offsetHeight > R.h - R.top - R.up && (c.fits = (c.fits || 0) + 1) < 14 && shrink()) return this.draw(); c.fits = 0; }   // as long as the card has room for, between the bar and the buttons: a step shorter until it fits
-      this.fit(); if (e.offsetHeight !== was) this.place(c.px || 0, c.py || 0); }   // its buttons are pressed through the card itself (UI.press)
+      this.fit(); if (c.again || e.offsetHeight !== was) { c.again = false; this.place(c.px || 0, c.py || 0); } }   // c.again: the window changed (a phone turned) — its height's cap and its place are taken again   // its buttons are pressed through the card itself (UI.press)
   },
   act(d) {
     const c = this.card;

@@ -271,17 +271,21 @@ FLY.lead = FLY.arrive + FLY.descend;      // an inbound flight starts this long 
 FLY.lower = 4; FLY.hang = 6.5; FLY.over = 9; FLY.hop = [6, 14]; FLY.sling = FLY.lower + FLY.hop[1];   // a slung load: set down on a deck first (so much earlier in), then the hop home
 const _hp = new V3(), _hq = new V3(), _hv = new V3(), _hf = new V3();
 /* The ways out and home (the user, 2026-12-03: flights worth watching). A route is a manoeuvre near the pad — flown at
-   ROUTE_V m/s along a curve through a few points — and then the run to (or from) beyond the frame as before:
+   ROUTE_V m/s — and then the run to (or from) beyond the frame as before:
      direct   straight, as it always was
      orbit    once round its own platform, over the water between it and its neighbours
-     spiral   a corkscrew climb over the pad (coming home: down it)
+     spiral   a corkscrew climb by the pad: a circle through it (coming home: down it)
      slalom   S-turns on the way
      skim     over the base, then down to the wave tops and away low, spray under it
      bridges  down into the lane between two platforms and under their gangway (and whatever gangways lie on along it)
+   No way has a corner in it (the nose would turn in jerks): the spiral, the slalom and the bridges are drawn point by point; the
+   others are a curve through a few points (Catmull-Rom, ROUTE_STEPS steps a span), laid out again in even steps of
+   2.5 m and eased (ROUTE_EASE passes: some 6 m either way, so a way passes near its points, not through them).
+   ROUTE_PTS is the room for a way's points (the longest: a skim out of a big base).
    `t` is what a manoeuvre adds to a homecoming (it comes into the frame that much earlier and still touches down as
    its sortie ends). The Chinook is too heavy for the tight ones (ROUTE_HEAVY). A helicopter coming home damaged, with
    a load slung under it, or back from a short hop flies direct. A view only: nothing here reaches the game. */
-const ROUTES = { direct: { t: 0 }, orbit: { t: 13 }, spiral: { t: 9 }, slalom: { t: 8 }, skim: { t: 8 }, bridges: { t: 9 } }, ROUTE_V = 24, ROUTE_STEPS = 16, ROUTE_EASE = 60, ROUTE_PTS = 200, ROUTE_HEAVY = ['direct', 'orbit', 'skim'], ROUTE_PLAIN = 0.28, BRIDGE_RUN = 460, ORBIT_Y = 36;   // BRIDGE_RUN: m of lane either way of a gangway that must be clear to fly under it; ORBIT_Y: m over the main deck an orbit keeps at least (over crane booms and flare booms)   // ROUTE_PLAIN: how often it just flies straight
+const ROUTES = { direct: { t: 0 }, orbit: { t: 13 }, spiral: { t: 9 }, slalom: { t: 10 }, skim: { t: 8 }, bridges: { t: 11 } }, ROUTE_V = 24, ROUTE_STEPS = 16, ROUTE_EASE = 12, ROUTE_PTS = 400, ROUTE_HEAVY = ['direct', 'orbit', 'skim'], ROUTE_PLAIN = 0.28, BRIDGE_RUN = 460, ORBIT_Y = 36;   // BRIDGE_RUN: m of lane either way of a gangway that must be clear to fly under it; ORBIT_Y: m over the main deck an orbit keeps at least (over crane booms and flare booms)   // ROUTE_PLAIN: how often it just flies straight
 const HELIS = {
   list: [], busy: new Map(), want: new Set(), cargoGeo: null,
   /* a view object per helicopter in the state */
@@ -434,12 +438,20 @@ const HELIS = {
     let ux = F.x - H.x, uz = F.z - H.z; const D = Math.hypot(ux, uz) || 1; ux /= D; uz /= D; add(H.x, H.y, H.z);
     if (kind === 'bridges') { const b = this.bridge(H);
       if (!b) kind = 'skim';
-      else { const s = (b.x - H.x) * b.nx + (b.z - H.z) * b.nz > 0 ? 1 : -1, wx = -b.nz, wz = b.nx, hA = s * ((H.x - b.x) * b.nx + (H.z - b.z) * b.nz), hL = (H.x - b.x) * wx + (H.z - b.z) * wz, lat = (hL < 0 ? -1 : 1) * Math.max(Math.abs(hL), 28), u0 = Math.min(hA, 0) - 50;
-        const at = (d, y, l) => add(b.x + s * b.nx * d + wx * (l || 0), y, b.z + s * b.nz * d + wz * (l || 0)); v = 22;   // back along its own row, round in a half circle into the lane (not a hairpin straight at it), down, under the gangway, on along the lane climbing slowly
-        at(u0, H.y, lat); at(u0 - Math.abs(lat) / 2, H.y - 3, lat / 2); at(u0, H.y - 10, 0); at(-26, 16.5); at(0, 13); at(26, 13); at(76, 14); at(140, 19); F.set(b.x + s * b.nx * D, 46, b.z + s * b.nz * D); } }
+      else { const s = (b.x - H.x) * b.nx + (b.z - H.z) * b.nz > 0 ? 1 : -1, wx = -b.nz, wz = b.nx, hl = (H.x - b.x) * wx + (H.z - b.z) * wz, w = hl < 0 ? -1 : 1, hA = s * ((H.x - b.x) * b.nx + (H.z - b.z) * b.nz);   // w: the side of the lane its platform is on; hA, hl: the hover along and across the lane
+        const put = (d, y, l) => P[n++].set(b.x + s * b.nx * d + wx * l * w, y, b.z + s * b.nz * d + wz * l * w), R = 13, cA = -36, dx = hA - cA, dy = Math.abs(hl) - R, L = Math.hypot(dx, dy); v = 22;
+        /* Point by point. Straight to a circle in the water between its row and the next (R 13 m, by the lane: the next row's decks begin
+           56 m from the gangway, the circle reaches 49), meeting it at a tangent; round it into the lane, coming down; under the gangway;
+           on along the lane climbing slowly. No corner anywhere: a curve through a few points made a hairpin of the turn. */
+        if (L > R + 2) { const a0 = Math.atan2(dy, dx) + Math.acos(R / L), tA = cA + Math.cos(a0) * R, tL = R + Math.sin(a0) * R, leg = Math.hypot(tA - hA, tL - Math.abs(hl)), n1 = Math.max(2, Math.ceil(leg / 3)), n2 = Math.max(2, Math.ceil((1.5 * Math.PI - a0) * R)), LANE = [[-36, 20], [-18, 14.5], [0, 13], [26, 13], [76, 14], [140, 19]];
+          for (let q = 0; q < n1; q++) put(hA + (tA - hA) * q / n1, H.y - q / n1, Math.abs(hl) + (tL - Math.abs(hl)) * q / n1);
+          for (let q = 0; q < n2; q++) { const a = a0 + (1.5 * Math.PI - a0) * q / n2; put(cA + Math.cos(a) * R, H.y - 1 + (21 - H.y) * q / n2, R + Math.sin(a) * R); }
+          for (let k = 0; k < LANE.length - 1; k++) { const A = LANE[k], B = LANE[k + 1], nk = Math.ceil((B[0] - A[0]) / 4); for (let q = 0; q < nk; q++) put(A[0] + (B[0] - A[0]) * q / nk, A[1] + (B[1] - A[1]) * q / nk, 0); }
+          put(140, 19, 0); F.set(b.x + s * b.nx * D, 46, b.z + s * b.nz * D); }
+        else kind = 'skim'; } }   // a pad right by that circle: no room to turn in
     if (kind === 'orbit') { const cx = Math.round(H.x / GRID) * GRID, cz = Math.round(H.z / GRID) * GRID, a0 = Math.atan2(H.z - cz, H.x - cx), r0 = Math.hypot(H.x - cx, H.z - cz); tan = true;
       for (let q = 1; q <= 8; q++) { const f = Math.min(1, q / 2.5), a = a0 + dir * q * 0.66, r = r0 + (46 - r0) * f; add(cx + Math.cos(a) * r, H.y + (Math.max(H.y + 6, MAIN_Y + ORBIT_Y) - H.y) * f, cz + Math.sin(a) * r); } }
-    else if (kind === 'spiral') { const a0 = Math.random() * TAU, N = 150, A = 12.6, R = 10; tan = true; v = 15; P[n++].copy(H);   // drawn point by point, not through a few: a climbing circle that passes over the pad, so it sets off along it — one even turn, no hook at the start
+    else if (kind === 'spiral') { const a0 = Math.random() * TAU, N = 150, A = 12.6, R = 8; tan = true; v = 12; P[n++].copy(H);   // drawn point by point, not through a few: a climbing circle that passes over the pad, so it sets off along it — one even turn, no hook at the start; small (16 m from the pad at most), to keep clear of what stands on its own platform
       for (let q = 1; q <= N; q++) { const a = a0 + dir * A * q / N; P[n++].set(H.x + (Math.cos(a0) - Math.cos(a)) * R, H.y + 28 * q / N, H.z + (Math.sin(a0) - Math.sin(a)) * R); } }
     else if (kind === 'slalom') { const N = 110, L = 220, W = 55; P[n++].copy(H);   // point by point: a sine across the way out (a curve through a few points turned sharply at each), fading out over its last swing so it ends heading out
       for (let q = 1; q <= N; q++) { const d = L * q / N, l = dir * 15 * Math.sin(Math.PI * d / W) * Math.min(1, (L - d) / W); P[n++].set(H.x + ux * d - uz * l, H.y + 5 * Math.min(1, d / 44), H.z + uz * d + ux * l); } }

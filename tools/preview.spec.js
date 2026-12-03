@@ -30,13 +30,20 @@ for (const [name, query] of Object.entries(SHOTS)) test(name, async ({ wp }) => 
   await wp.shot(`test-results/${name.replace(/ /g, '-')}.jpg`);
 });
 
-// Wallpaper Engine's thumbnail (project.json "preview"): a square frame of a full base → copy to preview.jpg
-test('preview', async ({ wp }) => {
-  await wp.page.setViewportSize({ width: 768, height: 768 });
-  await wp.boot({ query: '?hour=17.5&base=demo&lvl=3&az=135&zoom=185' });
-  await wp.sim(8); fs.mkdirSync('test-results', { recursive: true });
-  await wp.shot('test-results/preview.jpg', 0.9);
+// Wallpaper Engine's thumbnail (project.json "preview"), animated: a small base close up, its helicopter lifting off and
+// climbing away in a wide turn → copy test-results/preview.gif to preview.gif (tools/gif.js writes it; under 1 MB for the Workshop)
+test('preview gif', async ({ wp }) => {
+  const { gif } = require('./gif.js'), W = 360, N = 44, DT = 0.14;
+  await wp.page.setViewportSize({ width: W, height: W });
+  await wp.boot({ query: '?hud=0&hour=15.5&az=140&weather=clear', we: false });
+  await wp.run(() => { const S = GAME.S; S.cells.push({ i: 1, j: 0, key: 'rig', lvl: 2, job: null }); S.ops.auto = false; S.res.fuel = 500; GAME.sync(); resize(); VIEW.k = 118 / 1.5 / viewFit(); VIEW.px = -42; VIEW.pz = 0; viewPlace(); updateCamera();   // close: a frame 118 m high, on the command platform
+    HELIS.force = 'spiral'; S.board = [{ id: S.ops.nextId++, kind: 'cash', min: 5, fuel: 5, chance: 1, reward: { money: 500 }, exp: 1e15 }]; GAME.cmd('dispatch', S.helis[0].id, S.board[0].id); });
+  await wp.sim(6.6); const frames = [];
+  for (let k = 0; k < N; k++) { await wp.sim(DT); const b64 = await wp.run(W => { __t.render(); const c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'); x.drawImage(renderer.domElement, 0, 0, W, W); const d = x.getImageData(0, 0, W, W).data; let s = ''; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode.apply(null, d.subarray(i, i + 8192)); return btoa(s); }, W);
+    frames.push(new Uint8Array(Buffer.from(b64, 'base64'))); if (k % 14 === 6) await wp.shot(`test-results/preview-${k}.jpg`, 0.9); }   // three stills to look the frame over
+  fs.mkdirSync('test-results', { recursive: true }); const out = gif(frames, W, W, Math.round(DT * 100)); fs.writeFileSync('test-results/preview.gif', out); console.log('preview.gif', out.length, 'bytes');
 });
+
 
 // the supply ship running in to a dock, with its card
 test('ship in', async ({ wp }) => {

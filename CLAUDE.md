@@ -46,7 +46,7 @@ Commits and pushes only when asked. Update the status here when a stage is finis
 9. **Cosmetics**: unlockable camouflage for everything (platforms, helicopters) and colour schemes chosen from a list
    (see "Cosmetics") — done: `js/looks.js` (in `SIM`), `js/paint.js`, `CAMO` in `js/models.js`, the PAINT card.
 10. **The dock's supply ship, properties, README, preview, soak test** — done: the ship in `SIM` (`shipAt`) and
-    `js/ship.js`, the properties `interface` and `resetprogress`, `README.md`, `preview.jpg`, `tests/soak.spec.js`.
+    `js/ship.js`, the properties `interface` and `resetprogress`, `README.md`, `preview.gif`, `tests/soak.spec.js`.
 11. **Endgame**: the Iron Frame and its bay, the second field, the special contract chain, the monument, the base
     rating (see "Endgame"). **Done so far**: the rating and ranks, the lighthouse (the monument), the chain of special
     contracts (`js/glory.js`), and the **Iron Frame's concept** (`js/frame.js`: the model and its moves, in the
@@ -750,7 +750,10 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   turning, paint changed, cards opened): geometries, textures, scene objects, light materials, the shared
   vertex-colour materials and DOM nodes are counted after 10 minutes and again after 40 and must not have grown (but for the helicopters' slung containers, made once each: three objects a helicopter of slack).
   It does not measure the JS heap or a real GPU's memory.
-- `preview.jpg` (WE's thumbnail, named in `project.json`) is cut from a review sheet (`-g "screens day-close"`).
+- `preview.gif` (WE's thumbnail, named in `project.json`; the user, 2026-12-03: animated, a close frame of a small
+  base with its helicopter climbing away) is made by the sheet `-g "preview gif"` (`tools/preview.spec.js`: 44
+  frames of 360², written by our own `tools/gif.js`; keep it under 1 MB, the Workshop's limit) → copy
+  `test-results/preview.gif` over it.
 
 ### The paint shop (stage 9)
 - **State** (`SIM_V` 6, `MIGRATE[5]`): `S.look { base, heli, camo, camoH, got }` — a colour scheme and a camouflage

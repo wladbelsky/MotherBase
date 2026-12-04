@@ -65,10 +65,12 @@ const PRIZE_PAINT = { C: 0x1b1c1e, C2: 0x2b2524, T: 0xa3241f, flag: true }, PRIZ
 const GUARD_PAINT = { C: 0x8a9399, C2: 0xd6d9d2, T: 0xe2691c }, GUARD_R = { boat: 29, drone: 35 }, GUARD_OUT = [70, 140], GUARD_REST = [30, 70], BOAT_K = 0.7;   // BOAT_K: a guard boat's size against a raider's
 /* a boat or a quadcopter in a raid leaves its round for the raiders (the user, 2026-12-04: they only circled their platform): v / back
    m/s out and home, turn rad/s, ring m off its mark (the next ones a little wider), ease m over which the run in bends into that ring,
-   reach m from its platform's middle a mark may be, apart m it keeps from the others of its kind. A boat: clear m from a platform's
-   middle it starts to steer off it, hull m it never comes nearer (decks are 20 m, their corners 28). A quadcopter: alt m up at the least while it is
+   reach m from its platform's middle a mark may be, apart m it keeps from the others of its kind. A boat: hull m from a platform's
+   middle it never comes nearer (decks are 20 m, their corners 28), clear m more it starts to steer off; pier: a platform with one has a second
+   such circle on its sea side — [m out, m round] (GUARDS.rocks: review 7 — boats ran through piers and what lies at them). A mark more than
+   1.2 × reach from a unit's platform is let go, and a boat takes no jet: it could only trail one out of the frame. A quadcopter: alt m up at the least while it is
    away — it flies at its mark's height or a little over it, as the raiders' own drones do, with no platform to steer round. */
-const GUARD_RUN = { boat: { v: 14, back: 11, turn: 1.1, ring: 22, ease: 30, reach: 520, clear: 46, hull: 29, apart: 14 }, drone: { v: 26, back: 20, turn: 1.7, ring: 28, ease: 36, reach: 520, apart: 10, alt: 56 } };
+const GUARD_RUN = { boat: { v: 14, back: 11, turn: 1.1, ring: 22, ease: 30, reach: 520, clear: 17, hull: 29, pier: [36, 15], apart: 14 }, drone: { v: 26, back: 20, turn: 1.7, ring: 28, ease: 36, reach: 520, apart: 10, alt: 56 } };
 const DRONE_HOME = k => [11, MAIN_Y + 0.15, k < 3 ? -15.5 + k * 5.4 : 15.5];
 const HOIST = { turn: 4, lift: 3, swing: 6, lower: 5, carry: 5.5 }, DRONE_UP = [4, 4];   // s: the crane turning to its load / lifting it off the cradle / swinging it out / lowering it to the sea; m over the cradle it is carried; a drone's climb / run to its circle
 /* a spinning rotor: a faint disc, not a solid plate (one shared material; transparent, so it is never merged) */
@@ -84,7 +86,14 @@ const GUARDS = {
   crane(u) { return u.P && u.P.cranes[0] || null; },
   release(u) { const C = this.crane(u); if (C && C.user === u.id) { C.user = null; C.busy = false; C.tgt = C.yaw; C.wait = rand(4, 10); } },
   drop(u) { this.release(u); u.g.removeFromParent(); disposeTree(u.g); this.list.splice(this.list.indexOf(u), 1); },
+  /* what a boat steers round: every platform's circle, and a pier's with what lies at it — [x, z, r, platform]; made anew with sync */
+  rocks: [],
+  chart() {
+    const K = GUARD_RUN.boat, R = this.rocks; R.length = 0;
+    for (const P of PLATFORMS) { const o = P.group.position; R.push([o.x, o.z, K.hull, P]); if (typeof DEFS !== 'undefined' && DEFS[P.key] && DEFS[P.key].pier) { const q = P.turn(0, K.pier[0]); R.push([o.x + q[0], o.z + q[1], K.pier[1], null]); } }
+  },
   sync() {
+    this.chart();
     const want = new Map();
     for (const P of PLATFORMS) { if (P.stage != null || P.down || !P.lvl) continue; const d = (typeof DEFS !== 'undefined' && DEFS[P.key]) || {};
       for (const kind of ['boat', 'drone']) { const n = d[kind + 's'] ? d[kind + 's'][P.lvl - 1] : 0; for (let k = 0; k < n; k++) want.set(P.i + ',' + P.j + ':' + kind + k, { P, kind, k, n }); } }
@@ -172,7 +181,7 @@ const GUARDS = {
      a quadcopter the other way round */
   mark(u) {
     let e = null, bd = Infinity; const R = GUARD_RUN[u.kind].reach ** 2, boat = u.kind === 'boat';
-    for (const x of RAID.inFrame()) { const p = x.g.position, dx = p.x - u.x, dz = p.z - u.z; if (dx * dx + dz * dz > R) continue; const d = ((p.x - u.g.position.x) ** 2 + (p.z - u.g.position.z) ** 2) * ((x.kind === 'boat') === boat ? 1 : 4); if (d < bd) { bd = d; e = x; } }
+    for (const x of RAID.inFrame()) { const p = x.g.position, dx = p.x - u.x, dz = p.z - u.z; if (dx * dx + dz * dz > R || (boat && x.kind === 'jet')) continue; const d = ((p.x - u.g.position.x) ** 2 + (p.z - u.g.position.z) ** 2) * ((x.kind === 'boat') === boat ? 1 : 4); if (d < bd) { bd = d; e = x; } }
     return e;
   },
   /* A unit off its round (`u.free`): it steers — a heading turned at `turn`, a speed — to a ring round its mark and keeps to it, apart
@@ -181,21 +190,21 @@ const GUARDS = {
      all of GUARDS. */
   run(u, dt, alert, rT, alt) {
     const boat = u.kind === 'boat', K = GUARD_RUN[u.kind], g = u.g, v0 = boat ? 7 : 16, ok = e => !!e && alert && (e.st === 'in' || e.st === 'orbit');
-    if (!ok(u.tgt)) u.tgt = null;
+    if (!ok(u.tgt) || (u.tgt.g.position.x - u.x) ** 2 + (u.tgt.g.position.z - u.z) ** 2 > (K.reach * 1.2) ** 2) u.tgt = null;   // gone, or led too far from its platform
     if (!u.tgt && alert && (u.pickT = (u.pickT || 0) - dt) <= 0) { u.pickT = 1.5; u.tgt = this.mark(u); }
     if (!u.free) { if (!u.tgt) return false; u.free = true; u.px = g.position.x; u.pz = g.position.z; u.h = g.rotation.y; u.v = v0; u.alt = alt; }
     const e = u.tgt, cx = e ? e.g.position.x : u.x, cz = e ? e.g.position.z : u.z, ring = e ? K.ring + (u.k % 3) * 6 : rT;
     let dx = cx - u.px, dz = cz - u.pz; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
     const k = clamp((d - ring) / K.ease, -1, 1), t = Math.sqrt(1 - k * k); let wx = dx * k + u.dir * dz * t, wz = dz * k - u.dir * dx * t;   // in to the ring, then along it
     if (!e && Math.abs(d - ring) < 1.5 && Math.abs(angleWrap(Math.atan2(-wz, wx) - u.h)) < 0.3 && (boat || Math.abs(u.alt - alt) < 0.5)) { u.free = false; u.a = Math.atan2(u.pz - u.z, u.px - u.x); u.r = d; return false; }   // on its round again
-    if (boat) for (const P of PLATFORMS) { if (!e && P === u.P) continue; const o = P.group.position; let ox = u.px - o.x, oz = u.pz - o.z; const q = Math.hypot(ox, oz) || 1; if (q > K.clear) continue;
-      ox /= q; oz /= q; const w = Math.min(8, 4 * ((K.clear - q) / (K.clear - K.hull)) ** 2), s = -oz * wx + ox * wz, side = Math.abs(s) > 0.05 ? Math.sign(s) : u.dir; wx += (ox - oz * side) * w; wz += (oz + ox * side) * w; }   // out of a platform's way, and round it
+    if (boat) for (const [rx, rz, rr, P] of this.rocks) { if (!e && P === u.P) continue; let ox = u.px - rx, oz = u.pz - rz; const q = Math.hypot(ox, oz) || 1; if (q > rr + K.clear) continue;
+      ox /= q; oz /= q; const w = Math.min(8, 4 * ((rr + K.clear - q) / K.clear) ** 2), s = -oz * wx + ox * wz, side = Math.abs(s) > 0.05 ? Math.sign(s) : u.dir; wx += (ox - oz * side) * w; wz += (oz + ox * side) * w; }   // out of a platform's way, and round it
     for (const b of this.list) { if (b === u || !b.free || b.kind !== u.kind) continue; const ox = u.px - b.px, oz = u.pz - b.pz, q = Math.hypot(ox, oz) || 1; if (q < K.apart) { const w = 1.5 * (1 - q / K.apart); wx += ox / q * w; wz += oz / q * w; } }
     const dh = clamp(angleWrap(Math.atan2(-wz, wx) - u.h), -K.turn * dt, K.turn * dt); u.h += dh;
     const vT = e ? (d < ring + K.ease ? K.back : K.v) : (d < rT + 20 ? v0 : K.back); u.v += clamp(vT - u.v, -4 * dt, 4 * dt);
     u.px += Math.cos(u.h) * u.v * dt; u.pz -= Math.sin(u.h) * u.v * dt;
     if (boat) {
-      for (const P of PLATFORMS) { const o = P.group.position, ox = u.px - o.x, oz = u.pz - o.z, q = Math.hypot(ox, oz); if (q < K.hull && q > 0.01) { u.px = o.x + ox / q * K.hull; u.pz = o.z + oz / q * K.hull; } }   // whatever it steers for (a mark in the air over a deck), never in under one
+      for (const [rx, rz, rr] of this.rocks) { const ox = u.px - rx, oz = u.pz - rz, q = Math.hypot(ox, oz); if (q < rr && q > 0.01) { u.px = rx + ox / q * rr; u.pz = rz + oz / q * rr; } }   // whatever it steers for (a mark in the air over a deck), never in under one
       g.position.set(u.px, waveH(u.px, u.pz) * 0.8, u.pz); g.rotation.set(0, u.h, 0);
       if ((u.foamT -= dt) <= 0) { u.foamT = 0.06; FX.foam.emit(u.px + rand(-1, 1), u.pz + rand(-1, 1), rand(-0.4, 0.4), rand(-0.4, 0.4), rand(2.5, 5)); }
     } else {   // a little over its mark while it is after one, down to its own height on the way back
@@ -208,7 +217,7 @@ const GUARDS = {
   fire(live) {
     for (const u of this.list) {
       if (u.st !== 'patrol') continue;
-      let e = u.tgt && live.includes(u.tgt) ? u.tgt : null, bd = 240 * 240; if (!e) for (const x of live) { const d = x.g.position.distanceToSquared(u.g.position); if (d < bd) { bd = d; e = x; } } if (!e) continue;
+      let e = u.tgt && live.includes(u.tgt) && u.tgt.g.position.distanceToSquared(u.g.position) < 240 * 240 ? u.tgt : null, bd = 240 * 240; if (!e) for (const x of live) { const d = x.g.position.distanceToSquared(u.g.position); if (d < bd) { bd = d; e = x; } } if (!e) continue;
       _rp.copy(u.g.position).setY(u.g.position.y + 1.8); _rv.copy(e.g.position).setY(e.g.position.y + 1).sub(_rp); const d = _rv.length(); _rv.multiplyScalar(1 / d); _rp.addScaledVector(_rv, 4);
       for (let n = 0; n < 2; n++) { _rq.copy(_rv).multiplyScalar(280); _rq.x += rand(-5, 5); _rq.y += rand(-3, 3); _rq.z += rand(-5, 5); FX.tracers.spawn(_rp, _rq, { life: d / 280, len: 6, w: 0.26, color: 0xffd070 }); }
       RAID.stats.shots++; if (Math.random() < 0.4) { RAID.hurt(e, 1); FX.flame.spawn(e.g.position, { s0: 1.4, s1: 0.4, life: 0.16, a0: 0.9, color: 0xffc070 }); }

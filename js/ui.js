@@ -180,11 +180,11 @@ function medalsHtml(S, c) {
    each, a click steps it —, who is on a course and for how long yet, the seats still free */
 const TRAIN_DOC = { top: ['BEST FIRST', 'The highest grades go first: a Master the soonest.'], low: ['JUNIORS FIRST', 'The lowest grades go first: the shortest courses.'], even: ['BALANCED', 'One of the highest grades, then one of the lowest, in turn.'] };
 function trainHtml(S, cell) {
-  const T = cell.tr || { d: null, doc: 'even' }, seats = DEFS.academy.seats[cell.lvl - 1], on = S.staff.filter(p => p.tr);
+  const T = cell.tr || { d: null, doc: 'even' }, seats = DEFS.academy.seats[cell.lvl - 1], on = S.staff.filter(p => p.tr), more = T.d !== null && SIM.trainPool(S, T.d).length > 0;
   let h = `<div class="sub">TRAINING<button class="mini${T.d !== null ? ' on' : ''}" data-act="trdept">${T.d === null ? 'NOBODY' : DEPTS[T.d].name.toUpperCase()}</button><button class="mini" data-act="trdoc">${TRAIN_DOC[T.doc][0]}</button></div><div class="list">`;
   for (const p of on) h += `<div class="row heli"><b>${SIM.person(p).name}</b><span class="what">${DEPTS[p.d].key.toUpperCase()} · ${GRADES[p.g - 1]} → ${GRADES[p.g]}${p.w ? ' · in the medbay' : ''}</span><span class="cost">${cell.down || p.w ? 'waits' : fmtTime(p.tr)}</span></div>`;
-  for (let k = on.length; k < seats; k++) h += `<div class="row heli"><b>Free seat</b><span class="what">${T.d === null ? 'pick a department' : SIM.trainPool(S, T.d).length ? 'the next course starts shortly' : 'nobody of ' + DEPTS[T.d].name + ' is left to train'}</span><span class="cost"></span></div>`;
-  return h + `</div><div class="note">${TRAIN_DOC[T.doc][1]} A course ends in a grade (${TRAIN.map(t => fmtTime(SIM.trainTime(S, TRAIN.indexOf(t) + 1))).join(' · ')}); those on one fly no contracts.</div>`;
+  for (let k = on.length; k < seats; k++) h += `<div class="row heli"><b>Free seat</b><span class="what">${T.d === null ? 'pick a department' : more ? 'the next course starts shortly' : 'nobody of ' + DEPTS[T.d].name + ' is left to train'}</span><span class="cost"></span></div>`;
+  return h + `</div><div class="note">${TRAIN_DOC[T.doc][1]} A course ends in a grade (${TRAIN.map((t, g) => fmtTime(SIM.trainTime(S, g + 1))).join(' · ')}); those on one fly no contracts.</div>`;
 }
 /* a platform's helicopters on its card: who is based there, and what can be bought for a free bay */
 function fleetHtml(S, cell, sure, moving) {
@@ -521,7 +521,7 @@ const UI = {
     } else if (c.type === 'ops') {
       const O = S.ops, ST = Object.assign({}, HELI_ST, { service: 'refuelling' });
       h = head('FLIGHT OPERATIONS', `${O.flown} flown` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
-      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${heliBusy(S, x) || ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? '★ ' + sagaName(x.c) : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
+      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${heliBusy(S, x) || ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? '★ ' + (sagaName(x.c) || 'special contract') : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
       if (O.intel > 0) h += `</div><div class="note">Intel bonus: charters pay +${Math.round(O.intel * INTEL_PAY * 100)} % (${O.intel} intel from surveys).</div><div class="list">`;   // what +intel has added up to (the user, 2026-12-04)
       h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
       for (const k of S.board) {
@@ -532,7 +532,7 @@ const UI = {
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
       }
       h += '</div>';
-      const going = Object.keys(CHAINS).filter(id => questSeen(S, id) && !SIM.chainDone(S, id)).length;   // what each chain waits for is the journal's to tell (it stood here, a line a chain: too long on a phone)
+      const going = Object.keys(CHAINS).filter(id => !CHAINS[id].loop && questSeen(S, id) && !SIM.chainDone(S, id)).length;   // what each chain waits for is the journal's to tell (it stood here, a line a chain: too long on a phone)
       h += `<div class="sub">JOURNAL${going ? `<span class="pg">★ ${going} under way</span>` : ''}<button class="mini" data-act="log" data-tab="quests">QUESTS</button><button class="mini" data-act="log" data-tab="medals">MEDALS</button></div>`;   // the chains begun and flown, the medals (the user, 2026-12-04)
     } else if (c.type === 'log') {
       const med = c.tab === 'medals';
@@ -564,13 +564,14 @@ const UI = {
       const mainHex = slot => { const L = LOOKS[slot === 'camo' ? 'base' : 'heli'][S.look[slot === 'camo' ? 'base' : 'heli']]; return (L && L.sw[0]) || 0x8a9399; };   // a camouflage's swatch: its tones over the scheme in use
       h = head('PAINT SHOP', 'looks only') + `<div class="sub">${base ? 'THE BASE' : fr ? 'THE IRON FRAME' : 'THE HELICOPTERS'}<button class="mini${base ? ' on' : ''}" data-act="ptab" data-tab="base">BASE</button><button class="mini${base || fr ? '' : ' on'}" data-act="ptab" data-tab="heli">HELICOPTERS</button>${home ? `<button class="mini${fr ? ' on' : ''}" data-act="ptab" data-tab="frame">IRON FRAME</button>` : ''}</div>`;
       for (const [slot, title] of slots) {
-        let ids = Object.keys(LOOKS[slot]).filter(id => S.look[slot] === id || SIM.lookState(S, slot, id).why !== 'need'), pg = '';   // a medal's look is not listed until it is won (the user, 2026-12-04): the JOURNAL's medals tell how far it is
+        const sts = {}; for (const id in LOOKS[slot]) sts[id] = SIM.lookState(S, slot, id);   // asked once a drawing: each asks for the base's rating
+        let ids = Object.keys(LOOKS[slot]).filter(id => S.look[slot] === id || sts[id].why !== 'need'), pg = '';   // a medal's look is not listed until it is won (the user, 2026-12-04): the JOURNAL's medals tell how far it is
         if (narrowP) { const per = c.pp || ids.length, pages = Math.ceil(ids.length / per); c.pg = clamp(c.pg || 0, 0, pages - 1);   // a phone too short for the whole list: pages of it (no scrolling), two swatches fewer until it fits
           if (pages > 1) pg = `<button class="mini" data-act="ppage" data-p="-1">◀</button><span class="pg">${c.pg + 1} / ${pages}</span><button class="mini" data-act="ppage" data-p="1">▶</button>`;
           const n = ids.length; ids = ids.slice(c.pg * per, c.pg * per + per); shrink = () => per > 4 && (c.pp = Math.max(4, (per - 1 & ~1)), n > 4); }
         h += `<div class="sub">${title}${pg}${narrowP ? `<button class="mini" data-act="ppart">${c.part ? '◀ SCHEMES' : 'CAMOUFLAGE ▶'}</button>` : ''}</div><div class="sws">`;
         for (const id of ids) {
-          const L = LOOKS[slot][id], st = SIM.lookState(S, slot, id), on = S.look[slot] === id, buy = !st.open && st.why === 'price', can = buy && S.res.money >= st.price;
+          const L = LOOKS[slot][id], st = sts[id], on = S.look[slot] === id, buy = !st.open && st.why === 'price', can = buy && S.res.money >= st.price;
           h += `<button class="sw${on ? ' on' : ''}${st.open ? '' : buy ? (can ? ' buy' : ' poor locked') : ' locked'}" data-act="look" data-slot="${slot}" data-id="${id}"${st.open || can ? '' : ' disabled'}>` +
             `<span class="chips">${(L.tone ? camoTones(L, mainHex(slot)) : L.sw).map(x => `<i style="background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span><b>${L.name}</b>` +
             `<span class="what">${on ? 'in use' : st.open ? '' : buy ? '$' + fmt(st.price) : st.why === 'special' ? 'a special contract' : `${LOOK_NEED[st.what](st.need)} (${st.have})`}</span></button>`;

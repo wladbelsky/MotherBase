@@ -671,6 +671,27 @@ test('in a raid the patrol boats and the quadcopters leave their rounds for the 
   expect(await wp.run(() => GUARDS.list.filter(u => u.st === 'patrol').every(u => Math.abs(Math.hypot(u.g.position.x - u.x, u.g.position.z - u.z) - (u.kind === 'boat' ? 29 : 35 + u.k * 2)) < 6 && (u.kind === 'boat' || Math.abs(u.g.position.y - 44 - u.k * 3) < 3)))).toBe(true);
 });
 
+test('review 7: a boat keeps off a pier, takes no jet and lets go of a mark led too far; fire only within reach; one record reads in the singular; Long Haul is not counted as under way', async ({ wp }) => {
+  await wp.boot({ query: '?raids=cosmetic', we: false });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'dock', lvl: 1, job: null }); GAME.sync(); GUARDS.sync(); });
+  const r = await wp.run(() => { const P = PLATFORMS.find(p => p.key === 'dock'), o = P.group.position, K = GUARD_RUN.boat, q = P.turn(0, K.pier[0]), u = GUARDS.list[0];
+    const rock = GUARDS.rocks.find(x => x[3] === null), out = { rocks: GUARDS.rocks.length, at: rock && [rock[0] - o.x - q[0], rock[1] - o.z - q[1], rock[2]] };
+    // a mark beyond the pier: the boat is put down in the pier's circle and steered for it — it comes out and never back in
+    const e = RAID.pool.find(x => x.kind === 'boat'), far = RAID.pool.find(x => x.kind === 'jet'); RAID.phase = 'wave'; e.st = 'orbit'; e.g.position.set(rock[0] + q[0], 0, rock[1] + q[1]); u.st = 'patrol'; u.free = true; u.tgt = e; u.px = rock[0] - q[0] * 0.2; u.pz = rock[1] - q[1] * 0.2; u.h = 0; u.v = 10; u.alt = 0;
+    let min = 1e9; for (let k = 0; k < 400; k++) { GUARDS.run(u, 0.05, true, 29, 44); if (k > 2) min = Math.min(min, Math.hypot(u.px - rock[0], u.pz - rock[1])); } out.min = min;
+    // marks: a jet is not a boat's; one led beyond 1.2 × the reach is let go
+    const cam = RAID.inFrame; RAID.inFrame = () => [far]; far.st = 'orbit'; far.g.position.set(u.x + 60, 62, u.z); out.jet = GUARDS.mark(u); RAID.inFrame = () => [far, e]; e.g.position.set(u.x + 80, 0, u.z); out.boat = GUARDS.mark(u) === e;
+    u.tgt = e; e.g.position.set(u.x + K.reach * 1.25, 0, u.z); GUARDS.run(u, 0.05, true, 29, 44); out.let = u.tgt === null; RAID.inFrame = cam;
+    // fire: its own mark only within 240 m
+    let hurt = 0; const h = RAID.hurt, rnd = Math.random; RAID.hurt = () => { hurt++; }; Math.random = () => 0; u.tgt = e; e.g.position.set(u.g.position.x + 400, 0, u.g.position.z); GUARDS.fire([e]); out.farShot = hurt; e.g.position.set(u.g.position.x + 100, 0, u.g.position.z); GUARDS.fire([e]); out.nearShot = hurt; RAID.hurt = h; Math.random = rnd;
+    e.st = 'off'; far.st = 'off'; RAID.phase = 'calm'; return out; });
+  expect(r.rocks).toBe(3); expect(r.at[0]).toBeCloseTo(0, 6); expect(r.at[1]).toBeCloseTo(0, 6); expect(r.min, 'never inside the pier circle again').toBeGreaterThanOrEqual(r.at[2] - 0.01);
+  expect([r.jet, r.boat, r.let, r.farShot, r.nearShot]).toEqual([null, true, true, 0, 1]);
+  const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
+  await wp.run(() => { const S = GAME.S; S.ops.flown = 1; SIM.chain(S, 'haul', true).n = 2; UI.open({ type: 'log', tab: 'medals' }, 150, 400); }); let t = await txt(); expect(t).toContain('1 contract flown'); expect(t).toContain('2 platforms standing');
+  await wp.page.click('#opsBtn'); t = await txt(); expect(t).toContain('JOURNAL QUESTS MEDALS'); expect(t).not.toContain('under way');
+});
+
 test('raiders curve onto their ring and off it, never a turn on the spot; one shot down keeps its way on; the submarine goes under and fires; the prize boat patrols', async ({ wp }) => {
   await wp.boot({ query: '?demo=124&raids=cosmetic&zoom=60' });
   await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.stats.spent = 4e6; SIM.at(S, 0, 0).lvl = 3; S.cells.push({ i: 1, j: 0, key: 'subpen', lvl: 2, job: null }, { i: -1, j: 0, key: 'defence', lvl: 3, job: null }); SIM.chain(S, 'flag', true).step = 4; GAME.sync(); SIM.repelChance = () => 1; window.__hurt = RAID.hurt; RAID.hurt = () => {}; });

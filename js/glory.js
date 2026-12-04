@@ -99,16 +99,16 @@ const CHAIN_TEXT = {
   names: ['Crews worked this field before us. Find who is left of them.', 'the Memorial can be built'],
   haul:  ['A standing order to the far depot: the long way round, again and again.', `every run takes ${Math.round(EASE.step * 100)} % off costs and times, down to −${Math.round((1 - EASE.min) * 100)} %`],
   prove: ['Every department sits its trial, one after another.', 'the Training ground can be built'],
-  jungle: ['Rebels deep in a jungle are building a nuclear weapon of a new kind. One of ours goes in.', 'John Zmeyev serves with Security']
+  jungle: ['Rebels deep in a jungle are building a nuclear weapon of a new kind. One of ours goes in.', `${OPERATIVES.zmeyev.first} ${OPERATIVES.zmeyev.last} serves with ${DEPTS[DEPT_I[OPERATIVES.zmeyev.d]].name}`]
 };
 for (const k in CHAINS) { CHAINS[k].legs = []; CHAINS[k].about = CHAIN_TEXT[k][0]; CHAINS[k].gives = CHAIN_TEXT[k][1]; }
 /* Medals (the user, 2026-12-04): records, a row of marks each. A mark is a look's milestone (js/looks.js `need`: the look is its reward)
    or one of `more`, which give nothing but the mark. Nothing of it is stored: SIM.medals reads the counters. */
 const MEDALS = {
-  flown:     { name: 'Aviator',    what: 'contracts flown',   more: [250, 500, 1000, 2000] },
-  platforms: { name: 'Builder',    what: 'platforms standing', more: [20, 40, 80] },
-  repelled:  { name: 'Defender',   what: 'raids held off',    more: [50, 100] },
-  days:      { name: 'Long watch', what: 'days of running',   more: [14, 60, 100] },
+  flown:     { name: 'Aviator',    what: 'contracts flown',   one: 'contract flown', more: [250, 500, 1000, 2000] },
+  platforms: { name: 'Builder',    what: 'platforms standing', one: 'platform standing', more: [20, 40, 80] },
+  repelled:  { name: 'Defender',   what: 'raids held off',    one: 'raid held off', more: [50, 100] },
+  days:      { name: 'Long watch', what: 'days of running',   one: 'day of running', more: [14, 60, 100] },
   rating:    { name: 'Renown',     what: 'base rating',       more: [1200, 1600, 2500] },
   earned:    { name: 'Fortune',    what: 'earned in all',     more: [100000, 1000000, 10000000, 100000000] }
 };
@@ -133,7 +133,7 @@ Object.assign(SIM, {
   /* the medals as they stand: [{ k, name, what, have, tiers: [{ need (the difficulty scales it, as it does the looks'), got, looks }] }] */
   medals(S) {
     const st = this.lookStat(S); st.earned = S.stats.earned;
-    return Object.keys(MEDALS).map(k => ({ k, name: MEDALS[k].name, what: MEDALS[k].what, have: Math.floor(st[k]), tiers: MEDALS[k].tiers.map(t => { const need = this.need(S, t.at); return { need, got: st[k] >= need, looks: t.looks }; }) }));
+    return Object.keys(MEDALS).map(k => ({ k, name: MEDALS[k].name, what: Math.floor(st[k]) === 1 && MEDALS[k].one || MEDALS[k].what, have: Math.floor(st[k]), tiers: MEDALS[k].tiers.map(t => { const need = this.need(S, t.at); return { need, got: st[k] >= need || (t.looks.length > 0 && t.looks.every(([s, id]) => S.look.got.includes(s + '.' + id))), looks: t.looks }; }) }));   // a mark whose looks were given stays won (lookBeat)
   },
   /* ---- the Iron Frame: S.frame { home } — brought home by the last special contract; from then on it adds the bay's
      `frame` to the base's defence (a bay knocked out: nothing until it is mended) and its skins show (js/looks.js) ---- */

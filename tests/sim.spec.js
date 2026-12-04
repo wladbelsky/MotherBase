@@ -1218,3 +1218,22 @@ test('special operatives: one comes with his leg, once, under his own name, what
   // a save: an operative nobody knows is refused
   expect(SIM.valid(S)).toBe(true); const T = JSON.parse(JSON.stringify(S)); T.staff.find(p => p.u).u = 'ghost'; expect(SIM.valid(T)).toBe(false);
 });
+
+test('review 7: a save is checked by own keys and whole numbers; a look won at a milestone is kept when its counter falls; a job teaches nobody on a course', () => {
+  const L = load(), { SIM, DEPT_I, LOOKS, CHAINS } = L; wreckOnly(CHAINS);
+  // names every object inherits pass a truthy lookup: not here
+  { const S = quiet(SIM, 71); S.cells.push({ i: 1, j: 0, key: 'academy', lvl: 1, job: null }); SIM.setTrain(S, 0, 'low'); SIM.recruit(S, 'zmeyev', []); expect(SIM.valid(S)).toBe(true);
+    const bad = f => { const T = JSON.parse(JSON.stringify(S)); f(T); return SIM.valid(T); };
+    for (const d of ['length', 'map', '1', 1.5, -1, 6]) expect(bad(T => { T.cells[1].tr.d = d; }), 'tr.d ' + d).toBe(false);
+    for (const u of ['constructor', 'toString', '__proto__', 5]) expect(bad(T => { T.staff[0].u = u; }), 'u ' + u).toBe(false);
+    for (const d of ['length', '0', 2.5]) expect(bad(T => { T.staff[0].d = d; }), 'p.d ' + d).toBe(false); expect(bad(T => { T.cells[1].tr.n = 'x'; })).toBe(false); }
+  // Yard yellow is won at 6 platforms standing: one dismantled later, it is still ours — and its mark stays won
+  { const S = quiet(SIM, 72), need = LOOKS.heli.yard.need.platforms; for (let k = 1; k < need; k++) S.cells.push({ i: k, j: 0, key: 'rig', lvl: 1, job: null });
+    expect(SIM.lookState(S, 'heli', 'yard').open).toBe(true); expect(S.look.got).toEqual([]); SIM.tick(S, 10); expect(S.look.got).toContain('heli.yard');
+    S.cells.pop(); expect(SIM.lookStat(S).platforms).toBe(need - 1); expect(SIM.lookState(S, 'heli', 'yard').open, 'kept').toBe(true);
+    const m = SIM.medals(S).find(m => m.k === 'platforms'); expect(m.tiers.find(t => t.looks.some(k => k.join('.') === 'heli.yard')).got).toBe(true); expect(m.have).toBe(need - 1);
+    expect(S.look.got.some(k => LOOKS[k.split('.')[0]][k.split('.')[1]].price || LOOKS[k.split('.')[0]][k.split('.')[1]].special), 'only milestones are given so').toBe(false); }
+  // the one on a course is passed over by a job's lesson
+  { const S = quiet(SIM, 73); S.staff = []; const a = SIM.enlist(S, DEPT_I.eng, 1); a.tr = 3000; for (let k = 0; k < 200; k++) SIM.staffJob(S, 'workshop', []); expect(a.g).toBe(1);
+    const b = SIM.enlist(S, DEPT_I.eng, 1); for (let k = 0; k < 200 && b.g === 1; k++) SIM.staffJob(S, 'workshop', []); expect(b.g).toBeGreaterThan(1); expect(a.g).toBe(1); }
+});

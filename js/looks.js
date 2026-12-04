@@ -122,6 +122,13 @@ Object.assign(SIM, {
     return { ok: true, price: st.price };
   },
   /* a look given outright (a special contract's reward: stage 11) */
+  /* on the beat: a look whose milestone is reached is given for good (review 7: platforms standing and the rating can fall again — a platform
+     dismantled, a department's level down with its wounded — and the look went with them, out of the paint shop's list even) */
+  lookBeat(S) {
+    if (!S.look) return; const st = this.lookStat(S);
+    for (const slot in LOOKS) for (const id in LOOKS[slot]) { const L = LOOKS[slot][id]; if (!L.need || L.free || L.special || L.price) continue;
+      const k = slot + '.' + id; if (S.look.got.includes(k)) continue; let ok = true; for (const n in L.need) if (!(st[n] >= this.need(S, L.need[n]))) ok = false; if (ok) S.look.got.push(k); }
+  },
   grantLook(S, slot, id) { if (!LOOKS[slot] || !LOOKS[slot][id]) return { ok: false, why: 'unknown' }; const k = slot + '.' + id; if (!S.look.got.includes(k)) S.look.got.push(k); return { ok: true }; }
 });
 SIM.MIGRATE[5] = s => { s.v = 6; SIM.lookInit(s); return s; };   // a save from before the paint shop

@@ -605,6 +605,16 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   its ring in twice `TURN_IN`); a hit helicopter skips the medbay with under `FLY.med + FLY.descend + 4` s left; a
   Viper flies home from a fight at `CAP.fast` at most; the away summary leaves an unread welcome alone; a paged
   card's pager is kept from drawing to drawing (`data-keep`, `UI.alike`).
+- **Review 7** (2026-12-04, the commits since review 6; `review 7:` tests in `tests/sim.spec.js` and `tests/review.spec.js`): `valid`
+  checks a department by a whole number and an operative by an own key (`DEPTS['length']` and `OPERATIVES['constructor']` are truthy
+  too — **a lookup in a table is no check of a value from a save**); a look won at a milestone is **given for good** on the beat
+  (`SIM.lookBeat` → `S.look.got`: platforms standing and the rating can fall again, and the look went with them), its medal's mark
+  with it; a guard lets go of a mark led more than 1.2 × `reach` from its platform, a boat takes no jet, steers round a pier's circle
+  besides the platforms' (`GUARDS.rocks`, made with `sync`) and fires at its own mark only within 240 m like at any other; a job's
+  lesson (`staffJob`) passes over somebody on a course; the PAINT card asks a look's state once a drawing; `sagaName` gives the name
+  or null; a record of one reads in the singular (`MEDALS[k].one`); Long Haul is not counted as under way in FLIGHTS. **Left as it
+  is**: the new optional fields (`cell.tr`, `p.tr`, `p.u`) and the module `academy` came without a new `SIM_V` — as `S.chains`,
+  `cell.r` and `matstore` did; the rule above ("a new field = a new `SIM_V`") is not kept for optional fields that `valid` checks.
 - **A repaint does not freeze the picture** (the user, 2026-12-04; measured: a base of 19 built again in one go took
   ~0.6 s, a quarter of it `lampPools`' rays). A new base scheme marks every platform `stale` (`PAINT.sync`) and
   `GAME.sync` builds `REPAINT_AT_ONCE` (2) of them again a frame (`staged()` brings it back), the gangways once the
@@ -1123,7 +1133,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=105`.
+  (WE's CEF caches aggressively). Current: `v=106`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

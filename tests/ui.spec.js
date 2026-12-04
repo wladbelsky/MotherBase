@@ -380,7 +380,7 @@ test('FLIGHTS names the special contract a helicopter is out on (the user, 2026-
   await wp.run(() => { const S = GAME.S, h = S.helis[0]; S.ops.auto = false; S.res.fuel = 500; S.board = [{ id: S.ops.nextId++, kind: 'special', leg: 0, min: 45, fuel: 70, chance: 1, reward: { money: 15000, saga: 0 }, exp: 1e15 }]; window.__r = GAME.cmd('dispatch', h.id, S.board[0].id).ok; });
   expect(await wp.run(() => [window.__r, GAME.S.helis[0].st])).toEqual([true, 'out']); await wp.page.click('#opsBtn');
   const t = await wp.run(() => document.querySelector('#card .row.heli .what').textContent); expect(t).toContain('— ★ Cold Trail'); expect(t).not.toContain('special contract');
-  expect(await wp.run(() => [sagaName({ leg: 1 }), sagaName({ reward: { saga: 2 } }), sagaName({})])).toEqual(['Night Ferry', 'Broken Tow', 'special contract']);
+  expect(await wp.run(() => [sagaName({ leg: 1 }), sagaName({ reward: { saga: 2 } }), sagaName({})])).toEqual(['Night Ferry', 'Broken Tow', null]);
 });
 
 test('a special operative in the roster: marked, his record tells who he is, no DISMISS; the journal says what the leg brought', async ({ wp }) => {

@@ -120,7 +120,7 @@ const VAR_STOCK = 2, VARIANTS = {
 /* what a contract is called: a board entry, a helicopter's `c`, or an event with kind / var */
 function contractName(c) { const v = c.var && VARIANTS[c.var]; return v ? v.name : CONTRACTS[c.kind].name; }
 /* a special contract by its own name (the user, 2026-12-04: FLIGHTS said only "special contract"); `c`: a contract, or an event that carries its leg */
-function sagaName(c) { const L = typeof SAGA !== 'undefined' && SAGA[c.leg != null ? c.leg : c.reward && c.reward.saga]; return L ? L.name : 'special contract'; }
+function sagaName(c) { const L = typeof SAGA !== 'undefined' && SAGA[c.leg != null ? c.leg : c.reward && c.reward.saga]; return L ? L.name : null; }
 /* a helicopter is bought for a free bay of a helipad or a hangar (the command platform's own comes with the game):
    what it costs, the level its platform must have, how long it is made ready */
 const HELI_COST = { light: { money: 1200, mat: 30 }, medium: { money: 3000, mat: 60 }, heavy: { money: 12000, mat: 200 }, attack: { money: 16000, mat: 250 } };

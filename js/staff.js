@@ -180,7 +180,7 @@ Object.assign(SIM, {
   /* a module built or raised may teach one of its department a grade */
   staffJob(S, key, ev) {
     if (this.prand(S) >= PROMOTE_JOB) return;
-    const d = DEPT_I[DEPT_OF[key]], c = S.staff.filter(p => p.d === d && !p.w && p.g < GRADES.length); if (!c.length) return;
+    const d = DEPT_I[DEPT_OF[key]], c = S.staff.filter(p => p.d === d && !p.w && !p.tr && p.g < GRADES.length); if (!c.length) return;   // not one on a course: its end would be a second grade for the one course (review 7)
     this.promote(S, c[Math.floor(this.prand(S) * c.length)], ev);
   },
   /* on the beat: the wounded mend, the reserve comes aboard */
@@ -188,7 +188,7 @@ Object.assign(SIM, {
     let back = false;
     for (const p of S.staff) if (p.w && (p.w -= OPS_BEAT) <= 0) { delete p.w; back = true; ev.push({ type: 'recovered', id: p.id }); }
     if (back) this.deptCheck(S, ev);
-    this.intake(S, ev); this.trainBeat(S, ev);
+    this.intake(S, ev); this.trainBeat(S, ev); this.lookBeat(S);   // (the looks' milestones: js/looks.js)
   },
   /* ---- the training ground (the user, 2026-12-04) ----
      Its cell carries the order `tr { d, doc, n }`: the department on its courses (null: nobody), the order they are taken in, courses begun.

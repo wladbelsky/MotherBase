@@ -25,6 +25,8 @@ const CONTRACTS = {
   special: { name: 'Special contract', w: 0 }           // never drawn: the chain in js/glory.js puts one on the board
 };
 /* More kinds by name (the user, 2026-12-03): the same five mechanically, each variant with its own length (`len`),
+   `cabin`: people or a load go along, so the attack helicopter, which has room for neither, does not fly it (the user,
+   2026-12-04: a Viper went out on Buoy maintenance);
    pay (`mul`; `ppl` for the people it brings), risk, the helicopters that may fly it (`heli`) and what the base
    must have for it to be offered (`need`: tier = the Comms tier, a department's key = its level — through SIM.need,
    so the difficulty scales it —, else a module's level; `intel`: the intel a survey brings instead of 1). A contract on the board
@@ -38,8 +40,8 @@ const VAR_STOCK = 2, VARIANTS = {
   courier:    { kind: 'cash',    name: 'Courier run',         w: 1.5, len: 0.5,  mul: 0.8 },
   rotation:   { kind: 'cash',    name: 'Rig crew rotation',   w: 1.5, len: 1.1,  mul: 1.15, heli: ['medium', 'heavy'] },
   vip:        { kind: 'cash',    name: 'VIP shuttle',         w: 1,   len: 0.7,  mul: 1.7, heli: ['light'] },
-  medevac:    { kind: 'cash',    name: 'Medevac',             w: 1,   len: 0.6,  mul: 1.5, need: { medbay: 1 } },
-  rescue:     { kind: 'cash',    name: 'Sea rescue',          w: 1,   len: 0.9,  mul: 1.8, risk: -0.07, need: { tier: 1 } },
+  medevac:    { kind: 'cash',    name: 'Medevac',             w: 1,   len: 0.6,  mul: 1.5, need: { medbay: 1 }, cabin: true },
+  rescue:     { kind: 'cash',    name: 'Sea rescue',          w: 1,   len: 0.9,  mul: 1.8, risk: -0.07, need: { tier: 1 }, cabin: true },
   castaways:  { kind: 'recruit', name: 'Castaways',           w: 1,   len: 0.7,  mul: 0.5 },
   specialist: { kind: 'recruit', name: 'Specialist transfer', w: 1,   len: 1.2,  mul: 2.5, ppl: 0.5, need: { tier: 1 } },
   evac:       { kind: 'recruit', name: 'Evacuation',          w: 1,   len: 1.3,  mul: 0.8, ppl: 1.8, risk: -0.05, need: { quarters: 2 } },
@@ -51,10 +53,10 @@ const VAR_STOCK = 2, VARIANTS = {
   intercept:  { kind: 'combat',  name: 'Intercept',           w: 1,   len: 0.9,  mul: 1.5, risk: -0.08, need: { tier: 2 } },
   /* opened by a department's level (the user, 2026-12-03): Extraction — work on other people's fields; Intel — more
      to find out; Security — patrols, boardings, assaults; the other three a couple each */
-  wellwork:   { kind: 'cash',    name: 'Well workover',       w: 1.5, len: 0.9,  mul: 1.35, need: { ext: 2 } },
-  spill:      { kind: 'cash',    name: 'Spill cleanup',       w: 1.5, len: 1.2,  mul: 1.7,  need: { ext: 3 } },
+  wellwork:   { kind: 'cash',    name: 'Well workover',       w: 1.5, len: 0.9,  mul: 1.35, need: { ext: 2 }, cabin: true },
+  spill:      { kind: 'cash',    name: 'Spill cleanup',       w: 1.5, len: 1.2,  mul: 1.7,  need: { ext: 3 }, cabin: true },
   drillcrew:  { kind: 'cash',    name: 'Drilling crew loan',  w: 1,   len: 1.5,  mul: 1.9,  heli: ['medium', 'heavy'], need: { ext: 4 } },
-  blowout:    { kind: 'cash',    name: 'Blowout control',     w: 1,   len: 1.1,  mul: 2.6,  risk: -0.09, need: { ext: 5 } },
+  blowout:    { kind: 'cash',    name: 'Blowout control',     w: 1,   len: 1.1,  mul: 2.6,  risk: -0.09, need: { ext: 5 }, cabin: true },
   crude:      { kind: 'supply',  name: 'Wellhead spares',     w: 1,   len: 1.0,  mul: 1.6,  need: { ext: 3 } },
   sweep:      { kind: 'recon',   name: 'Signal sweep',        w: 1.5, len: 0.8,  mul: 1.5,  need: { int: 2 } },
   shadow:     { kind: 'recon',   name: 'Shadowing a freighter', w: 1.5, len: 1.3, mul: 2.0, risk: -0.04, need: { int: 3 } },
@@ -67,9 +69,9 @@ const VAR_STOCK = 2, VARIANTS = {
   hostage:    { kind: 'combat',  name: 'Hostage rescue',      w: 0.8, len: 1.8,  mul: 3.6,  risk: -0.15, need: { sec: 6 } },
   ferry:      { kind: 'cash',    name: 'Ferry flight',        w: 1,   len: 1.4,  mul: 1.5,  need: { avi: 3 } },
   longhaul:   { kind: 'supply',  name: 'Long-range haul',     w: 1,   len: 1.9,  mul: 1.8,  need: { avi: 4 } },
-  refit:      { kind: 'cash',    name: 'Platform refit',      w: 1,   len: 1.3,  mul: 1.6,  need: { eng: 3 } },
+  refit:      { kind: 'cash',    name: 'Platform refit',      w: 1,   len: 1.3,  mul: 1.6,  need: { eng: 3 }, cabin: true },
   section:    { kind: 'supply',  name: 'Tower section lift',  w: 1,   len: 1.1,  mul: 2.4,  heli: ['heavy'], need: { eng: 4 } },
-  mercy:      { kind: 'cash',    name: 'Hospital ship run',   w: 1,   len: 0.8,  mul: 1.6,  need: { med: 2 } },
+  mercy:      { kind: 'cash',    name: 'Hospital ship run',   w: 1,   len: 0.8,  mul: 1.6,  need: { med: 2 }, cabin: true },
   relief:     { kind: 'recruit', name: 'Relief mission',      w: 1,   len: 1.4,  mul: 1.5,  ppl: 1.5, need: { med: 4 } },
   /* more of them, most for a base just begun (the user, 2026-12-03: the early board repeated itself): nothing asked
      for, or only a module an early base has */
@@ -81,12 +83,12 @@ const VAR_STOCK = 2, VARIANTS = {
   bulk:       { kind: 'supply',  name: 'Bulk materials lift', w: 1,   len: 1.3,  mul: 1.4,  need: { storage: 1 } },
   sister:     { kind: 'supply',  name: 'Sister rig handover', w: 1,   len: 1.0,  mul: 1.3,  need: { rig: 2 } },
   rush:       { kind: 'cash',    name: 'Rush delivery',       w: 1,   len: 0.35, mul: 0.95, risk: -0.03 },
-  pilot:      { kind: 'cash',    name: 'Harbour pilot transfer', w: 1, len: 0.6, mul: 1.0 },
-  geologists: { kind: 'cash',    name: 'Survey team taxi',   w: 1,   len: 0.8,  mul: 1.05 },
-  buoys:      { kind: 'cash',    name: 'Buoy maintenance',    w: 1,   len: 0.9,  mul: 1.15 },
-  trawlers:   { kind: 'cash',    name: 'Fishing fleet resupply', w: 1, len: 0.9, mul: 1.1 },
+  pilot:      { kind: 'cash',    name: 'Harbour pilot transfer', w: 1, len: 0.6, mul: 1.0, cabin: true },
+  geologists: { kind: 'cash',    name: 'Survey team taxi',   w: 1,   len: 0.8,  mul: 1.05, cabin: true },
+  buoys:      { kind: 'cash',    name: 'Buoy maintenance',    w: 1,   len: 0.9,  mul: 1.15, cabin: true },
+  trawlers:   { kind: 'cash',    name: 'Fishing fleet resupply', w: 1, len: 0.9, mul: 1.1, cabin: true },
   film:       { kind: 'cash',    name: 'Film crew',           w: 1,   len: 1.0,  mul: 1.3 },
-  lightship:  { kind: 'cash',    name: 'Lightship relief',    w: 1,   len: 1.2,  mul: 1.3 },
+  lightship:  { kind: 'cash',    name: 'Lightship relief',    w: 1,   len: 1.2,  mul: 1.3, cabin: true },
   fuelstop:   { kind: 'cash',    name: 'Fuel stop for a guest', w: 1,  len: 0.5,  mul: 1.1,  need: { helipad: 1 } },
   hands:      { kind: 'recruit', name: 'Deckhands from port', w: 1,   len: 0.8,  mul: 0.8 },
   trainees:   { kind: 'recruit', name: 'Trainee intake',      w: 1,   len: 1.0,  mul: 0.6,  ppl: 1.4 },
@@ -237,7 +239,7 @@ Object.assign(SIM, {
     this.sagaOffer(S);
   },
   /* may this helicopter fly this contract? */
-  fits(h, c) { const T = HELI[h.type], V = c.var && VARIANTS[c.var]; if (V && V.heli && !V.heli.includes(h.type)) return false; if (c.kind === 'special') return SAGA[c.leg].heli.includes(h.type); return CONTRACTS[c.kind].attack ? !!T.combat || !!(V && V.heli) : T.combat ? c.kind === 'cash' : (c.kind !== 'recruit' || T.people > 0); },
+  fits(h, c) { const T = HELI[h.type], V = c.var && VARIANTS[c.var]; if (V && V.heli && !V.heli.includes(h.type)) return false; if (V && V.cabin && T.combat) return false; if (c.kind === 'special') return SAGA[c.leg].heli.includes(h.type); return CONTRACTS[c.kind].attack ? !!T.combat || !!(V && V.heli) : T.combat ? c.kind === 'cash' : (c.kind !== 'recruit' || T.people > 0); },
   /* what a contract comes to for a helicopter: { time (s), fuel, reward, chance } — the difficulty scales the time
      and the fuel, the helicopter's type the rest */
   sortie(S, h, c) {

@@ -569,7 +569,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   helicopter's); Aviation, Engineering, Medical two each. `SIM.deptOpens(S, d)` lists them: the CREW card shows a
   picked department's open ones and the level of the next, the radio names the new ones when a level is gained.
 - Contracts: supply (materials), charter (money), crew pickup (people), survey (intel: charters pay more), escort
-  (money, attack helicopters only — offered once one is based). `SIM.sortie(S, h, c)` is the only place a contract is
+  (money, attack helicopters only — offered once one is based). An attack helicopter also
+  flies charters, but not the variants marked `cabin` (people or a load go along: buoys, a lightship's relief,
+  medevac…; the user, 2026-12-04). `SIM.sortie(S, h, c)` is the only place a contract is
   turned into numbers for a helicopter. Rewards grow with the Comms tier.
 - The dispatcher (`S.ops.auto`, on by default; off while away): on a beat of `OPS_BEAT` 5 s of game time every ready
   helicopter takes the contract that scores best under `S.ops.prio` and that there is fuel for. The beat is a grid in
@@ -1027,7 +1029,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=85`.
+  (WE's CEF caches aggressively). Current: `v=86`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

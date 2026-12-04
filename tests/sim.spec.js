@@ -359,7 +359,9 @@ test('which helicopter flies what, and what a contract comes to for it', () => {
     esc = { id: 3, kind: 'combat', min: 10, fuel: 16, chance: 0.8, reward: { money: 1300 } }, crew = { id: 4, kind: 'recruit', min: 10, fuel: 16, chance: 0.9, reward: { people: 2, money: 100 } };
   expect(['light', 'medium', 'heavy', 'attack'].map(t => SIM.fits(mk(t), c))).toEqual([true, true, true, false]);
   expect(['light', 'medium', 'heavy', 'attack'].map(t => SIM.fits(mk(t), esc))).toEqual([false, false, false, true]);
-  expect(SIM.fits(mk('attack'), cash)).toBe(true); expect(SIM.fits(mk('attack'), crew)).toBe(false);
+  expect(SIM.fits(mk('attack'), cash)).toBe(true); expect(SIM.fits(mk('attack'), crew)).toBe(false); const vr = v => Object.assign({}, cash, { var: v });
+  expect(['courier', 'rush', 'film', 'ferry', 'fuelstop'].map(v => SIM.fits(mk('attack'), vr(v))), 'charters with nothing to carry').toEqual([true, true, true, true, true]);
+  expect(['buoys', 'lightship', 'trawlers', 'geologists', 'pilot', 'medevac', 'rescue', 'wellwork', 'spill', 'blowout', 'refit', 'mercy'].filter(v => SIM.fits(mk('attack'), vr(v)) || !SIM.fits(mk('medium'), vr(v))), 'people or a load go along: no work for the attack helicopter').toEqual([]);
   const m = SIM.sortie(S, mk('medium'), c), l = SIM.sortie(S, mk('light'), c), hv = SIM.sortie(S, mk('heavy'), c);
   expect(m).toEqual({ time: 600, fuel: 16, reward: { mat: 30 }, chance: 0.9 });
   expect(l.time).toBeLessThan(m.time); expect(l.fuel).toBeLessThan(m.fuel); expect(l.reward.mat).toBe(18);

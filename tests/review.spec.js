@@ -654,21 +654,21 @@ test('one-only platforms leave the build list once they stand; an attack helicop
   expect(t.txt).toContain('standing by for the raid'); expect(t.txt).toContain('held for the raid'); expect(t.off).toBe(true);
 });
 
-test('in a raid the patrol boats leave their rounds for the raiders, keep clear of the platforms and turn no faster than a boat can; after it they are back on their rounds', async ({ wp }) => {
+test('in a raid the patrol boats and the quadcopters leave their rounds for the raiders; a boat keeps clear of the platforms; neither turns faster than it can; after it they are back on their rounds', async ({ wp }) => {
   await wp.boot({ query: '?demo=124&raids=cosmetic' });
-  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'boatyard', lvl: 2, job: null }, { i: 0, j: 1, key: 'storage', lvl: 1, job: null }, { i: 1, j: 1, key: 'rig', lvl: 1, job: null }); GAME.sync(); window.__g = { near: 1e9, plat: 1e9, turn: 0, free: 0, ids: {}, last: {} }; });
-  const look = () => wp.run(() => { const G = window.__g; for (const u of GUARDS.list) { if (u.kind !== 'boat' || u.st !== 'patrol' || !u.free) { delete G.last[u.id]; continue; } const p = u.g.position; G.free++; G.ids[u.id] = 1;
-    for (const P of PLATFORMS) G.plat = Math.min(G.plat, Math.hypot(p.x - P.group.position.x, p.z - P.group.position.z));
-    if (u.tgt) G.near = Math.min(G.near, Math.hypot(p.x - u.tgt.g.position.x, p.z - u.tgt.g.position.z)); const h0 = G.last[u.id]; if (h0 != null) G.turn = Math.max(G.turn, Math.abs(angleWrap(u.h - h0))); G.last[u.id] = u.h; } });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'boatyard', lvl: 2, job: null }, { i: 0, j: 1, key: 'storage', lvl: 1, job: null }, { i: 1, j: 1, key: 'rig', lvl: 1, job: null }, { i: -1, j: 0, key: 'dronebay', lvl: 1, job: null }); GAME.sync(); window.__g = { near: 1e9, plat: 1e9, turn: 0, turnD: 0, low: 1e9, free: 0, ids: {}, last: {} }; });
+  const look = () => wp.run(() => { const G = window.__g; for (const u of GUARDS.list) { if (u.st !== 'patrol' || !u.free) { delete G.last[u.id]; continue; } const p = u.g.position, boat = u.kind === 'boat'; G.free++; G.ids[u.id] = 1; if (!boat) G.low = Math.min(G.low, p.y);
+    if (boat) for (const P of PLATFORMS) G.plat = Math.min(G.plat, Math.hypot(p.x - P.group.position.x, p.z - P.group.position.z));
+    if (u.tgt) G.near = Math.min(G.near, Math.hypot(p.x - u.tgt.g.position.x, p.z - u.tgt.g.position.z)); const h0 = G.last[u.id]; if (h0 != null) { const k = boat ? 'turn' : 'turnD'; G[k] = Math.max(G[k], Math.abs(angleWrap(u.h - h0))); } G.last[u.id] = u.h; } });
   for (let k = 0; k < 480; k++) { await wp.sim(0.25); await look(); }
   const G = await wp.run(() => window.__g);
-  expect(Object.keys(G.ids).length, 'every boat went: the one of the command platform and the two of the yard').toBe(3); expect(G.free).toBeGreaterThan(200);
-  expect(G.near, 'up to the ring of its mark').toBeLessThan(40); expect(G.plat, 'never under a deck').toBeGreaterThan(24); expect(G.turn, 'rad in a quarter of a second').toBeLessThanOrEqual(1.1 * 0.25 + 0.02);
+  expect(Object.keys(G.ids).length, 'every one went: the boat of the command platform, the two of the yard, the two quadcopters').toBe(5); expect(G.free).toBeGreaterThan(200);
+  expect(G.near, 'up to the ring of its mark').toBeLessThan(40); expect(G.plat, 'never under a deck').toBeGreaterThan(24); expect(G.turn, 'rad in a quarter of a second').toBeLessThanOrEqual(1.1 * 0.25 + 0.02); expect(G.turnD).toBeLessThanOrEqual(1.7 * 0.25 + 0.02); expect(G.turnD).toBeGreaterThan(0); expect(G.low, 'a quadcopter stays up').toBeGreaterThan(40);
   // the raid over: back onto their rounds, and from there home as ever
   await wp.run(() => { AUD.demo = 0; RAID.end(); }); let back = -1;
   for (let k = 0; k < 150 && back < 0; k++) { await wp.sim(1); if (await wp.run(() => GUARDS.list.every(u => !u.free))) back = k; }
   expect(back, 'seconds until the last was on its round').toBeGreaterThan(-1);
-  expect(await wp.run(() => GUARDS.list.filter(u => u.kind === 'boat' && u.st === 'patrol').every(u => Math.abs(Math.hypot(u.g.position.x - u.x, u.g.position.z - u.z) - 29) < 6))).toBe(true);
+  expect(await wp.run(() => GUARDS.list.filter(u => u.st === 'patrol').every(u => Math.abs(Math.hypot(u.g.position.x - u.x, u.g.position.z - u.z) - (u.kind === 'boat' ? 29 : 35 + u.k * 2)) < 6 && (u.kind === 'boat' || Math.abs(u.g.position.y - 44 - u.k * 3) < 3)))).toBe(true);
 });
 
 test('raiders curve onto their ring and off it, never a turn on the spot; one shot down keeps its way on; the submarine goes under and fires; the prize boat patrols', async ({ wp }) => {

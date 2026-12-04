@@ -1210,7 +1210,7 @@ test('special operatives: one comes with his leg, once, under his own name, what
   S.cells.find(x => x.key === 'command').lvl = 1; const cap = SIM.staffCap(S); while (S.staff.length < cap) SIM.enlist(S, 0, 1); const full = S.staff.length;
   ev = []; SIM.sagaDone(S, CHAINS.jungle.legs[1], ev); const z = S.staff.find(p => p.u === 'zmeyev'); expect(SIM.chainDone(S, 'jungle')).toBe(true);
   expect([S.staff.length, S.people.n, z.d, z.g], 'aboard over a full house').toEqual([full + 1, full + 1, DEPT_I.sec, 5]); expect(ev.find(e => e.type === 'operative')).toEqual({ type: 'operative', id: z.id, key: 'zmeyev' });
-  expect(SIM.person(z)).toEqual({ first: 'John', last: 'Zmeyev', name: 'John Zmeyev', call: 'Adder' }); expect(SIM.recruit(S, 'zmeyev', []), 'once').toBe(null); expect(SIM.recruit(S, 'nobody', [])).toBe(null); expect(S.staff.length).toBe(full + 1);
+  expect(SIM.person(z)).toEqual({ first: 'John', last: 'Zmeyev', name: 'John Zmeyev', call: 'Jack' }); expect(SIM.recruit(S, 'zmeyev', []), 'once').toBe(null); expect(SIM.recruit(S, 'nobody', [])).toBe(null); expect(S.staff.length).toBe(full + 1);
   // he stays, and nothing lays him up
   expect(SIM.dismiss(S, z.id)).toEqual({ ok: false, why: 'unique' }); expect(SIM.tough(z)).toBe(true); expect(SIM.tough(S.staff[0])).toBe(false);
   const mate = SIM.enlist(S, DEPT_I.sec, 2), h = { crew: [], team: [z.id, mate.id] }; ev = []; SIM.crewBack(S, h, false, ev); expect([z.w, mate.w > 0]).toEqual([undefined, true]); expect(ev.find(e => e.type === 'wounded').ids).toEqual([mate.id]);

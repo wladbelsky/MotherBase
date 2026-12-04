@@ -27,7 +27,7 @@ const GRADES = ['Deckhand', 'Operator', 'Specialist', 'Chief', 'Master'];
    the roster, `hail` on the radio when they come. A new one is a row here and an `agent` on a leg. **Keys are saved: append only.**
    Nods to other games are welcome in names like these — close, never one to one (CLAUDE.md). */
 const OPERATIVES = {
-  zmeyev: { first: 'John', last: 'Zmeyev', call: 'Adder', d: 'sec', g: 5, tough: true, bio: 'went into the jungle alone and came out with the job done; never laid up', hail: 'A stranger walks off the helicopter out of the jungle: John Zmeyev reports to Security.' }
+  zmeyev: { first: 'John', last: 'Zmeyev', call: 'Jack', d: 'sec', g: 5, tough: true, bio: 'went into the jungle alone and came out with the job done; never laid up', hail: 'A stranger walks off the helicopter out of the jungle: John Zmeyev reports to Security.' }
 };
 /* the training ground: s a course takes by the grade held (1 → 2 … 4 → 5; the difficulty scales it), and the order people are taken in —
    the highest grades first, the lowest first, or one and the other in turn */
@@ -54,7 +54,20 @@ const NAMES = [   // English, Slavic, Japanese, Scandinavian (the user's choice,
 const CALLS = ['Kestrel', 'Anvil', 'Rook', 'Sable', 'Tern', 'Gannet', 'Mako', 'Drift', 'Ember', 'Flint', 'Harbor', 'Jackal', 'Lynx', 'Marlin', 'Nomad', 'Onyx', 'Petrel', 'Quill', 'Raven', 'Shoal',
   'Tundra', 'Umber', 'Vesper', 'Wren', 'Yarrow', 'Zephyr', 'Basalt', 'Cinder', 'Dune', 'Fathom', 'Gale', 'Heron', 'Ibis', 'Juniper', 'Kelp', 'Lark', 'Moss', 'Nettle', 'Osprey', 'Pike',
   'Reef', 'Squall', 'Thistle', 'Vole', 'Wake', 'Bramble', 'Cobalt', 'Dagger', 'Echo', 'Fox', 'Garnet', 'Hawk', 'Iron', 'Jade', 'Kite', 'Lumen', 'Mica', 'North', 'Otter', 'Pilot',
-  'Rust', 'Skua', 'Talon', 'Wolf', 'Atlas', 'Brine', 'Comet', 'Delta', 'Glacier', 'Lantern', 'Mast', 'Oar'];
+  'Rust', 'Skua', 'Talon', 'Wolf', 'Atlas', 'Brine', 'Comet', 'Delta', 'Glacier', 'Lantern', 'Mast', 'Oar',
+  // the nicknames real crews give each other (the user, 2026-12-04: the first lot was dull) — earned by a mishap, a habit, a build, a home town, the radio alphabet
+  'Snort', 'Smoke', 'Pickle', 'Road', 'Sniper', 'Bambi', 'Gonzo', 'Hoser', 'Mumbles', 'Dozer', 'Cricket', 'Taco', 'Noodle', 'Waldo',
+  'Speedy', 'Stretch', 'Biscuit', 'Tinker', 'Sparky', 'Chips', 'Boomer', 'Shaky', 'Lefty', 'Lucky', 'Dusty', 'Rusty', 'Bones', 'Doc',
+  'Preacher', 'Cowboy', 'Gramps', 'Junior', 'Bingo', 'Splash', 'Tally', 'Bogey', 'Winchester', 'Buster', 'Crash', 'Skid', 'Wobble', 'Bounce',
+  'Ditch', 'Puddle', 'Soggy', 'Tumble', 'Stumbles', 'Fumbles', 'Doorstop', 'Ballast', 'Dipstick', 'Gasket', 'Sprocket', 'Rivet', 'Wingnut', 'Grommet',
+  'Lugnut', 'Bolts', 'Torque', 'Static', 'Squelch', 'Feedback', 'Dial', 'Fuse', 'Shorty', 'Tiny', 'Moose', 'Bear', 'Badger', 'Ferret',
+  'Possum', 'Gopher', 'Gecko', 'Magpie', 'Pelican', 'Puffin', 'Walrus', 'Squid', 'Shrimp', 'Barnacle', 'Pops', 'Padre', 'Deacon', 'Professor',
+  'Sheriff', 'Judge', 'Duke', 'Baron', 'Chief', 'Skipper', 'Bosun', 'Cookie', 'Smokey', 'Toast', 'Crispy', 'Waffle', 'Pancake', 'Muffin',
+  'Pretzel', 'Peanut', 'Pepper', 'Ginger', 'Nutmeg', 'Cheddar', 'Gravy', 'Chowder', 'Nacho', 'Hotdog', 'Hollywood', 'Vegas', 'Tex', 'Dakota',
+  'Yukon', 'Reno', 'Sunshine', 'Thunder', 'Lightning', 'Hammer', 'Nails', 'Chisel', 'Wrench', 'Crowbar', 'Shovel', 'Bucket', 'Mop',
+  'Ladder', 'Anchor', 'Buoy', 'Compass', 'Sextant', 'Bilge', 'Rudder', 'Keel', 'Capstan', 'Halyard', 'Whiskey', 'Tango', 'Foxtrot', 'Zulu',
+  'Oscar', 'Kilo', 'Romeo', 'Sierra', 'Victor', 'Bravo', 'Lima', 'Papa', 'Yankee', 'Ghost', 'Shadow', 'Phantom', 'Banshee',
+  'Gremlin', 'Goblin', 'Wizard', 'Merlin', 'Jester', 'Joker', 'Ace', 'Deuce', 'Trey', 'Domino', 'Checkers', 'Poker', 'Dice', 'Snake-eyes'];
 
 Object.assign(SIM, {
   /* the people a state starts with: S.people.n of them, the first four one each to Extraction, Aviation, Engineering, Intel */

@@ -293,7 +293,7 @@ const UI = {
     const sg = n('saga'); if (sg) L.push(`<b>${sg}</b> special ${sg === 1 ? 'contract' : 'contracts'} done`);
     const ships = n('shipout'); if (ships) L.push(`${ships} supply ${ships === 1 ? 'ship' : 'ships'} called` + (sum('shipout', e => e.money) ? ` — $${fmt(sum('shipout', e => e.money))} for oil` : ''));
     const crew = sum('hired', e => e.ids.length); if (crew) L.push(`${crew} ${crew === 1 ? 'recruit' : 'recruits'} came aboard`);
-    L.push(a.capped ? `Only the first ${fmtTime(a.credited)} counted — Comms raises it.` : 'Nothing new took off while you were away.');
+    if (a.capped) L.push(`Only the first ${fmtTime(a.credited)} counted — Comms raises it.`);   // ("Nothing new took off while you were away" stood here otherwise: taken out, the user, 2026-12-04 — it read as news, every time)
     this.el.away.innerHTML = `<div class="hd"><b>WHILE YOU WERE AWAY</b><span>${fmtTime(a.away)}</span><button>×</button></div>` + L.map(s => `<div>${s}</div>`).join('');
     this.awayPlace(); this.el.away.hidden = false; this.awayT = AWAY_SHOW; this.awayIdle = 0; this.awaySeen = false;   // somebody there is known by a mouse movement from now on
     RADIO.say(`Welcome back — ${fmtTime(a.away)} away, $${fmt(Math.max(0, g.money))} earned.`);

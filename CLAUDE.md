@@ -691,7 +691,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   Deckhand, Operator, Specialist, Chief, Master), `at` the day of arrival, `w` seconds left in the medbay;
   `S.hr { next, rng, lv }`; a helicopter's `crew` [ids] while it is out. `S.people.n` always equals `S.staff.length`.
 - **Names are never stored**: `SIM.person(p)` makes the name and the callsign from the seed and the pools
-  (`NAMES`: four pools — English, Slavic, Japanese, Scandinavian, the user's choice — of 32 first and 32 last names each, `CALLS`). **The pools are append-only** — a changed entry renames
+  (`NAMES`: four pools — English, Slavic, Japanese, Scandinavian, the user's choice — of 32 first and 32 last names each, `CALLS`). The callsigns were more than tripled (the user, 2026-12-04: the first lot was dull — nicknames of the kind real crews give: a mishap, a habit, the radio alphabet); **a pool made longer deals its entries out anew** (the pick is the seed modulo the pool's length), so that renamed every callsign once. **The pools are append-only** — a changed entry renames
   people in every save.
 - **Nobody is managed by hand** (the user's choice). A newcomer goes to the department shortest of people for what it
   runs — each standing module level weighs for its department (`DEPT_OF`) — with its own aptitude counting for a head
@@ -765,7 +765,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   person carries `u`, the key (**saved: append only**; `valid` refuses one it does not know); name, callsign, department and grade are
   the row's (`SIM.person`). They come aboard whatever the quarters hold, are never dismissed (`why: 'unique'`), and `tough` ones are
   never laid up (a failed sortie, a raid). In the roster: a gold star, the row's `bio` in the record, no DISMISS. A new one is a row
-  there and an `agent` on a leg. The first: **John Zmeyev, "Adder"** (Security, Master, tough), who comes home with **Cold Jungle**
+  there and an `agent` on a leg. The first: **John Zmeyev, "Jack"** (Security, Master, tough), who comes home with **Cold Jungle**
   (`jungle`: Righteous Mission, 6 h, 60 %; Operation Snake Catcher, 10 h, 50 % — from Command 2, rating 600, Security 3 then 4, one of
   Security put down alone each time; rebels in an unnamed jungle building a nuclear weapon of a new kind) — a nod to a jungle
   infiltration in another game, in tone and in names near it.
@@ -1123,7 +1123,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=104`.
+  (WE's CEF caches aggressively). Current: `v=105`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

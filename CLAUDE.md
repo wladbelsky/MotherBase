@@ -575,8 +575,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   through `SIM.need`): Extraction — field work for others (Well workover 2, Spill cleanup 3, Drilling crew loan 4,
   Blowout control 5); Intel — surveys (Signal sweep 2 … Deep-field survey 5, the deep ones bring 2–3 intel);
   Security — Sector patrol 2, Boarding party 3, Seizing a rig 4, Night assault 5, Hostage rescue 6 (the attack
-  helicopter's); Aviation, Engineering, Medical two each. `SIM.deptOpens(S, d)` lists them: the CREW card shows a
-  picked department's open ones and the level of the next, the radio names the new ones when a level is gained.
+  helicopter's); Aviation, Engineering, Medical two each. `SIM.deptOpens(S, d)` lists them: the radio names
+  the new ones when a level is gained (the CREW card no longer lists them: taken out, the user, 2026-12-04).
 - Contracts: supply (materials), charter (money), crew pickup (people), survey (intel: charters pay more), escort
   (money, attack helicopters only — offered once one is based). An attack helicopter also
   flies charters, but not the variants marked `cabin` (people or a load go along: buoys, a lightship's relief,
@@ -1038,7 +1038,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=90`.
+  (WE's CEF caches aggressively). Current: `v=91`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

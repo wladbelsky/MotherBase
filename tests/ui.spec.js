@@ -8,7 +8,7 @@ const tick = wp => wp.run(() => UI.refresh());
 test('a new base is welcomed once: said again after a reload unread, gone for good on a click, back after a reset; a save brought in is not greeted', async ({ wp, page }) => {
   await wp.boot({ hello: true });
   const box = () => wp.run(() => { const a = document.getElementById('away'); return { on: !a.hidden, txt: a.hidden ? '' : a.innerText.replace(/\s+/g, ' '), w: a.getBoundingClientRect().width, right: a.getBoundingClientRect().right, left: a.getBoundingClientRect().left }; });
-  let b = await box(); expect(b.on).toBe(true); expect(b.txt).toMatch(/^WELCOME ABOARD a new base/); for (const w of ['BUILD', 'FLIGHTS', 'CREW', 'Music brings raids']) expect(b.txt).toContain(w);
+  let b = await box(); expect(b.on).toBe(true); expect(b.txt).toMatch(/^WELCOME ABOARD a new base/); for (const w of ['BUILD', 'FLIGHTS', 'CREW', 'RAIDS', 'up to 8 hours']) expect(b.txt).toContain(w);
   expect(b.left).toBeGreaterThanOrEqual(0); expect(b.right).toBeLessThanOrEqual(1280);
   expect(await wp.run(() => document.getElementById('away').getBoundingClientRect().top - document.getElementById('bar').getBoundingClientRect().bottom), 'under the bar').toBeGreaterThanOrEqual(4);
   await wp.run(() => GAME.save(Date.now(), true)); await wp.reload(); await wp.sim(0.2);

@@ -212,8 +212,9 @@ const UI = {
       '<b>BUILD</b> — more platforms: rigs for oil, storage, a helipad, quarters for the crew. A click on a platform upgrades it.',
       '<b>FLIGHTS</b> — helicopters fly contracts for money, materials and people. They are sent out for you; pick one yourself any time.',
       '<b>CREW</b> — the people brought in fill six departments; their levels quicken the work and open new contracts.',
-      'The numbers on top open too: where the oil goes, what is sold, the market.',
-      (we ? 'Music brings raids — how hard they bite is in the wallpaper’s properties. ' : '') + 'The base keeps working while you are away, for some hours; Comms makes that longer.'];
+      'Tap a number in the top bar to see what is behind it — oil, fuel, the materials market.'].concat(
+      we ? ['<b>RAIDS</b> — music playing on this computer calls raiders in. The wallpaper’s properties set whether they can do harm.'] : [],
+      [`<b>AWAY</b> — the base works on without you, up to ${OFFLINE_H} hours at a time. A Comms platform makes that longer.`]);
     this.el.away.classList.add('hello');
     this.el.away.innerHTML = '<div class="hd"><b>WELCOME ABOARD</b><span>a new base</span><button>×</button></div>' + L.map(s => `<div>${s}</div>`).join('');
     this.awayPlace(); this.el.away.hidden = false; this.awayT = HELLO_SHOW; this.awayIdle = 0; this.awaySeen = false; this.helloOn = true;
@@ -477,8 +478,6 @@ const UI = {
         h += `<button class="row${c.dept === i ? ' sel' : ''}" data-act="dept" data-d="${i}"><b>${d.name}</b><span class="what">${n} ${n === 1 ? 'person' : 'people'} · ${d.gives} +${Math.round(b)} %</span>` +
           `<span class="cost">level ${l}${l < DEPT_MAX ? `<br>${pts} / ${(l + 1) * (l + 1)}` : ''}</span></button>`;
       });
-      if (c.dept != null) { const o = SIM.deptOpens(S, c.dept), on = o.filter(x => x.open), nx = o.find(x => !x.open);   // the contracts its level opens: those open, and the next one only
-        if (o.length) h += `</div><div class="note">Contracts: ${on.length ? on.map(x => x.name).join(', ') : 'none yet'}${nx ? ` — next at level ${nx.need}` : ''}</div><div class="list">`; }
       const all = S.staff.filter(p => c.dept == null || p.d === c.dept).sort((a, b) => a.d - b.d || b.g - a.g || a.id - b.id), per = Math.max(3, clamp(Math.floor((innerHeight - 500) / 24), 5, 14) - (c.cut || 0)), pages = Math.max(1, Math.ceil(all.length / per));
       c.page = clamp(c.page, 0, pages - 1); shrink = () => per > 3 && (c.cut = (c.cut || 0) + 1, true);
       h += `</div><div class="sub">ROSTER — ${c.dept == null ? 'ALL' : DEPTS[c.dept].name.toUpperCase()}<button class="mini" data-act="page" data-p="-1">◀</button><span class="pg">${c.page + 1} / ${pages}</span><button class="mini" data-act="page" data-p="1">▶</button></div><div class="list">`;

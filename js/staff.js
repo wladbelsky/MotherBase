@@ -102,6 +102,14 @@ Object.assign(SIM, {
   who(S, id) { return S.staff.find(p => p.id === id) || null; },
   flying(S, id) { return S.helis.some(h => h.st === 'out' && ((h.crew && h.crew.includes(id)) || (h.team && h.team.includes(id)))); },
   status(S, p) { return p.w ? 'medbay' : this.flying(S, p.id) ? 'contract' : 'duty'; },
+  /* let go for good (the user, 2026-12-04): only somebody on duty — not out on a contract, not in the medbay. The bunk is free for the next one
+     waiting ashore (staffBeat); the department loses the grade. */
+  dismiss(S, id, ev) {
+    const p = this.who(S, id); if (!p) return { ok: false, why: 'unknown' };
+    if (this.status(S, p) !== 'duty' || S.helis.some(h => (h.crew && h.crew.includes(id)) || (h.team && h.team.includes(id)))) return { ok: false, why: 'busy' };
+    S.staff.splice(S.staff.indexOf(p), 1); S.people.n = S.staff.length; if (ev) ev.push({ type: 'dismissed', id, s: p.s, d: p.d }); this.deptCheck(S, null);
+    return { ok: true };
+  },
   promote(S, p, ev) { if (!p || p.g >= GRADES.length) return; p.g++; if (ev) ev.push({ type: 'promoted', id: p.id, g: p.g }); this.deptCheck(S, ev); },
   /* ---- what flying does to them ---- */
   /* the crew of a sortie: Aviation's best who are on duty and not in the air (a short crew is made up by hired hands) */

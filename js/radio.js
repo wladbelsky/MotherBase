@@ -27,6 +27,7 @@ const RADIO = {
         return `${e.ids.length} new hands aboard: ${this.list(S, e.ids.slice(0, 4), n => n.last)}${e.ids.length > 4 ? ' and others' : ''}.`; }
       case 'wounded': return e.raid ? null : `${this.list(S, e.ids, n => n.name)} taken to the medbay.`;
       case 'recovered': { const n = this.nm(S, e.id); return n ? `${n.name} is back on duty.` : null; }
+      case 'dismissed': return `${SIM.person(e).name} has left the base.`;
       case 'promoted': { const n = this.nm(S, e.id); return n ? `${n.name} made ${GRADES[e.g - 1]}.` : null; }
       case 'saga': { const L = SAGA[e.leg]; return `Special contract done — ${L.name}.` + (e.look ? ` The ${LOOKS[e.look[0]][e.look[1]].name} paint is ours.` : SAGA_SAID[L.chain] && SIM.chainDone(S, L.chain) ? ' ' + SAGA_SAID[L.chain] : L.chain === 'haul' ? ' Everything costs a little less from here on.' : ''); }
       case 'frame': return 'All hands: the Iron Frame is coming home.';

@@ -488,7 +488,7 @@ const UI = {
       // the record of the one picked: in a place of its own that is always there, so the list keeps its length and nobody moves (the user, 2026-12-04:
       // opened in its row, it made the card taller, the pages shorter, and the one clicked went elsewhere, to another page even)
       const who = S.staff.find(p => p.id === c.sel);
-      h += `</div><div class="who">${who ? `<span class="more">${GRADES[who.g - 1]} · ${DEPTS[who.d].name} · ${ST[SIM.status(S, who)]} · aboard since ${new Date(who.at * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span>` : 'Pick a name for the record.'}</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay</div>`;
+      h += `</div><div class="who">${who ? `<span class="more">${GRADES[who.g - 1]} · ${DEPTS[who.d].name} · ${ST[SIM.status(S, who)]} · aboard since ${new Date(who.at * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span><button class="mini" data-act="fire" data-id="${who.id}"${SIM.status(S, who) === 'duty' ? '' : ' disabled'}>DISMISS</button>` : 'Pick a name for the record.'}</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay</div>`;
     }
     else if (c.type === 'paint') {
       const home = !!(S.frame && S.frame.home); if (c.tab === 'frame' && !home) c.tab = 'base';               // the Iron Frame's tab: only once it is here
@@ -530,6 +530,8 @@ const UI = {
     else if (d.act === 'ppart') { c.part = !c.part; c.pg = 0; this.draw(); }
     else if (d.act === 'ppage') { c.pg = (c.pg || 0) + +d.p; this.draw(); }
     else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }
+    else if (d.act === 'fire') { const p = SIM.who(GAME.S, +d.id); if (p && SIM.status(GAME.S, p) === 'duty') { const n = SIM.person(p), w = GAME.S.people.reserve;   // asked once more: nobody comes back
+      this.ask(`<b>DISMISS ${n.name.toUpperCase()}?</b><span>${GRADES[p.g - 1]}, ${DEPTS[p.d].name}. Gone for good${w ? '; the bunk goes to one of those waiting ashore' : ''}.</span>`, 'DISMISS', () => { if (GAME.cmd('dismiss', p.id).ok && this.card && this.card.type === 'crew') { this.card.sel = 0; this.draw(); } }); } }
     else if (d.act === 'prio') { GAME.cmd('setPrio', PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length]); this.draw(); }
     else if (d.act === 'ptab') { c.tab = d.tab; c.pg = 0; this.draw(); }
     else if (d.act === 'look') { GAME.cmd(SIM.lookState(GAME.S, d.slot, d.id).open ? 'setLook' : 'buyLook', d.slot, d.id); this.draw(); }

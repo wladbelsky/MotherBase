@@ -147,6 +147,14 @@ test('CREW: the departments, the roster a page at a time, a department picked, a
   expect(c.men).toBe(1); expect(c.txt).toContain('ROSTER — AVIATION'); expect(c.txt).toContain(names[1]);
   await wp.page.click('#card .row.man');
   expect(await wp.run(() => document.querySelector('#card .more').textContent)).toMatch(/^Operator · Aviation · on (duty|a contract) · aboard since 21 Jun 2026$/);
+  // DISMISS beside the record: asked once more, then the person is gone and the department has one fewer; not somebody out on a contract
+  const n0 = await wp.run(() => GAME.S.staff.length), gone = await wp.run(() => +document.querySelector('#card .who .mini').dataset.id);
+  const fly = await wp.run(() => { const S = GAME.S, h = S.helis[0]; return h.st === 'out' && h.crew && h.crew.includes(+document.querySelector('#card .who .mini').dataset.id); });
+  expect(await wp.run(() => document.querySelector('#card .who .mini').disabled)).toBe(fly);
+  if (!fly) { await wp.page.click('#card .who .mini'); expect(await wp.run(() => document.getElementById('ask').innerText)).toMatch(/^DISMISS /); expect(await wp.run(() => GAME.S.staff.length), 'not before the yes').toBe(n0);
+    await wp.page.click('#ask [data-a="y"]'); expect(await wp.run(id => [GAME.S.staff.length, GAME.S.people.n, GAME.S.staff.some(p => p.id === id), !!document.querySelector('#card .who .more')], gone)).toEqual([n0 - 1, n0 - 1, false, false]); }
+  expect(await wp.run(() => { const S = GAME.S, h = S.helis[0], p = S.staff[0]; const was = [h.st, h.crew]; h.st = 'out'; h.crew = [p.id]; const r = SIM.dismiss(S, p.id); h.st = was[0]; h.crew = was[1]; return [r.ok, r.why, SIM.dismiss(S, 1e9).why]; })).toEqual([false, 'busy', 'unknown']);
+  await wp.run(() => { SIM.enlist(GAME.S, 1, 1); UI.refresh(); });
   await wp.page.click('#card .row[data-d="1"]');
   // forty people: pages, and the card stays above its button
   await wp.run(() => { for (let k = 0; k < 40; k++) SIM.enlist(GAME.S); UI.refresh(); });

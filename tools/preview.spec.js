@@ -110,7 +110,7 @@ test('ui crew', async ({ wp }) => {
   await wp.page.click('#card .row[data-d="1"]'); await wp.page.click('#card .row.man:nth-child(2)');
   await wp.run(() => { RADIO.lines = []; RADIO.q = ['Kestrel is off in the Blackhawk — supply run.', 'Welcome aboard: Astrid Holm “Tern” — Engineering.', 'Aviation is now level 3.']; RADIO.gap = 0; for (let k = 0; k < 3; k++) { RADIO.update(0.05); RADIO.gap = 0; } });
   await wp.snap('test-results/ui-crew.jpg');
-  await wp.page.click('#card .row[data-d="1"]'); await wp.page.click('#card [data-act="page"][data-p="1"]');
+  await wp.page.click('#card .row[data-d="1"]'); await wp.page.click('#card [data-act="page"][data-p="1"]'); await wp.page.click('#card .row.man:nth-of-type(3)');
   await wp.snap('test-results/ui-crew-roster.jpg');
 });
 

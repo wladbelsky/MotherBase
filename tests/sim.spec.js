@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 
 function load() {
   const src = ['sim', 'ops', 'staff', 'xo', 'threat', 'looks', 'glory', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SAGA, CHAINS, RUSH_OIL, EASE, HOT, PRIZE_GUARD, SAGA_WAIT, SAGA_RETRY, RANKS, RATING, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, VARIANTS, DEMOLISH_BACK, PIER, SELL_STEPS, MAT_STEPS, MAT_SELL, REFINE, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK, TRAIN, TRAIN_DOCS, GRADES })', { btoa, atob, escape, unescape });
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SAGA, CHAINS, RUSH_OIL, EASE, HOT, PRIZE_GUARD, SAGA_WAIT, SAGA_RETRY, RANKS, RATING, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, VARIANTS, DEMOLISH_BACK, PIER, SELL_STEPS, MAT_STEPS, MAT_SELL, REFINE, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK, TRAIN, TRAIN_DOCS, GRADES, MEDALS })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -1179,4 +1179,19 @@ test('the training ground: Proving Ground tries every department; its seats take
   // a save: the order and a course are checked
   { const S = base(1, 'low'); SIM.tick(S, 10); expect(SIM.valid(S)).toBe(true); const bad = f => { const T = JSON.parse(JSON.stringify(S)); f(T); return SIM.valid(T); };
     expect(bad(T => { T.cells[1].tr.doc = '<b>'; })).toBe(false); expect(bad(T => { T.cells[1].tr.d = 7; })).toBe(false); expect(bad(T => { T.staff[0].tr = 'x'; })).toBe(false); expect(bad(T => { T.cells[1].tr.d = null; })).toBe(true); expect(TRAIN_DOCS).toEqual(['top', 'low', 'even']); }
+});
+
+/* ---- the journal's medals (the user, 2026-12-04) ---- */
+test('medals: every look with a milestone is some medal\'s reward; marks are won as the counters pass them; every chain says what it is about and what it gives', () => {
+  const L = load(), { SIM, LOOKS, MEDALS, CHAINS, SAGA } = L, S = quiet(SIM, 51);
+  let looks = 0; for (const s in LOOKS) for (const id in LOOKS[s]) if (LOOKS[s][id].need) { looks++; const k = Object.keys(LOOKS[s][id].need); expect(k.length, s + '.' + id).toBe(1); expect(MEDALS[k[0]], k[0]).toBeTruthy(); }
+  const M = SIM.medals(S), all = M.flatMap(m => m.tiers.flatMap(t => t.looks)); expect(all.length).toBe(looks); expect(new Set(all.map(k => k.join('.'))).size).toBe(looks);
+  expect(M.map(m => m.k)).toEqual(['flown', 'platforms', 'repelled', 'days', 'rating', 'earned']);
+  for (const m of M) { expect(m.tiers.length, m.k).toBeGreaterThan(3); expect(m.tiers.map(t => t.need)).toEqual(m.tiers.map(t => t.need).slice().sort((a, b) => a - b)); expect(new Set(m.tiers.map(t => t.need)).size).toBe(m.tiers.length); }
+  const fl = () => SIM.medals(S).find(m => m.k === 'flown'); expect(fl().tiers.filter(t => t.got).length).toBe(0); expect(fl().have).toBe(0);
+  S.ops.flown = 50; const f = fl(); expect(f.have).toBe(50); expect(f.tiers.filter(t => t.got).map(t => t.need)).toEqual(f.tiers.map(t => t.need).filter(v => v <= 50)); expect(f.tiers.filter(t => t.got).length).toBeGreaterThan(2);
+  for (const t of f.tiers) for (const [s, id] of t.looks) expect(SIM.lookState(S, s, id).open || (s === 'frame'), s + '.' + id + ' opens with its mark').toBe(t.got);
+  S.stats.earned = 1e6; expect(SIM.medals(S).find(m => m.k === 'earned').tiers.filter(t => t.got).length).toBe(2);
+  SIM.setProgression(S, 'marathon'); expect(fl().tiers[0].need, 'the difficulty scales a mark as it does its look').toBe(SIM.need(S, MEDALS.flown.tiers[0].at));
+  for (const k in CHAINS) { expect(CHAINS[k].about.length, k).toBeGreaterThan(20); expect(CHAINS[k].gives.length, k).toBeGreaterThan(10); } for (const L of SAGA) expect(L.text.length, L.name).toBeGreaterThan(15);
 });

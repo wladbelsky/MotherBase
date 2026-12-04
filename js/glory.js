@@ -83,7 +83,32 @@ const SAGA = [
   { chain: 'prove', name: 'All Hands',      text: 'A crew boat has gone over in the dark. Everybody who can carry a stretcher.',     heli: ['medium', 'heavy'],          min: 100, fuel: 220, chance: 0.85, money: 60000,  need: { med: 3 }, team: 2 },
   { chain: 'prove', name: 'Live Fire',      text: 'The last trial is no drill: their boats are in the lane. Clear it.',              heli: ['attack', 'light', 'heavy'], min: 110, fuel: 240, chance: 0.74, money: 120000, need: { sec: 4 }, gives: 'the training ground' }
 ];
-for (const k in CHAINS) CHAINS[k].legs = [];
+/* what a chain is about, and what it gives once flown (the journal: js/ui.js) — the first never tells the second */
+const CHAIN_TEXT = {
+  wreck: ['A survey ship went quiet up north. What she carried, and who else wants it.', 'the Iron Frame stands guard over the base'],
+  rush:  ['The geologists think there is oil under the shoal: a well of our own.', `the well: +${RUSH_OIL} oil a minute for good`],
+  drift: ['A platform nobody owns is loose on the current.', 'room for one platform over the limit'],
+  flag:  ['The raiders come from somewhere. Find where, and what they sail from.', 'the Corsair colours, and a prize boat on patrol'],
+  hunt:  ['Something large passes under the field at night.', 'the Submarine pen can be built'],
+  lift:  ['Something burned across the sky and came down in the sea.', 'the Space elevator can be built'],
+  names: ['Crews worked this field before us. Find who is left of them.', 'the Memorial can be built'],
+  haul:  ['A standing order to the far depot: the long way round, again and again.', `every run takes ${Math.round(EASE.step * 100)} % off costs and times, down to −${Math.round((1 - EASE.min) * 100)} %`],
+  prove: ['Every department sits its trial, one after another.', 'the Training ground can be built']
+};
+for (const k in CHAINS) { CHAINS[k].legs = []; CHAINS[k].about = CHAIN_TEXT[k][0]; CHAINS[k].gives = CHAIN_TEXT[k][1]; }
+/* Medals (the user, 2026-12-04): records, a row of marks each. A mark is a look's milestone (js/looks.js `need`: the look is its reward)
+   or one of `more`, which give nothing but the mark. Nothing of it is stored: SIM.medals reads the counters. */
+const MEDALS = {
+  flown:     { name: 'Aviator',    what: 'contracts flown',   more: [250, 500, 1000, 2000] },
+  platforms: { name: 'Builder',    what: 'platforms standing', more: [20, 40, 80] },
+  repelled:  { name: 'Defender',   what: 'raids held off',    more: [50, 100] },
+  days:      { name: 'Long watch', what: 'days of running',   more: [14, 60, 100] },
+  rating:    { name: 'Renown',     what: 'base rating',       more: [1200, 1600, 2500] },
+  earned:    { name: 'Fortune',    what: 'earned in all',     more: [100000, 1000000, 10000000, 100000000] }
+};
+for (const k in MEDALS) { const at = new Map(MEDALS[k].more.map(v => [v, []]));
+  for (const slot in LOOKS) for (const id in LOOKS[slot]) { const n = LOOKS[slot][id].need; if (n && n[k] != null) { if (!at.has(n[k])) at.set(n[k], []); at.get(n[k]).push([slot, id]); } }
+  MEDALS[k].tiers = [...at.keys()].sort((a, b) => a - b).map(v => ({ at: v, looks: at.get(v) })); }
 SAGA.forEach((L, i) => { if (!L.chain) L.chain = 'wreck'; CHAINS[L.chain].legs.push(i); });
 
 Object.assign(SIM, {
@@ -99,6 +124,11 @@ Object.assign(SIM, {
   /* { pts, tier, name, next: { at, name } | null } */
   rank(S) { const pts = this.rating(S); let t = 0; while (t + 1 < RANKS.length && pts >= RANKS[t + 1][0]) t++; return { pts, tier: t, name: RANKS[t][1], next: t + 1 < RANKS.length ? { at: RANKS[t + 1][0], name: RANKS[t + 1][1] } : null }; },
 
+  /* the medals as they stand: [{ k, name, what, have, tiers: [{ need (the difficulty scales it, as it does the looks'), got, looks }] }] */
+  medals(S) {
+    const st = this.lookStat(S); st.earned = S.stats.earned;
+    return Object.keys(MEDALS).map(k => ({ k, name: MEDALS[k].name, what: MEDALS[k].what, have: Math.floor(st[k]), tiers: MEDALS[k].tiers.map(t => { const need = this.need(S, t.at); return { need, got: st[k] >= need, looks: t.looks }; }) }));
+  },
   /* ---- the Iron Frame: S.frame { home } — brought home by the last special contract; from then on it adds the bay's
      `frame` to the base's defence (a bay knocked out: nothing until it is mended) and its skins show (js/looks.js) ---- */
   frameInit(S) { S.frame = { home: false }; },

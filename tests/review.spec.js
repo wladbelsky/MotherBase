@@ -350,7 +350,7 @@ test('review 3: a short phone pages the PAINT list; a cut roster comes back; car
   await wp.boot({ we: false });
   await page.setViewportSize({ width: 390, height: 600 }); await wp.run(() => { resize(); UI.refresh(); });
   const fit = () => wp.run(() => { const q = e => e.getBoundingClientRect(), c = q(document.getElementById('card')); return { bot: c.bottom, view: q(document.getElementById('view')).top, top: c.top, bar: q(document.getElementById('bar')).bottom, n: document.querySelectorAll('#card .sw').length, pg: (document.querySelector('#card .pg') || {}).textContent || '', men: document.querySelectorAll('#card [data-act="man"]').length }; });
-  await wp.run(() => { UI.open({ type: 'paint', tab: 'heli' }, 0, 0); });
+  await wp.run(() => { const S = GAME.S; S.ops.flown = 500; S.raid.repelled = 100; S.stats.played = 40 * 86400; UI.open({ type: 'paint', tab: 'heli' }, 0, 0); });   // the medals' looks won: the whole list (not won, they are not listed)
   let r = await fit(); expect(r.bot, JSON.stringify(r)).toBeLessThanOrEqual(r.view + 1); expect(r.top).toBeGreaterThanOrEqual(r.bar); expect(r.n).toBeLessThan(17); expect(r.n).toBeGreaterThanOrEqual(4); expect(r.pg).toMatch(/^1 \/ [2-5]$/);
   const first = await wp.run(() => document.querySelector('#card .sw').dataset.id); await page.click('#card [data-act="ppage"][data-p="1"]');
   expect(await wp.run(() => document.querySelector('#card .sw').dataset.id)).not.toBe(first);

@@ -70,8 +70,12 @@ test('the PAINT card: swatches, what a locked one asks for, buying one, the base
   let c = await wp.run(() => ({ txt: document.getElementById('card').innerText.replace(/\s+/g, ' '), sw: [...document.querySelectorAll('#card .sw')].map(b => [b.dataset.slot + '.' + b.dataset.id, b.disabled, b.className.replace('sw', '').trim()]), on: document.getElementById('paintBtn').classList.contains('on') }));
   expect(c.on).toBe(true); expect(c.txt).toContain('PAINT SHOP'); expect(c.txt).toContain('COLOUR SCHEME'); expect(c.txt).toContain('CAMOUFLAGE');
   expect(c.sw.find(s => s[0] === 'base.stock')).toEqual(['base.stock', false, 'on']); expect(c.sw.find(s => s[0] === 'base.slate')).toEqual(['base.slate', false, '']);
-  expect(c.sw.find(s => s[0] === 'base.coral')).toEqual(['base.coral', true, 'locked']); expect(c.sw.find(s => s[0] === 'base.desert')).toEqual(['base.desert', true, 'poor locked']);
-  expect(c.txt).toContain('12 platforms standing (1)'); expect(c.txt).toContain('$20.0k'); expect(c.sw.filter(s => s[0].startsWith('base.')).length).toBe(12); expect(c.sw.filter(s => s[0].startsWith('camo.')).length).toBe(8);
+  expect(c.sw.find(s => s[0] === 'base.coral'), 'a medal\'s look is not listed until it is won').toBe(undefined); expect(c.sw.find(s => s[0] === 'base.desert')).toEqual(['base.desert', true, 'poor locked']);
+  expect(c.txt).not.toContain('platforms standing'); expect(c.txt).toContain('$20.0k');
+  const open = await wp.run(() => ['base', 'camo'].map(s => Object.keys(LOOKS[s]).filter(id => !LOOKS[s][id].need).length)); expect(open[0]).toBeLessThan(12); expect(open[0]).toBeGreaterThan(4);
+  expect([c.sw.filter(s => s[0].startsWith('base.')).length, c.sw.filter(s => s[0].startsWith('camo.')).length]).toEqual(open);
+  await wp.run(() => { GAME.S.ops.flown = 50; UI.draw(); });   // Navy: 50 contracts flown
+  expect(await wp.run(() => { const b = document.querySelector('#card .sw[data-slot="base"][data-id="navy"]'); return b ? [b.disabled, b.className] : null; })).toEqual([false, 'sw']); await wp.run(() => { GAME.S.ops.flown = 0; UI.draw(); });
   await wp.page.click('#card .sw[data-id="arctic"]');
   expect(await wp.run(() => [GAME.S.look.base, PAL.leg, document.querySelector('#card .sw.on[data-slot="base"]').dataset.id])).toEqual(['arctic', 0xe4e7ea, 'arctic']);
   await wp.run(() => { GAME.S.res.money = 25000; UI.refresh(); });
@@ -80,7 +84,7 @@ test('the PAINT card: swatches, what a locked one asks for, buying one, the base
   expect(await wp.run(() => [GAME.S.look.base, GAME.S.res.money, GAME.S.look.got])).toEqual(['desert', 5000, ['base.desert']]);
   await wp.page.click('#card [data-act="ptab"][data-tab="heli"]');
   c = await wp.run(() => ({ txt: document.getElementById('card').innerText.replace(/\s+/g, ' '), sw: [...document.querySelectorAll('#card .sw')].map(b => b.dataset.slot + '.' + b.dataset.id) }));
-  expect(c.txt).toContain('THE HELICOPTERS'); expect(c.sw).toContain('heli.rescue'); expect(c.sw).toContain('camoH.tiger'); expect(c.sw.some(s => s.startsWith('base.'))).toBe(false);
+  expect(c.txt).toContain('THE HELICOPTERS'); expect(c.sw).toContain('heli.rescue'); expect(c.sw).toContain('camoH.splinter'); expect(c.sw, 'a medal look not won').not.toContain('camoH.tiger'); expect(c.sw.some(s => s.startsWith('base.'))).toBe(false);
   await wp.page.click('#card .sw[data-id="rescue"]');
   expect(await wp.run(() => [GAME.S.look.heli, PAINT.on.heli])).toEqual(['rescue', 'rescue']);
   const r = await wp.run(() => { const e = document.getElementById('card').getBoundingClientRect(), b = document.getElementById('paintBtn').getBoundingClientRect(); return [e.top >= 40, b.top - e.bottom > 0]; });

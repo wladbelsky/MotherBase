@@ -334,3 +334,20 @@ test('guard chase', async ({ wp }) => {
   for (let k = 0; k < 400 && !(await wp.run(() => GUARDS.list.filter(u => u.free && u.tgt).length >= 2)); k++) await wp.sim(0.5);
   for (let n = 0; n < 4; n++) { await wp.sim(n ? 9 : 6); await wp.shot(`test-results/guard-chase-${n}.jpg`); }
 });
+
+// the journal: a chain under way, one flown out, the medals — on a wide screen and on a phone
+test('ui journal', async ({ wp, page }) => {
+  await wp.boot({ query: '?hour=13&az=130', we: false });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; SIM.chain(S, 'rush', true).step = 3; S.saga.step = 3; SIM.chain(S, 'drift', true).step = 3; SIM.chain(S, 'flag', true).step = 2; SIM.chain(S, 'lift', true).step = 1; SIM.chain(S, 'haul', true).n = 4;
+    S.ops.flown = 130; S.stats.earned = 2.4e6; S.stats.played = 9 * 86400; S.raid.repelled = 12; for (let k = 0; k < 9; k++) S.cells.push({ i: 1 + k, j: 0, key: 'rig', lvl: 1, job: null }); GAME.sync(); });
+  fs.mkdirSync('test-results', { recursive: true });
+  const shots = async tag => {
+    await wp.run(() => UI.open({ type: 'ops' }, 150, innerHeight - 120)); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-flights${tag}.jpg`);
+    await wp.run(() => UI.open({ type: 'log', tab: 'quests' }, 150, innerHeight - 120)); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-list${tag}.jpg`);
+    await wp.run(() => { UI.card.q = 'wreck'; UI.draw(); }); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-chain${tag}.jpg`);
+    await wp.run(() => { UI.card.q = 'drift'; UI.draw(); }); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-done${tag}.jpg`);
+    await wp.run(() => { UI.card.tab = 'medals'; UI.card.q = null; UI.draw(); }); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-medals${tag}.jpg`);
+  };
+  await shots('');
+  await page.setViewportSize({ width: 390, height: 780 }); await wp.run(() => { resize(); UI.refresh(); }); await wp.sim(0.5); await shots('-phone');
+});

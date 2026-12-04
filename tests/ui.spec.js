@@ -347,3 +347,30 @@ test('the training ground\'s card: a department and an order, each stepped by it
   await wp.page.click('#crewBtn'); const id = await wp.run(() => GAME.S.staff.find(p => p.tr).id); await wp.page.click(`#card .row.man[data-id="${id}"]`);
   expect(await txt()).toContain('on a course'); expect(await wp.run(() => [document.querySelector('#card .who .mini').disabled, !!document.querySelector('#card .dot.training')])).toEqual([true, true]);
 });
+
+test('the journal: from FLIGHTS; a chain shows what was flown and only the next leg, a finished one all of it and what it gave; the medals', async ({ wp }) => {
+  await wp.boot({ we: false }); const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
+  await wp.page.click('#opsBtn'); expect(await txt()).toContain('JOURNAL QUESTS MEDALS');
+  await wp.page.click('#card [data-act="log"][data-tab="quests"]'); let t = await txt(); expect(t).toMatch(/^JOURNAL special contracts/); expect(t).toContain('No special contract has come yet');
+  // Oil Rush two legs in, The Wreck one, Drifter flown out; Black Flag never heard of
+  await wp.run(() => { const S = GAME.S; SIM.chain(S, 'rush', true).step = 2; S.saga.step = 1; SIM.chain(S, 'drift', true).step = 3; SIM.chain(S, 'flag', true); UI.draw(); });
+  expect(await wp.run(() => [...document.querySelectorAll('#card [data-act="quest"]')].map(b => [b.dataset.id, b.querySelector('.cost').textContent]))).toEqual([['wreck', '1 / 7'], ['rush', '2 / 3'], ['drift', 'DONE']]);
+  await wp.page.click('#card [data-act="quest"][data-id="rush"]'); t = await txt();
+  expect(t).toContain('★ OIL RUSH 2 / 3'); expect(t).toContain('The geologists think there is oil under the shoal: a well of our own.');
+  expect(await wp.run(() => [...document.querySelectorAll('#card .leg')].map(e => [e.className, e.querySelector('b').textContent]))).toEqual([['leg done', '✔ Wildcat'], ['leg done', '✔ Heavy Iron'], ['leg next', '▸ Claim Jumpers']]);
+  expect(t).toContain('$500'); expect(t).toContain('Somebody else wants the well.'); expect(t, 'what it gives is not told before it is flown').not.toContain('oil a minute');
+  await wp.page.click('#card [data-act="quest"][data-id=""]'); await wp.page.click('#card [data-act="quest"][data-id="wreck"]'); t = await txt();
+  expect(t).toContain('✔ Cold Trail'); expect(t).toContain('Ghost (helicopter camouflage)'); expect(t).toContain('▸ Night Ferry'); expect(t).not.toContain('Broken Tow'); expect(t).toContain('5 more to come after it.'); expect(t).not.toContain('Iron Frame');
+  await wp.page.click('#card [data-act="quest"][data-id=""]'); await wp.page.click('#card [data-act="quest"][data-id="drift"]'); t = await txt();
+  expect(await wp.run(() => document.querySelectorAll('#card .leg.done').length)).toBe(3); expect(t).toContain('It gave: room for one platform over the limit.'); expect(await wp.run(() => document.querySelectorAll('#card .leg.next').length)).toBe(0);
+  // the medals: marks won, the next one, the looks they brought — one not won names none
+  await wp.run(() => { GAME.S.ops.flown = 30; }); await wp.page.click('#card [data-act="log"][data-tab="medals"]'); t = await txt();
+  expect(await wp.run(() => [...document.querySelectorAll('#card .leg > b')].map(b => b.firstChild.textContent))).toEqual(['Aviator', 'Builder', 'Defender', 'Long watch', 'Renown', 'Fortune']);
+  expect(t).toMatch(/Aviator 2 \/ 11 ★ 30 contracts flown · next at 40 · 2 looks ▾/); expect(t, 'short until one is opened').not.toContain('won:'); expect(await wp.run(() => document.querySelectorAll('#card .leg .prog').length)).toBe(6);
+  await wp.page.click('#card [data-act="medal"][data-k="flown"]'); t = await txt(); expect(t).toContain('won: Blotch (helicopter camouflage) · Olive (helicopter scheme) — the next mark brings another'); expect(t).not.toContain('Navy');
+  await wp.page.click('#card [data-act="medal"][data-k="flown"]'); expect(await txt()).not.toContain('won:');
+  await wp.page.click('#card [data-act="logops"]'); expect(await txt()).toMatch(/^FLIGHT/);
+  // a phone: the journal keeps inside the screen
+  await wp.page.setViewportSize({ width: 390, height: 780 }); await wp.run(() => { resize(); UI.refresh(); }); await wp.page.click('#card [data-act="log"][data-tab="medals"]');
+  const r = await wp.run(() => { const b = document.getElementById('card').getBoundingClientRect(); return [b.left >= 0, b.right <= innerWidth + 0.5, b.top >= 0, b.bottom <= innerHeight + 0.5]; }); expect(r).toEqual([true, true, true, true]);
+});

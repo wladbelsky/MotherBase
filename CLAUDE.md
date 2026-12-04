@@ -758,6 +758,18 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   a red warning triangle before its name and a reddish glow (`.hot`, `.warn` in style.css).
 - **Contracts do expire** (asked 2026-12-03): a board contract lives `BOARD_LIFE` 10–25 min of game time
   (`fillBoard` drops it and offers another); only special contracts wait for ever.
+- **The journal** (the user, 2026-12-04; the card `log`, opened by QUESTS / MEDALS at the foot of FLIGHTS; `questsHtml`, `medalsHtml` in
+  `js/ui.js`). **QUESTS**: a row a chain the player has had word of (`questSeen`: a leg flown, or one on the board or in the air);
+  one picked (`c.q`): what the chain is about (`CHAINS[id].about`), every leg flown with its text and what it paid (`legGives`), **the
+  next leg only** with what it waits for (`questWait`), then how many are still to come; a chain flown out shows all of it and what it
+  gave (`CHAINS[id].gives` — never told before). A next leg that waits for a module still kept secret is not even named. **What each
+  chain waits for stood in FLIGHTS, a line a chain: it is the journal's now** (FLIGHTS says only how many are under way — a phone's
+  card was too long). **MEDALS** (`MEDALS` in `js/glory.js`, `SIM.medals(S)`; nothing stored): six records — contracts flown,
+  platforms standing, raids held off, days of running, base rating, money earned — each a row of marks: a mark is a look's milestone
+  (`LOOKS[…].need`: the look is its reward) or one of `more`, which give only the mark; the difficulty scales them as it does the looks.
+  A medal's row is short (marks won, the count, the next mark, a bar); a click opens the looks its marks have brought (`c.m`); a mark
+  not won names no look. **A look that is a medal's is not listed in the PAINT shop until it is won** (the list's filter on `why ===
+  'need'`). A new record: a row in `MEDALS` and a counter in `SIM.medals`.
 - **The training ground** (`academy`; the user, 2026-12-04; `js/staff.js`): its cell carries the order `tr { d, doc, n }` — the
   department on its courses (`null`: nobody new), the order they are taken in (`TRAIN_DOCS`: `top` the highest grades first, `low`
   the lowest, `even` one and the other in turn by `n`, the courses begun), set by `SIM.setTrain(S, d, doc)` (in `CMDS`; `undefined`
@@ -769,8 +781,10 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   migration** (`cell.tr` and `p.tr` are optional; `valid` checks both), `SIM_V` stays 8. It runs on the beat, so time away teaches
   within the cap on time away (the user's "a cap like the resources'" was read so — **to be confirmed**). The card (`trainHtml`):
   TRAINING with a button for the department (nobody → each in turn) and one for the order, a row a person on a course, the free
-  seats. The XO never builds it (no doctrine names it). The model: a school, a drill tower with a wall to climb and a fire pan, a
-  course with a range; from level 2 a helicopter's hull on a frame; at 3 a simulator hall.
+  seats. The XO never builds it (no doctrine names it). The model's levels differ plainly (the user: too alike at first): 1 — a
+  one-storey schoolhouse, a low drill tower, an obstacle course; 2 — a school of three floors, the tower twice as high with a fire
+  pan, a range, a helicopter's hull on a frame; 3 — a watch cab and flags, a hoist portal over the hull, a pool to ditch in, moving
+  targets and a range hut, a simulator hall with its dome.
 - **The space elevator** (`MODULES.elevator`): the anchor in one quadrant (drum, collar, four buttresses off the
   drum's rim so the walkways stay clear), the tether — a ribbon 1500 m up, part of the static model, lit at
   intervals — and two dynamic nodes `climber` (`P.climbers`; `updatePlatform` runs them: `CLIMB` — loaded at the
@@ -1097,7 +1111,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=101`.
+  (WE's CEF caches aggressively). Current: `v=102`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

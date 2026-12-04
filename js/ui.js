@@ -127,6 +127,55 @@ function raidHtml(S) {
 }
 const HELI_ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'being made ready', repair: 'under repair', move: 'moving here' };
 const HELI_NOTE = { light: 'fast, light loads, crew pickups', medium: 'the all-rounder', heavy: 'big loads, thirsty', attack: 'escorts; defends the base in a raid' };
+/* ---- the journal (the user, 2026-12-04): the chains of special contracts begun and flown, and the medals ---- */
+const LOOK_SLOT = { base: 'base scheme', heli: 'helicopter scheme', camo: 'base camouflage', camoH: 'helicopter camouflage', frame: 'Iron Frame armour' };
+const lookSay = ([slot, id]) => `${LOOKS[slot][id].name} (${LOOK_SLOT[slot]})`;
+const needSay = q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : q.what === 'module' ? `the ${DEFS[q.key].name}` : q.what === 'chain' ? `${CHAINS[q.id].name}` : `${DEPTS[q.d].name} at level ${q.need}`;
+/* what a leg paid: its money, its looks, what else it brought */
+function legGives(L) { const out = []; if (L.money) out.push('$' + fmt(L.money)); if (L.look) for (const k of Array.isArray(L.look[0]) ? L.look : [L.look]) out.push(lookSay(k)); if (L.frame) out.push('the Iron Frame'); if (L.gives) out.push(L.gives); return out.join(' · '); }
+/* a chain the player has had word of: a leg flown, or one on the board or in the air now */
+function questSeen(S, id) { const st = SIM.chain(S, id); return !!st && (st.step > 0 || st.n > 0 || SIM.sagaBusy(S, id)); }
+/* what a chain's next leg waits for — never a word of a module still kept secret */
+function questWait(S, id) {
+  const st = SIM.chain(S, id), m = SIM.sagaMissing(S, id);
+  if (SIM.sagaBusy(S, id)) return S.board.some(c => c.kind === 'special' && SAGA[c.leg].chain === id) ? 'on the board: see FLIGHTS' : 'being flown now';
+  if (m.some(q => q.what === 'module' && secretKey(S, q.key))) return 'word will come';
+  return m.length ? 'asks for ' + m.map(needSay).join(', ') : S.t < st.at ? 'word is expected in ' + fmtTime(st.at - S.t) : 'on its way';
+}
+/* the chains: a row each; one picked (c.q): what it is about, every leg flown with what it paid, and the next leg only — the rest is not told.
+   A chain flown to its end shows all of it and what it gave. */
+function questsHtml(S, c) {
+  const ids = Object.keys(CHAINS).filter(id => questSeen(S, id)); if (c.q && !ids.includes(c.q)) c.q = null;
+  if (!c.q) {
+    if (!ids.length) return '<div class="note">No special contract has come yet. They turn up on the FLIGHTS board, marked with a star.</div>';
+    let h = '<div class="list">';
+    for (const id of ids) { const C = CHAINS[id], st = SIM.chain(S, id), done = SIM.chainDone(S, id);
+      h += `<button class="row" data-act="quest" data-id="${id}"><b>★ ${C.name}</b><span class="what">${C.about}</span><span class="cost${done ? ' gold' : ''}">${C.loop ? '× ' + (st.n || 0) : done ? 'DONE' : st.step + ' / ' + C.legs.length}</span></button>`; }
+    return h + '</div>';
+  }
+  const C = CHAINS[c.q], st = SIM.chain(S, c.q), done = SIM.chainDone(S, c.q), n = C.loop ? 0 : st.step;
+  let h = `<div class="sub">★ ${C.name.toUpperCase()}<span class="pg">${C.loop ? '× ' + (st.n || 0) : done ? 'DONE' : n + ' / ' + C.legs.length}</span><button class="mini" data-act="quest" data-id="">◀ ALL</button></div><div class="note">${C.about}</div>`;
+  for (let k = 0; k < n; k++) { const L = SAGA[C.legs[k]]; h += `<div class="leg done"><b>✔ ${L.name}</b><span>${L.text}</span><i>${legGives(L)}</i></div>`; }
+  const dark = !done && SIM.sagaMissing(S, c.q).some(q => q.what === 'module' && secretKey(S, q.key));   // the next leg waits for a module still kept secret: not even its name is told
+  if (dark) h += '<div class="leg next"><b>▸ …</b><span>Nothing more has come of it yet.</span><i>word will come</i></div>';
+  else if (!done) { const L = SAGA[C.legs[n]]; h += `<div class="leg next"><b>▸ ${L.name}</b><span>${L.text}</span><i>${C.loop && st.n ? `flown ${st.n} ${st.n === 1 ? 'time' : 'times'} · ` : ''}${questWait(S, c.q)}</i></div>`; }
+  if (done || (C.loop && st.n)) h += `<div class="note"><b class="gold">${C.loop ? 'It gives' : 'It gave'}: ${C.gives}.</b></div>`;
+  else if (C.legs.length - n > 1) h += `<div class="note">${C.legs.length - n - 1} more to come after it.</div>`;
+  return h;
+}
+/* the medals: a record each — its marks won out of all, how far the next is. Short, so that all six fit a phone (the user, 2026-12-04: the
+   smallest screen is the one to mind); the looks its marks have brought open under the one clicked (c.m). A mark not won names no look. */
+function medalsHtml(S, c) {
+  let h = ''; const fr = !!(S.frame && S.frame.home);
+  for (const M of SIM.medals(S)) {
+    const got = M.tiers.filter(t => t.got), next = M.tiers.find(t => !t.got), prev = got.length ? got[got.length - 1].need : 0, say = v => (M.k === 'earned' ? '$' : '') + fmt(v);
+    const won = got.flatMap(t => t.looks).filter(k => fr || k[0] !== 'frame'), open = c.m === M.k;
+    h += `<button class="leg${next ? '' : ' done'}${open ? ' open' : ''}" data-act="medal" data-k="${M.k}"><b>${M.name}<em>${got.length} / ${M.tiers.length} ★</em></b><span>${say(M.have)} ${M.what}${next ? ' · next at ' + say(next.need) : ' · every mark won'}${won.length ? ` · ${won.length} ${won.length === 1 ? 'look' : 'looks'} ${open ? '▴' : '▾'}` : ''}</span>` +
+      (next ? `<span class="prog"><i style="width:${(clamp((M.have - prev) / Math.max(1, next.need - prev), 0, 1) * 100).toFixed(1)}%"></i></span>` : '') +
+      (open ? `<i>${won.length ? 'won: ' + won.map(lookSay).join(' · ') : 'no look won yet'}${next && next.looks.some(k => fr || k[0] !== 'frame') ? ' — the next mark brings another' : ''}</i>` : '') + '</button>';
+  }
+  return h;
+}
 /* the training ground's part of its card (the user, 2026-12-04): the department on its courses and the order they are taken in — a button
    each, a click steps it —, who is on a course and for how long yet, the seats still free */
 const TRAIN_DOC = { top: ['BEST FIRST', 'The highest grades go first: a Master the soonest.'], low: ['JUNIORS FIRST', 'The lowest grades go first: the shortest courses.'], even: ['BALANCED', 'One of the highest grades, then one of the lowest, in turn.'] };
@@ -366,7 +415,7 @@ const UI = {
   room() { const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, b = this.el.bar, r = this.el.hud.getBoundingClientRect();   // w, h, x, y: the interface's own box — the window less a phone's safe area (cards are placed in it)
     return { top: narrow ? Math.max(100, b.offsetTop + b.offsetHeight + 4) : 44, up: (narrow ? 118 : 64) + low, w: r.width || innerWidth, h: r.height || innerHeight, x: r.left, y: r.top }; },
   /* how tall a card may be: between the bar and the buttons; in Wallpaper Engine one opened on the scene may go down to the taskbar's strip */
-  tall(c) { const R = this.room(), docked = ['settings', 'save', 'ops', 'crew', 'paint'].includes(c.type); return Math.max(100, R.h - R.top - (docked || !CFG.we ? R.up : CFG.hudBottom + 8)); },   // in a browser every card keeps over the buttons (the user, 2026-12-03: a platform's card lay on them on a phone, and the build list, reaching the foot, had nothing to scroll)
+  tall(c) { const R = this.room(), docked = ['settings', 'save', 'ops', 'log', 'crew', 'paint'].includes(c.type); return Math.max(100, R.h - R.top - (docked || !CFG.we ? R.up : CFG.hudBottom + 8)); },   // in a browser every card keeps over the buttons (the user, 2026-12-03: a platform's card lay on them on a phone, and the build list, reaching the foot, had nothing to scroll)
   /* A card taller than its room (the user, 2026-12-03: the build list and the command platform's card ran off a
      phone's screen). In a browser it scrolls (a finger, a wheel: `body.web #card`, its height capped here). Wallpaper
      Engine passes neither, so there it is cut into pages: its rows (the children of its lists, and what stands between
@@ -387,7 +436,7 @@ const UI = {
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;
     const narrow = innerWidth <= 760, low = CFG.we ? CFG.hudBottom : 0, { top, up, w: W, h: H, x: ox, y: oy } = this.room(); x -= ox; y -= oy;
     if (this.card.type === 'settings' || this.card.type === 'save') { e.style.left = Math.max(6, W - w - (narrow ? 6 : 18)) + 'px'; e.style.top = Math.max(top, H - h - up) + 'px'; return; }   // over its button, at the right
-    if (this.card.type === 'ops' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = (narrow ? 6 : 18) + 'px'; e.style.top = Math.max(top, H - h - up) + 'px'; return; }   // docked over its button, never on top of it
+    if (this.card.type === 'ops' || this.card.type === 'log' || this.card.type === 'crew' || this.card.type === 'paint') { e.style.left = (narrow ? 6 : 18) + 'px'; e.style.top = Math.max(top, H - h - up) + 'px'; return; }   // docked over its button, never on top of it
     e.style.left = clamp(x + 18, 6, Math.max(6, W - w - 8)) + 'px'; e.style.top = clamp(y - h / 2, top, Math.max(top, H - h - (CFG.we ? low + 8 : up))) + 'px';
   },
   draw() {
@@ -483,13 +532,11 @@ const UI = {
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
       }
       h += '</div>';
-      for (const id in CHAINS) {   // the next special contract of each chain begun: what it waits for
-        const st = SIM.chain(S, id), leg = SIM.chainLeg(S, id); if (!st || leg < 0 || SIM.sagaBusy(S, id)) continue;
-        const L = SAGA[leg], m = SIM.sagaMissing(S, id);
-        // no word of a chain before its first contract has been flown, nor of a secret module before it can be built
-        if (!(st.step > 0 || st.n > 0) || m.some(q => q.what === 'module' && secretKey(S, q.key))) continue;
-        h += `<div class="note">★ ${L.name} — ${m.length ? 'asks for ' + m.map(q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : q.what === 'module' ? `the ${DEFS[q.key].name}` : q.what === 'chain' ? `${CHAINS[q.id].name}` : `${DEPTS[q.d].name} at level ${q.need}`).join(', ') : S.t < st.at ? 'word is expected in ' + fmtTime(st.at - S.t) : 'on its way'}</div>`;
-      }
+      const going = Object.keys(CHAINS).filter(id => questSeen(S, id) && !SIM.chainDone(S, id)).length;   // what each chain waits for is the journal's to tell (it stood here, a line a chain: too long on a phone)
+      h += `<div class="sub">JOURNAL${going ? `<span class="pg">★ ${going} under way</span>` : ''}<button class="mini" data-act="log" data-tab="quests">QUESTS</button><button class="mini" data-act="log" data-tab="medals">MEDALS</button></div>`;   // the chains begun and flown, the medals (the user, 2026-12-04)
+    } else if (c.type === 'log') {
+      const med = c.tab === 'medals';
+      h = head('JOURNAL', med ? 'records' : 'special contracts') + `<div class="sub tabs"><button class="mini${med ? '' : ' on'}" data-act="log" data-tab="quests">QUESTS</button><button class="mini${med ? ' on' : ''}" data-act="log" data-tab="medals">MEDALS</button><button class="mini" data-act="logops">◀ FLIGHTS</button></div>` + (med ? medalsHtml(S, c) : questsHtml(S, c));
     } else if (c.type === 'crew') {
       const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay', training: 'on a course' };
       h = head('PERSONNEL', `${P.n} / ${SIM.staffCap(S)}` + (P.reserve ? ` · ${P.reserve} waiting ashore` : '')) + '<div class="list">';
@@ -517,7 +564,7 @@ const UI = {
       const mainHex = slot => { const L = LOOKS[slot === 'camo' ? 'base' : 'heli'][S.look[slot === 'camo' ? 'base' : 'heli']]; return (L && L.sw[0]) || 0x8a9399; };   // a camouflage's swatch: its tones over the scheme in use
       h = head('PAINT SHOP', 'looks only') + `<div class="sub">${base ? 'THE BASE' : fr ? 'THE IRON FRAME' : 'THE HELICOPTERS'}<button class="mini${base ? ' on' : ''}" data-act="ptab" data-tab="base">BASE</button><button class="mini${base || fr ? '' : ' on'}" data-act="ptab" data-tab="heli">HELICOPTERS</button>${home ? `<button class="mini${fr ? ' on' : ''}" data-act="ptab" data-tab="frame">IRON FRAME</button>` : ''}</div>`;
       for (const [slot, title] of slots) {
-        let ids = Object.keys(LOOKS[slot]), pg = '';
+        let ids = Object.keys(LOOKS[slot]).filter(id => S.look[slot] === id || SIM.lookState(S, slot, id).why !== 'need'), pg = '';   // a medal's look is not listed until it is won (the user, 2026-12-04): the JOURNAL's medals tell how far it is
         if (narrowP) { const per = c.pp || ids.length, pages = Math.ceil(ids.length / per); c.pg = clamp(c.pg || 0, 0, pages - 1);   // a phone too short for the whole list: pages of it (no scrolling), two swatches fewer until it fits
           if (pages > 1) pg = `<button class="mini" data-act="ppage" data-p="-1">◀</button><span class="pg">${c.pg + 1} / ${pages}</span><button class="mini" data-act="ppage" data-p="1">▶</button>`;
           const n = ids.length; ids = ids.slice(c.pg * per, c.pg * per + per); shrink = () => per > 4 && (c.pp = Math.max(4, (per - 1 & ~1)), n > 4); }
@@ -566,6 +613,10 @@ const UI = {
     else if (d.act === 'music') { MUSIC.toggle(); this.draw(); }
     else if (d.act === 'musicpick') { MUSIC.pick(); }
     else if (d.act === 'savecard') { this.open({ type: 'save' }, innerWidth, 0); }
+    else if (d.act === 'log') { if (c.type === 'log') { c.tab = d.tab; c.q = null; c.cp = 0; this.draw(); } else this.open({ type: 'log', tab: d.tab }, 150, innerHeight - 120); }
+    else if (d.act === 'logops') { this.open({ type: 'ops' }, 150, innerHeight - 120); }
+    else if (d.act === 'quest') { c.q = d.id || null; c.cp = 0; this.draw(); }
+    else if (d.act === 'medal') { c.m = c.m === d.k ? null : d.k; this.draw(); }
     else if (d.act === 'savefile') SAVEIO.download(); else if (d.act === 'loadfile') SAVEIO.pick(); else if (d.act === 'savecopy') SAVEIO.copy(); else if (d.act === 'loadpaste') SAVEIO.paste(); else if (d.act === 'saveqr') SAVEIO.qr(); else if (d.act === 'loadqr') SAVEIO.pickImage();
     else if (d.act === 'install') { const a = APP.ask; if (a) { APP.ask = null; a.prompt(); if (a.userChoice) a.userChoice.then(() => this.draw(), () => {}); } }
     else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }

@@ -110,6 +110,15 @@ Commits and pushes only when asked. Update the status here when a stage is finis
   boat, swings it out over the sea and lowers it, and the other way round (`GUARDS.hoist` / `hang`; one boat at a
   time — the crane's `user`; `busy` keeps `updatePlatform` from slewing it). A quadcopter goes straight up; back
   the same way. The quadcopters' rotors are faint discs (`QUAD_DISC`). The command platform's boat has no cradle and is always out.
+- **In a raid the boats go for the raiders** (the user, 2026-12-04: they only circled their platform; `GUARDS.run`,
+  `GUARD_RUN` in `js/raid.js`): a boat on patrol picks the nearest raider in the frame within `reach` of its platform
+  (`mark`: a boat before anything in the air), leaves its round (`u.free`: a heading turned at `turn`, a speed) and
+  keeps to a ring round it, firing at it; it steers off platforms from `clear` m and never comes within `hull` m of
+  one's middle, and keeps apart from the other boats. The raid over, it steers back onto its own round and takes it
+  up where it meets it — only then may it come in to its cradle. The quadcopters keep to their circles. A view only.
+- **A question lies over any card** (`#ask` has a `z-index`; the user, 2026-12-04: on a phone DISMISS's question came
+  up under the CREW card and could not be answered).
+- **A helipad or a hangar at its last level with every bay taken lists nothing to buy** (`fleetHtml`; the user, 2026-12-04).
 - **The base fires only at raiders in the frame** (`RAID.inFrame`): shot down beyond it, a raid was never seen.
 - **A department's contract takes its people along** (the user, 2026-12-03): a contract a department's level opens
   (a variant, a special contract) carries that department's best free people besides the Aviation crew — one, two
@@ -1072,7 +1081,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=97`.
+  (WE's CEF caches aggressively). Current: `v=98`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

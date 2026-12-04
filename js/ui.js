@@ -137,7 +137,8 @@ function fleetHtml(S, cell, sure, moving) {
     return h + (sites.length ? '' : '<div class="row heli"><b>No platform has a free bay for it</b><span class="what"></span><span class="cost"></span></div>') + (sites.length > 8 ? `<div class="note">The ${sites.length - 8} farther ones are not listed.</div>` : '') + '</div>'; }
   for (const x of hs) { const s = SIM.canSellHeli(S, x.id);   // SELL asks once more: the second click sells
     h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${x.hit ? 'hit, ' : ''}${HELI_ST[x.st]}</span><span class="cost">${x.st === 'ready' ? `<button class="mini" data-act="move" data-id="${x.id}">MOVE</button>` + (s.ok ? `<button class="mini${sure === x.id ? ' on' : ''}" data-act="sell" data-id="${x.id}">${sure === x.id ? 'SURE? ' : 'SELL '}$${fmt(s.money)}</button>` : '') : fmtTime(x.t)}</span></div>`; }
-  if (cell.key !== 'command') for (const t in HELI) {
+  const full = hs.length >= nb && cell.lvl >= DEFS[cell.key].bays.length;   // every bay taken and no level left to bring more: nothing to offer (the user, 2026-12-04)
+  if (cell.key !== 'command' && !full) for (const t in HELI) {
     const r = SIM.canBuyHeli(S, cell.i, cell.j, t), cost = SIM.heliCost(S, t), locked = !r.ok && r.why !== 'cost';
     h += `<button class="row${r.ok ? '' : locked ? ' locked' : ' poor'}" data-act="heli" data-type="${t}"${r.ok ? '' : ' disabled'}><b>+ ${HELI[t].name}</b>` +
       `<span class="what">${r.why === 'level' ? 'needs this platform at level ' + r.need : r.why === 'full' ? 'no free bay — upgrade' : r.why === 'down' ? 'out of action' : HELI_NOTE[t]}</span><span class="cost">${costHtml(S, cost)}</span></button>`;

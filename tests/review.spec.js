@@ -187,6 +187,7 @@ test('music from a file in a browser: the settings row opens the file dialog, th
 
 test('the base\'s own patrol: a boat for the command platform, boats and drones for their platforms; a gun on the command platform; they fire in a raid', async ({ wp }) => {
   await wp.boot({ query: '?demo=124&raids=cosmetic' });
+  await wp.run(() => { AUD.demo = 0; });   // no raid yet: in one the boats leave their rounds
   await wp.sim(1);
   expect(await wp.run(() => [GUARDS.list.map(u => u.kind), PLATFORMS[0].turrets.length])).toEqual([['boat'], 1]);
   const g0 = await wp.run(() => { __t.render(); return renderer.info.memory.geometries; });
@@ -196,12 +197,12 @@ test('the base\'s own patrol: a boat for the command platform, boats and drones 
   // a platform's own start on it: a boat on its cradle, a quadcopter on its pad; the command platform's boat is always out
   for (const x of u) { if (x.home) { expect(x.st).toBe('home'); expect(x.y).toBeGreaterThan(23.9); expect(x.y).toBeLessThan(26); expect(x.r).toBeLessThan(26); } else expect([x.k, x.st, x.r]).toEqual(['boat', 'patrol', 29]); }
   // out they go: a boat hangs on its fall on the way down, a drone climbs; then all are on their rounds
-  let hung = 0, mid = 0; let turned = 0; for (let k = 0; k < 90; k++) { await wp.sim(1); u = await units(); if (await wp.run(() => { const C = PLATFORMS.find(p => p.key === 'boatyard').cranes[0]; return C.busy && !!C.user; })) turned++; if (u.some(x => x.line && x.y > 5 && x.y < 31)) hung++; if (u.some(x => x.k === 'drone' && x.st === 'up' && x.y > 27 && x.y < 43)) mid++; }
+  let hung = 0, mid = 0; let turned = 0; for (let k = 0; k < 90; k++) { await wp.sim(1); await wp.run(() => { for (const u of GUARDS.list) if (u.st === 'patrol') u.out = Math.max(u.out, 200); }); u = await units(); if (await wp.run(() => { const C = PLATFORMS.find(p => p.key === 'boatyard').cranes[0]; return C.busy && !!C.user; })) turned++; if (u.some(x => x.line && x.y > 5 && x.y < 31)) hung++; if (u.some(x => x.k === 'drone' && x.st === 'up' && x.y > 27 && x.y < 43)) mid++; }
   expect(hung, 'a boat seen on the crane\'s hook').toBeGreaterThan(2); expect(turned, 'the crane worked').toBeGreaterThan(10); expect(await wp.run(() => { const C = PLATFORMS.find(p => p.key === 'boatyard').cranes[0]; return [C.busy, C.user]; }), 'and is free again').toEqual([false, null]); expect(mid, 'a drone seen climbing').toBeGreaterThan(0); expect(u.every(x => x.st === 'patrol'), JSON.stringify(u.map(x => x.st))).toBe(true);
   for (const x of u) { if (x.k === 'boat') { expect(Math.abs(x.y)).toBeLessThan(4); expect(Math.abs(x.r - 29)).toBeLessThan(4); } else { expect(x.y).toBeGreaterThan(38); expect(x.r).toBeGreaterThanOrEqual(35); } }
   // they move, and in a raid they fire
   const pos = () => wp.run(() => GUARDS.list.map(u => [u.g.position.x, u.g.position.z])); const p0 = await pos(); await wp.sim(3); const p1 = await pos(); expect(p1.every((q, k) => Math.hypot(q[0] - p0[k][0], q[1] - p0[k][1]) > 5)).toBe(true);
-  await wp.run(() => { if (RAID.phase !== 'wave') { RAID.cool = 0; RAID.wait = 0.1; } });   // the next wave now (one may have come and gone meanwhile)
+  await wp.run(() => { AUD.demo = 124; }); await wp.sim(8); await wp.run(() => { if (RAID.phase !== 'wave') { RAID.cool = 0; RAID.wait = 0.1; } });   // music, and a wave now
   await wp.run(() => { window.__gf = 0; const f = GUARDS.fire; GUARDS.fire = function (live) { if (live.length) window.__gf++; return f.call(this, live); }; });
   for (let k = 0; k < 40 && !(await wp.run(() => window.__gf)); k++) await wp.sim(2);
   expect(await wp.run(() => window.__gf), 'fired with the turrets').toBeGreaterThan(0);
@@ -651,6 +652,23 @@ test('one-only platforms leave the build list once they stand; an attack helicop
   const t = await wp.run(() => { const S = GAME.S; S.helis.push({ id: 99, type: 'attack', st: 'ready', t: 0, i: 0, j: 0 }); S.board.push({ id: 9999, kind: 'combat', min: 10, fuel: 10, chance: 0.9, reward: { money: 500 }, exp: 1e15 }); SIM.raidAlert(S, true); UI.open({ type: 'ops' }, 150, 400);
     return { txt: document.getElementById('card').textContent, off: document.querySelector('#card [data-cid="9999"]').disabled }; });
   expect(t.txt).toContain('standing by for the raid'); expect(t.txt).toContain('held for the raid'); expect(t.off).toBe(true);
+});
+
+test('in a raid the patrol boats leave their rounds for the raiders, keep clear of the platforms and turn no faster than a boat can; after it they are back on their rounds', async ({ wp }) => {
+  await wp.boot({ query: '?demo=124&raids=cosmetic' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'boatyard', lvl: 2, job: null }, { i: 0, j: 1, key: 'storage', lvl: 1, job: null }, { i: 1, j: 1, key: 'rig', lvl: 1, job: null }); GAME.sync(); window.__g = { near: 1e9, plat: 1e9, turn: 0, free: 0, ids: {}, last: {} }; });
+  const look = () => wp.run(() => { const G = window.__g; for (const u of GUARDS.list) { if (u.kind !== 'boat' || u.st !== 'patrol' || !u.free) { delete G.last[u.id]; continue; } const p = u.g.position; G.free++; G.ids[u.id] = 1;
+    for (const P of PLATFORMS) G.plat = Math.min(G.plat, Math.hypot(p.x - P.group.position.x, p.z - P.group.position.z));
+    if (u.tgt) G.near = Math.min(G.near, Math.hypot(p.x - u.tgt.g.position.x, p.z - u.tgt.g.position.z)); const h0 = G.last[u.id]; if (h0 != null) G.turn = Math.max(G.turn, Math.abs(angleWrap(u.h - h0))); G.last[u.id] = u.h; } });
+  for (let k = 0; k < 480; k++) { await wp.sim(0.25); await look(); }
+  const G = await wp.run(() => window.__g);
+  expect(Object.keys(G.ids).length, 'every boat went: the one of the command platform and the two of the yard').toBe(3); expect(G.free).toBeGreaterThan(200);
+  expect(G.near, 'up to the ring of its mark').toBeLessThan(40); expect(G.plat, 'never under a deck').toBeGreaterThan(24); expect(G.turn, 'rad in a quarter of a second').toBeLessThanOrEqual(1.1 * 0.25 + 0.02);
+  // the raid over: back onto their rounds, and from there home as ever
+  await wp.run(() => { AUD.demo = 0; RAID.end(); }); let back = -1;
+  for (let k = 0; k < 150 && back < 0; k++) { await wp.sim(1); if (await wp.run(() => GUARDS.list.every(u => !u.free))) back = k; }
+  expect(back, 'seconds until the last was on its round').toBeGreaterThan(-1);
+  expect(await wp.run(() => GUARDS.list.filter(u => u.kind === 'boat' && u.st === 'patrol').every(u => Math.abs(Math.hypot(u.g.position.x - u.x, u.g.position.z - u.z) - 29) < 6))).toBe(true);
 });
 
 test('raiders curve onto their ring and off it, never a turn on the spot; one shot down keeps its way on; the submarine goes under and fires; the prize boat patrols', async ({ wp }) => {

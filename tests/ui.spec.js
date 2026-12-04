@@ -315,3 +315,23 @@ test('a card with running numbers is changed in place: the row under the pointer
   expect(r.changed, 'the card was written more than once').toBe(true); expect(r.same, 'the row is the element it was').toBe(true); expect(r.bar, 'so is the bar').toBe(true);
   expect(r.html, 'and the card reads as what was put in').toBe(true);
 });
+
+test('a question asked from a card lies over it, a phone-sized window too: DISMISS can be answered (the user, 2026-12-04: it came up under the card)', async ({ wp }) => {
+  await wp.boot({ we: false }); await wp.page.setViewportSize({ width: 390, height: 780 }); await wp.run(() => { resize(); UI.refresh(); });
+  await wp.page.click('#crewBtn'); const id = await wp.run(() => { const p = SIM.enlist(GAME.S, 1, 1); UI.draw(); return p.id; }), n0 = await wp.run(() => GAME.S.staff.length);
+  await wp.run(i => document.querySelector(`#card .row.man[data-id="${i}"]`).scrollIntoView({ block: 'center' }), id); await wp.page.click(`#card .row.man[data-id="${id}"]`);
+  await wp.run(() => document.querySelector('#card .who .mini').scrollIntoView({ block: 'center' })); await wp.page.click('#card .who .mini');
+  const top = await wp.run(() => { const a = document.getElementById('ask'), c = document.getElementById('card').getBoundingClientRect(), out = [];
+    for (const b of a.querySelectorAll('button')) { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, e = document.elementFromPoint(x, y); out.push([!!e && !!e.closest('#ask'), x > c.left && x < c.right && y > c.top && y < c.bottom]); } return out; });
+  expect(top.length).toBe(2); expect(top.some(t => t[1]), 'the card is under the question here').toBe(true); expect(top.every(t => t[0]), 'both answers are on top').toBe(true);
+  await wp.page.click('#ask [data-a="y"]'); expect(await wp.run(i => [GAME.S.staff.length, GAME.S.staff.some(p => p.id === i)], id)).toEqual([n0 - 1, false]);
+});
+
+test('a helipad or a hangar at its last level with every bay taken offers no helicopter to buy; with a bay free, or a level to go, it does', async ({ wp }) => {
+  await wp.boot({ we: false });
+  const rows = async (key, lvl, n) => { await wp.run(([key, lvl, n]) => { const S = GAME.S; UI.close(); S.cells = S.cells.filter(c => c.key === 'command'); S.helis = S.helis.filter(h => h.i === 0 && h.j === 0);
+      S.cells.push({ i: 1, j: 0, key, lvl, job: null }); for (let k = 0; k < n; k++) S.helis.push({ id: 900 + k, type: 'light', i: 1, j: 0, slot: k, st: 'ready', t: 0, c: null }); GAME.sync(); UI.open({ type: 'platform', i: 1, j: 0 }); }, [key, lvl, n]);
+    return wp.run(() => [document.querySelectorAll('#card [data-act="heli"]').length, document.querySelectorAll('#card .row.heli').length, document.querySelector('#card .sub .pg').textContent]); };
+  expect(await rows('helipad', 3, 3)).toEqual([0, 3, '3 / 3']); expect(await rows('hangar', 3, 6)).toEqual([0, 6, '6 / 6']);
+  expect((await rows('helipad', 3, 2))[0]).toBe(4); expect((await rows('helipad', 2, 2))[0], 'full, but a level to go: the rows say so').toBe(4); expect((await rows('hangar', 3, 5))[0]).toBe(4);
+});

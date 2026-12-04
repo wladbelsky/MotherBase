@@ -325,3 +325,12 @@ test('chains raid', async ({ wp }) => {
   for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
   await wp.sim(22); await wp.snap('test-results/chains-raid.jpg');
 });
+
+// in a raid the patrol boats leave their rounds for the raiders: four moments of one raid
+test('guard chase', async ({ wp }) => {
+  await wp.boot({ query: '?hour=14&az=140&demo=124&raids=cosmetic&hud=0' });
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'boatyard', lvl: 3, job: null }, { i: 0, j: 1, key: 'storage', lvl: 1, job: null }); GAME.sync(); });
+  fs.mkdirSync('test-results', { recursive: true });
+  for (let k = 0; k < 400 && !(await wp.run(() => GUARDS.list.filter(u => u.free && u.tgt).length >= 2)); k++) await wp.sim(0.5);
+  for (let n = 0; n < 4; n++) { await wp.sim(n ? 9 : 6); await wp.shot(`test-results/guard-chase-${n}.jpg`); }
+});

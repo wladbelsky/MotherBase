@@ -82,6 +82,28 @@ for (const store of [true, false]) test('a supply run sets its container down on
   }
 });
 
+for (const lvl of [2, 1])
+  test(`a helicopter hit on its sortie ${lvl > 1 ? 'sets its wounded down on the medbay pad, then flies home' : 'flies straight home: the medbay has no pad yet'}; it is down as the sortie ends`, async ({ wp }) => {
+    await wp.boot();
+    await wp.run(lvl => { const S = GAME.S, h = S.helis[0]; S.ops.auto = false; S.res.fuel = 500; S.cells.push({ i: 1, j: 0, key: 'medbay', lvl, job: null }); GAME.sync();
+      S.board = [{ id: S.ops.nextId++, kind: 'cash', min: 2, fuel: 5, chance: 0, reward: { money: 50 }, exp: 1e15 }]; GAME.cmd('dispatch', h.id, S.board[0].id); }, lvl);
+    expect(await wp.run(() => [GAME.S.helis[0].st, GAME.S.helis[0].c.ok, PLATFORMS.find(P => P.key === 'medbay').pads.length])).toEqual(['out', false, lvl > 1 ? 1 : 0]);
+    const seen = []; let stay = null, party = 0, early = false, late = 0;
+    for (let k = 0; k < 800; k++) {
+      await wp.sim(0.5);
+      const s = await wp.run(() => { const V = HELIS.list[0], h = GAME.S.helis[0], P = PLATFORMS.find(P => P.key === 'medbay'), p = P.pads[0];
+        return { ph: V.ph, st: h.st, x: V.g.position.x, y: V.g.position.y, z: V.g.position.z, rot: V.rot, figs: (V.medFigs || []).filter(m => m.visible).length, med: p && { x: P.group.position.x + p.x, y: p.y, z: P.group.position.z + p.z }, pad: V.pad && { x: V.pad.x, y: V.pad.y, z: V.pad.z } }; });
+      if (seen[seen.length - 1] !== s.ph) seen.push(s.ph);
+      if (s.ph === 'medstay') { stay = s; party = Math.max(party, s.figs); }
+      if (s.ph === 'parked' && s.st === 'out' && seen.includes('inbound')) early = true;
+      if (s.st !== 'out' && s.ph !== 'parked' && seen.includes('inbound')) late++;
+      if (s.st !== 'out' && s.ph === 'parked' && seen.includes('descend')) { expect(Math.hypot(s.x - s.pad.x, s.z - s.pad.z), 'home on its own pad').toBeLessThan(0.1); expect(s.figs).toBe(0); break; }
+    }
+    expect(seen).toEqual(lvl > 1 ? ['spool', 'lift', 'depart', 'away', 'inbound', 'meddown', 'medstay', 'medup', 'hop', 'descend', 'parked'] : ['spool', 'lift', 'depart', 'away', 'inbound', 'descend', 'parked']);
+    expect(early, 'not down before the sortie ends').toBe(false); expect(late, 'nor long after it (half-second looks)').toBeLessThanOrEqual(8);
+    if (lvl > 1) { expect(Math.hypot(stay.x - stay.med.x, stay.z - stay.med.z), 'on the medbay pad').toBeLessThan(0.1); expect(stay.y).toBeCloseTo(stay.med.y, 1); expect(stay.rot, 'rotors turning').toBe(1); expect(party, 'the wounded are carried off').toBeGreaterThanOrEqual(1); }
+  });
+
 test('a reload in mid-flight: gone from the screen, then home on time', async ({ wp }) => {
   await wp.boot();
   await wp.sim(40);

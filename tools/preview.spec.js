@@ -114,6 +114,17 @@ test('ui crew', async ({ wp }) => {
   await wp.snap('test-results/ui-crew-roster.jpg');
 });
 
+// a helicopter hit on its sortie on the medbay's pad, the wounded going off
+test('medstop', async ({ wp }) => {
+  await wp.boot({ query: '?hour=14&az=140' });
+  await wp.run(() => { const S = GAME.S, h = S.helis[0]; S.ops.auto = false; S.res.fuel = 500; S.cells.push({ i: 1, j: 0, key: 'medbay', lvl: 2, job: null }); GAME.sync();
+    S.board = [{ id: S.ops.nextId++, kind: 'cash', min: 2, fuel: 5, chance: 0, reward: { money: 50 }, exp: 1e15 }]; GAME.cmd('dispatch', h.id, S.board[0].id); });
+  for (let k = 0; k < 800; k++) { await wp.sim(0.5); if (await wp.run(() => HELIS.list[0].ph === 'medstay' && HELIS.list[0].t > 2.5)) break; }
+  await wp.run(() => { CFG.zoom = 150; VIEW.px = GRID; VIEW.pz = 0; viewPlace(); updateCamera(); __t.sim(0.05); });
+  fs.mkdirSync('test-results', { recursive: true });
+  await wp.snap('test-results/medstop.jpg');
+});
+
 // a new base: the welcome, on a wide screen and on a phone
 test('ui hello', async ({ wp, page }) => {
   await wp.boot({ query: '?hour=13&az=130', hello: true }); await wp.sim(2);

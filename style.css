@@ -111,6 +111,7 @@ body.hud-radio #hud > :not(#radio):not(#ask), body.hud-none #hud > :not(#ask) { 
 #away .hd span { flex: 1; opacity: .7; } #away .hd button { font: inherit; background: none; border: 0; color: rgb(var(--ui)); font-size: 1.3em; line-height: 1; cursor: pointer; }
 #away > div:not(.hd) { padding: .15em .9em; } #away b { color: #fff; }
 #away > div:last-child { opacity: .65; font-size: .9em; padding-top: .4em; }
+#away.hello { width: min(calc(100vw - 24px), calc(520px * var(--hs))); } #away.hello > div:not(.hd) { padding: .28em .9em; line-height: 1.35; }   /* the welcome to a new base (UI.hello) */
 #card .sub .mini[disabled] { opacity: .4; cursor: default; }
 /* the view: zoom in / out, home (a drag on the scene pans) */
 #view { position: absolute; right: 18px; bottom: 58px; display: flex; gap: 6px; }

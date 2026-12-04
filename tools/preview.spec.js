@@ -114,6 +114,14 @@ test('ui crew', async ({ wp }) => {
   await wp.snap('test-results/ui-crew-roster.jpg');
 });
 
+// a new base: the welcome, on a wide screen and on a phone
+test('ui hello', async ({ wp, page }) => {
+  await wp.boot({ query: '?hour=13&az=130', hello: true }); await wp.sim(2);
+  fs.mkdirSync('test-results', { recursive: true });
+  await wp.snap('test-results/ui-hello.jpg');
+  await page.setViewportSize({ width: 390, height: 844 }); await wp.sim(1); await wp.snap('test-results/ui-hello-phone.jpg');
+});
+
 // back after a night: the summary; a base the XO built by itself in a day
 test('ui away', async ({ wp }) => {
   await wp.boot({ query: '?hour=8&az=130' });

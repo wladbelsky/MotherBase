@@ -5,6 +5,25 @@ const at = (wp, i, j, h = 0) => wp.run(([i, j, h]) => { const v = new V3(i * GRI
 const click = async (wp, i, j) => { const p = await at(wp, i, j); await wp.page.mouse.click(p.x, p.y); };
 const tick = wp => wp.run(() => UI.refresh());
 
+test('a new base is welcomed once: said again after a reload unread, gone for good on a click, back after a reset; a save brought in is not greeted', async ({ wp, page }) => {
+  await wp.boot({ hello: true });
+  const box = () => wp.run(() => { const a = document.getElementById('away'); return { on: !a.hidden, txt: a.hidden ? '' : a.innerText.replace(/\s+/g, ' '), w: a.getBoundingClientRect().width, right: a.getBoundingClientRect().right, left: a.getBoundingClientRect().left }; });
+  let b = await box(); expect(b.on).toBe(true); expect(b.txt).toMatch(/^WELCOME ABOARD a new base/); for (const w of ['BUILD', 'FLIGHTS', 'CREW', 'Music brings raids']) expect(b.txt).toContain(w);
+  expect(b.left).toBeGreaterThanOrEqual(0); expect(b.right).toBeLessThanOrEqual(1280);
+  expect(await wp.run(() => document.getElementById('away').getBoundingClientRect().top - document.getElementById('bar').getBoundingClientRect().bottom), 'under the bar').toBeGreaterThanOrEqual(4);
+  await wp.run(() => GAME.save(Date.now(), true)); await wp.reload(); await wp.sim(0.2);
+  expect((await box()).on, 'not read yet: said again').toBe(true);
+  await page.mouse.move(300, 500); await wp.sim(60); expect((await box()).on, 'it stays long enough to be read').toBe(true);
+  await page.click('#away'); expect((await box()).on).toBe(false);
+  await wp.run(() => GAME.save(Date.now(), true)); await wp.reload(); await wp.sim(0.2);
+  expect((await box()).on, 'read: never again for this base').toBe(false);
+  await wp.run(() => { UI.askReset(); }); await page.click('#ask [data-a="y"]');
+  b = await box(); expect(b.on, 'a base begun again').toBe(true); expect(b.txt).toContain('WELCOME ABOARD');
+  // a save from elsewhere taken over a fresh base: no welcome for it
+  await wp.run(() => { const S = JSON.parse(JSON.stringify(GAME.S)); S.created -= 86400000; S.res.money = 4242; GAME.importCode(SAVE.exportCode(S)); });
+  expect(await wp.run(() => GAME.S.res.money)).toBe(4242); expect((await box()).on).toBe(false); expect(await wp.run(() => GAME.greeting())).toBe(false);
+});
+
 test('the top bar shows the stock, the rates and the platform count', async ({ wp }) => {
   await wp.boot();
   const bar = await wp.run(() => document.getElementById('bar').innerText.replace(/\s+/g, ' '));

@@ -364,6 +364,12 @@ scheme). A prestige / "new field" loop is not in the first version; the save sch
   (Built in stage 6: "How the people work".)
 - Assignment is automatic (best skill, where a department is short). A department's level = the sum of grades with
   diminishing returns; a level gives a multiplier and opens modules / contracts.
+- **A new base is welcomed** (the user, 2026-12-04): `UI.hello` puts WELCOME ABOARD into the box of "while you were
+  away" — what the base does by itself, what BUILD, FLIGHTS and CREW are for, that the numbers open, raids (in
+  Wallpaper Engine) and time away. The game it is owed to is noted in `localStorage` (`mb.hello` = its `created`;
+  `GAME.greet` / `greeting` / `greeted`): a new game and a reset set it, a click or `HELLO_SHOW` s with somebody there
+  clear it, a reload unread says it again, an imported save is never greeted. The box stands under the bar
+  (`awayPlace`). The test harness puts it away at boot unless `boot({ hello: true })`.
 - The roster is view-only: pages of 10–12, a click filters by department; nobody can be moved. A click on a name
   shows that person's record in a place of its own under the list (`.who`, two lines always kept; the row is
   marked), never inside the row: there it made the card taller and the pages shorter, and the one clicked moved
@@ -1032,7 +1038,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=89`.
+  (WE's CEF caches aggressively). Current: `v=90`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

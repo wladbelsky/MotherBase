@@ -8,6 +8,7 @@
    One game per storage: nothing is shared between instances. Wallpaper Engine gives every display its own storage
    (the user, 2026-12-03), so a wallpaper set per display is a base per display — one base over several displays is
    the engine's stretch or clone layout. Two browser tabs on one address both write the save: the last one wins. */
+const HELLO_KEY = 'mb.hello';   // the game (its `created`) still to be welcomed
 const AWAY_MIN = 600, AWAY_SAY = 4;   // s away worth a summary (UI.welcome); a shorter gap is told by the radio instead — its last AWAY_SAY events, not a minute of stale lines
 const STALL = 1500, EV_SAVE = 2;   // ms between two frames before the gap counts as time away (a frame itself simulates 0.25 s at most: a window throttled to a frame every few seconds must not lose the rest); s between saves that events ask for
 const SAVE_EVERY = 15, PROP_KEY = 'mb.prop.';
@@ -22,6 +23,7 @@ const GAME = {
     const r = SAVE.load(now, s => SIM.valid(s));
     this.recovered = !!r.recovered;                       // a broken save was set aside (and a snapshot loaded, if there was one)
     this.S = r.state || SIM.create(now, (now ^ (Math.random() * 0x7fffffff)) >>> 0);
+    if (!r.state) this.greet();
     this.away = r.state ? SIM.resume(this.S, now) : null;   // the summary for "while you were away"
     this.applyProps(!r.state);                              // a new game takes every property, whatever was applied before
     for (const c of this.S.cells) { const P = PLATFORMS.find(p => p.i === c.i && p.j === c.j); if (P) P.down = !!c.down; }
@@ -98,15 +100,20 @@ const GAME = {
   dispatch(hid, cid) { return this.cmd('dispatch', hid, cid); },
   setProgression(name) { return this.cmd('setProgression', name); },
   /* a snapshot or an imported code becomes the game */
-  adopt(state, now) { this.S = state; SIM.seen(state, now); this.sync(); this.save(now, true); },
+  adopt(state, now) { this.S = state; SIM.seen(state, now); this.sync(); this.save(now, true); this.greeted(); if (typeof UI !== 'undefined') UI.helloOff(); },
   restore(key) { const s = SAVE.restore(key, this.S, Date.now(), s => SIM.valid(s)); if (s) { this.adopt(s, Date.now()); return true; } return false; },
   importCode(code) { const r = SAVE.importCode(code, s => SIM.valid(s)); if (r.state) { SAVE.snapshot('m', 'import.' + Date.now(), SAVE.envelope(this.S, Date.now())); this.adopt(r.state, Date.now()); } return r; },
   exportCode() { return SAVE.exportCode(this.S); },
   /* start over */
   reset() {
     SAVE.reset(this.S, Date.now()); this.S = SIM.create(Date.now(), (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0);
-    this.applyProps(true); this.sync(); this.save(Date.now(), true);
-  }
+    this.applyProps(true); this.sync(); this.save(Date.now(), true); this.greet();
+  },
+  /* a base just begun is owed a word of welcome (UI.hello): the game it is owed to is noted beside the save, so a page reloaded before anybody read it
+     says it again, and a save brought in from elsewhere is never greeted */
+  greet() { try { this.store.setItem(HELLO_KEY, String(this.S.created)); } catch (e) { /* no storage: said this once only */ } this.fresh = true; },
+  greeting() { let k = null; try { k = this.store.getItem(HELLO_KEY); } catch (e) { /* as noted in memory */ } return k != null ? k === String(this.S.created) : !!this.fresh; },
+  greeted() { this.fresh = false; try { this.store.removeItem(HELLO_KEY); } catch (e) { /* nothing was kept */ } }
 };
 // save on the way out too (closing / reloading the tab, WE unloading or hiding the wallpaper)
 addEventListener('pagehide', () => GAME.save(Date.now()));

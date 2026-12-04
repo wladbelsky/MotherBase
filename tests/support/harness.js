@@ -42,7 +42,7 @@ function initScript({ seed, we, keep }) {
 class Wallpaper {
   constructor(page, errors) { this.page = page; this.errors = errors; this.installed = false; }
   /* load the wallpaper; query e.g. '?hour=0' */
-  async boot({ seed = SEED, we = true, query = '', time = '2026-06-21T12:00:00Z', splash = false, keep = false } = {}) {
+  async boot({ seed = SEED, we = true, query = '', time = '2026-06-21T12:00:00Z', splash = false, keep = false, hello = false } = {}) {
     if (!this.installed) {
       await this.page.clock.setFixedTime(new Date(time));
       await this.page.addInitScript(initScript, { seed, we, keep });
@@ -54,6 +54,7 @@ class Wallpaper {
     if (!await this.page.evaluate(() => typeof ready !== 'undefined' && ready)) throw new Error('wallpaper did not initialise');
     await this.page.waitForFunction(() => shadersAll, null, { timeout: 60000, polling: 50 });   // the shader warm-up
     if (!splash) await this.page.evaluate(() => { document.getElementById('splash').style.display = 'none'; });
+    if (!hello) await this.page.evaluate(() => { if (typeof UI !== 'undefined' && UI.helloOn) { UI.el.away.hidden = true; UI.awayT = 0; UI.helloRead(); } });   // the welcome to a new base: put away unless the test is about it
     return this;
   }
   /* reload the page: localStorage is kept (what the game saved is loaded again) */

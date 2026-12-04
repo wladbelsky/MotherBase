@@ -114,6 +114,7 @@ const SAVEIO = {
 const SELL_WAIT = 10;   // s after the last click before a new "kept in stock" is put to the game (stepping 50 → 25 goes through 0: nothing is sold on the way — the user, 2026-12-03)
 const TOUCH_SLOP = 12;   // px a finger may wander and still be a tap
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
+const HELLO_SHOW = 180;   // s the welcome to a new base stays once somebody is there
 const AWAY_SHOW = 40, AWAY_IDLE = 300;   // (AWAY_MIN, js/game.js: time away worth a summary;) how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
 const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
 /* the raids' line on the command platform's card: the mode, the day's limit, how the base stands */
@@ -176,13 +177,13 @@ const UI = {
     for (const b of document.querySelectorAll('#view button')) b.onclick = e => { e.stopPropagation(); const v = b.dataset.v, P = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[v]; if (P) viewStep(P[0], P[1]); else if (v === 'set') { if (this.card && this.card.type === 'settings') this.close(); else { this.setMode(null); this.open({ type: 'settings' }, innerWidth, 0); } } else if (v === 'home') viewHome(); else viewZoom(v === 'in' ? 1 : -1); this.roam(); };
     addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
     this.el.paint.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'paint') this.close(); else { this.setMode(null); this.open({ type: 'paint', tab: 'base' }, 0, 0); } };
-    this.el.away.onclick = e => { e.stopPropagation(); this.awayT = 0; this.el.away.hidden = true; };
+    this.el.away.onclick = e => { e.stopPropagation(); this.awayT = 0; this.el.away.hidden = true; this.helloRead(); };
     const flush = () => { for (const k in this.sellPend) { if (this.sellPend[k].game === GAME.S.created) GAME.cmd('setSell', k, this.sellPend[k].v); delete this.sellPend[k]; } };   // the page going away: a mark still waiting is put to the game now, not lost
     addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
     this.dims = [{ el: $('btns'), t: 0 }, { el: $('view'), t: 0 }];
-    this.welcome(GAME.away);
+    this.welcome(GAME.away); this.hello();
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
-    this.refresh();
+    this.refresh(); this.awayPlace();
   },
   /* Clicks on what is drawn again and again (the bar four times a second, a card whenever its text changes): the
      element pressed may be gone by the time the button comes up, and then no click ever reaches it. So a press is
@@ -201,7 +202,25 @@ const UI = {
     e.querySelector('[data-a=y]').onclick = () => { e.hidden = true; fn(); }; e.querySelector('[data-a=n]').onclick = () => { e.hidden = true; };
   },
   /* the WE property "Reset progress" switched on: nothing is reset without this click */
-  askReset() { this.ask('<b>RESET ALL PROGRESS?</b><span>The base starts again from one platform. A snapshot of this game is kept.</span>', 'RESET', () => { this.close(); this.setMode(null); GAME.reset(); RADIO.say('Progress reset — a new base.'); }); },
+  askReset() { this.ask('<b>RESET ALL PROGRESS?</b><span>The base starts again from one platform. A snapshot of this game is kept.</span>', 'RESET', () => { this.close(); this.setMode(null); GAME.reset(); this.el.away.hidden = true; this.helloOn = false; this.hello(); RADIO.say('Progress reset — a new base.'); }); },
+  /* a base just begun (GAME.greeting): what this is and what there is to do, in the box of "while you were away". It stays for HELLO_SHOW s from the
+     first mouse movement, or until a click; left unread by nobody at all, it is said again at the next start. */
+  hello() {
+    if (!GAME.greeting() || !this.el.away.hidden) return;
+    const we = CFG.we, L = [
+      'This is your base: one platform out at sea. It works by itself — oil is drawn, made into fuel and sold.',
+      '<b>BUILD</b> — more platforms: rigs for oil, storage, a helipad, quarters for the crew. A click on a platform upgrades it.',
+      '<b>FLIGHTS</b> — helicopters fly contracts for money, materials and people. They are sent out for you; pick one yourself any time.',
+      '<b>CREW</b> — the people brought in fill six departments; their levels quicken the work and open new contracts.',
+      'The numbers on top open too: where the oil goes, what is sold, the market.',
+      (we ? 'Music brings raids — how hard they bite is in the wallpaper’s properties. ' : '') + 'The base keeps working while you are away, for some hours; Comms makes that longer.'];
+    this.el.away.classList.add('hello');
+    this.el.away.innerHTML = '<div class="hd"><b>WELCOME ABOARD</b><span>a new base</span><button>×</button></div>' + L.map(s => `<div>${s}</div>`).join('');
+    this.awayPlace(); this.el.away.hidden = false; this.awayT = HELLO_SHOW; this.awayIdle = 0; this.awaySeen = false; this.helloOn = true;
+  },
+  awayPlace() { const b = this.el.bar.getBoundingClientRect(), h = this.el.hud.getBoundingClientRect(); if (b.height) this.el.away.style.top = Math.round(b.bottom - h.top + 8) + 'px'; },   // under the bar, however many rows a narrow screen folds it into
+  helloOff() { if (this.helloOn) { this.el.away.hidden = true; this.awayT = 0; this.helloRead(); } },   // another game is taken over (an import): this welcome was not for it
+  helloRead() { if (!this.helloOn) return; this.helloOn = false; this.el.away.classList.remove('hello'); GAME.greeted(); },
   /* "while you were away": what the time away brought, shown once on return (a click or AWAY_SHOW s put it away) */
   welcome(a) {
     if (!a || a.credited < AWAY_MIN) return;
@@ -215,7 +234,7 @@ const UI = {
     const crew = sum('hired', e => e.ids.length); if (crew) L.push(`${crew} ${crew === 1 ? 'recruit' : 'recruits'} came aboard`);
     L.push(a.capped ? `Only the first ${fmtTime(a.credited)} counted — Comms raises it.` : 'Nothing new took off while you were away.');
     this.el.away.innerHTML = `<div class="hd"><b>WHILE YOU WERE AWAY</b><span>${fmtTime(a.away)}</span><button>×</button></div>` + L.map(s => `<div>${s}</div>`).join('');
-    this.el.away.hidden = false; this.awayT = AWAY_SHOW; this.awayIdle = 0; this.awaySeen = false;   // somebody there is known by a mouse movement from now on
+    this.awayPlace(); this.el.away.hidden = false; this.awayT = AWAY_SHOW; this.awayIdle = 0; this.awaySeen = false;   // somebody there is known by a mouse movement from now on
     RADIO.say(`Welcome back — ${fmtTime(a.away)} away, $${fmt(Math.max(0, g.money))} earned.`);
   },
   /* ---- frame ---- */
@@ -226,12 +245,12 @@ const UI = {
     if (SAVEIO.qrPend) { const p = SAVEIO.qrPend; SAVEIO.qrPend = null; SAVEIO.qrProp(p); }
     for (const k in this.sellPend) { const p = this.sellPend[k]; if (p.game !== GAME.S.created) delete this.sellPend[k];   // another game since (an import, a reset): not its mark
       else if ((p.t -= dt) <= 0) { GAME.cmd('setSell', k, p.v); delete this.sellPend[k]; if (this.card && this.card.type === 'res') this.draw(); } }
-    if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) this.el.away.hidden = true;   // counted from the first mouse movement: somebody is there to read it
+    if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) { this.el.away.hidden = true; this.helloRead(); }   // counted from the first mouse movement: somebody is there to read it
     else if (this.awayT > 0 && !this.awaySeen && (this.awayIdle = (this.awayIdle || 0) + dt) > AWAY_IDLE) { this.awayT = 0; this.el.away.hidden = true; }   // nobody came: it does not stay on the wallpaper for ever
     this.idle += dt; if (!this.hidden && CFG.we && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
     for (const d of this.dims) { d.t = !CFG.we || d.el.matches(':hover') || this.mode || this.card ? 0 : d.t + dt; d.el.classList.toggle('dim', d.t > BTN_DIM); }
     if (this.mode === 'build') for (const g of this.ghosts) g.material.opacity = 0.4 + 0.2 * Math.sin(T * 3);
-    if ((this.t -= dt) <= 0) { this.t = 0.25; this.refresh(); }
+    if ((this.t -= dt) <= 0) { this.t = 0.25; this.refresh(); if (!this.el.away.hidden) this.awayPlace(); }
   },
   /* Markup put into an element by changing what differs, node by node, instead of writing it all anew (the user,
      2026-12-03: buttons and list rows blinked under the pointer — a card with a running number in it was written

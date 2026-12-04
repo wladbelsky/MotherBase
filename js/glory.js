@@ -122,7 +122,7 @@ Object.assign(SIM, {
   ratingParts(S) {
     const K = RATING, p = { built: 0, depts: 0, fleet: S.helis.length * K.heli, flown: Math.floor(Math.min(S.ops.flown, K.flownMax) * K.flown), raids: Math.min(S.raid ? S.raid.repelled : 0, K.repelledMax) * K.repelled, special: (S.saga ? S.saga.step : 0) * K.saga + this.sideLegs(S) * K.side + (S.frame && S.frame.home ? K.frame : 0), glory: 0 };
     for (const c of S.cells) if (c.lvl > 0) { p.built += K.lvl[c.lvl - 1]; const g = DEFS[c.key].glory; if (g) p.glory += g[c.lvl - 1]; }
-    if (S.staff) for (let d = 0; d < DEPTS.length; d++) p.depts += this.deptLevel(S, d) * K.dept;
+    if (S.staff) for (let d = 0; d < DEPTS.length; d++) p.depts += this.deptEff(this.deptLevel(S, d)) * K.dept;
     return p;
   },
   sideLegs(S) { let n = 0; if (S.chains) for (const k in S.chains) if (CHAINS[k] && !CHAINS[k].loop) n += S.chains[k].step; return n; },

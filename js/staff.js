@@ -32,7 +32,9 @@ const OPERATIVES = {
 /* the training ground: s a course takes by the grade held (1 → 2 … 4 → 5; the difficulty scales it), and the order people are taken in —
    the highest grades first, the lowest first, or one and the other in turn */
 const TRAIN = [3600, 10800, 28800, 72000], TRAIN_DOCS = ['top', 'low', 'even'];
-const DEPT_MAX = 10, DEPT_GATE = 3, WOUND = 900, PROMOTE = 0.08, PROMOTE_JOB = 0.35, CREW = { light: 1, medium: 2, heavy: 3, attack: 2 };
+/* a department's level: the root of its points up to DEPT_ROOT, then a level every DEPT_STEP points, DEPT_MAX at most (the user, 2026-12-04:
+   ten was reached at 19 platforms of 80) — 1000 points for the hundredth; a level past DEPT_ROOT pays DEPT_LATE of an early one (deptEff) */
+const DEPT_MAX = 100, DEPT_ROOT = 10, DEPT_STEP = 10, DEPT_LATE = 0.25, DEPT_GATE = 3, WOUND = 900, PROMOTE = 0.08, PROMOTE_JOB = 0.35, CREW = { light: 1, medium: 2, heavy: 3, attack: 2 };
 const NAMES = [   // English, Slavic, Japanese, Scandinavian (the user's choice, 2026-12-02)
   { f: ['Jack', 'Emma', 'Owen', 'Grace', 'Liam', 'Nora', 'Miles', 'Ruth', 'Cole', 'Tessa', 'Dean', 'Hazel', 'Wade', 'Ivy', 'Reid', 'June',
       'Henry', 'Alice', 'Scott', 'Clara', 'Blake', 'Molly', 'Grant', 'Daisy', 'Ellis', 'Fiona', 'Marcus', 'Ada', 'Nolan', 'Paige', 'Trent', 'Wren'],
@@ -111,9 +113,11 @@ Object.assign(SIM, {
   },
   /* ---- departments ---- */
   deptPts(S, d) { let v = 0; for (const p of S.staff) if (p.d === d && !p.w) v += p.g; return v; },
-  deptLevel(S, d) { if (typeof d === 'string') d = DEPT_I[d]; return S.staff ? Math.min(DEPT_MAX, Math.floor(Math.sqrt(this.deptPts(S, d)) + 1e-9)) : 1; },
+  deptLevel(S, d) { if (typeof d === 'string') d = DEPT_I[d]; if (!S.staff) return 1; const p = this.deptPts(S, d), l = Math.floor(Math.sqrt(p) + 1e-9); return l < DEPT_ROOT ? l : Math.min(DEPT_MAX, DEPT_ROOT + Math.floor((p - DEPT_ROOT * DEPT_ROOT) / DEPT_STEP)); },
+  deptNext(l) { return l < DEPT_ROOT ? (l + 1) * (l + 1) : DEPT_ROOT * DEPT_ROOT + (l + 1 - DEPT_ROOT) * DEPT_STEP; },   // the points level l + 1 asks for
+  deptEff(l) { return l <= DEPT_ROOT ? l : DEPT_ROOT + (l - DEPT_ROOT) * DEPT_LATE; },   // what a level counts for in bonuses, the defence and the rating
   /* a department's bonus: ×(1 + k per level over the first); for an additive one (Intel) the 1 is taken off by the user */
-  deptMul(S, key) { return 1 + DEPTS[DEPT_I[key]].k * Math.max(0, this.deptLevel(S, key) - 1) * (1 + this.best(S, 'morale', 0)); },   // morale: the memorial (js/sim.js DEFS)
+  deptMul(S, key) { return 1 + DEPTS[DEPT_I[key]].k * Math.max(0, this.deptEff(this.deptLevel(S, key)) - 1) * (1 + this.best(S, 'morale', 0)); },   // morale: the memorial (js/sim.js DEFS)
   /* a department that rose a level is news (an event); one that fell is only noted */
   deptCheck(S, ev) {
     DEPTS.forEach((d, i) => { const l = this.deptLevel(S, i); if (l > (S.hr.lv[i] || 0) && ev) ev.push({ type: 'dept', d: i, lvl: l }); S.hr.lv[i] = l; });

@@ -707,7 +707,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   runs — each standing module level weighs for its department (`DEPT_OF`) — with its own aptitude counting for a head
   and a half (`assign`). A new game's four: one each in Extraction, Aviation (an Operator: the first pilot),
   Engineering, Intel.
-- **A department's level** = ⌊√(its people's grades summed)⌋, the wounded not counted, 10 at most. Level 1 is the
+- **A department's level** = ⌊√(its people's grades summed)⌋, the wounded not counted, up to 10 (100 points); past it a level every `DEPT_STEP` 10 points, `DEPT_MAX` 100 at most (1000 points; the
+  user, 2026-12-04: ten was reached at 19 platforms of 80), and such a level counts `DEPT_LATE` a quarter of an early one in the bonus, the
+  defence and the rating (`SIM.deptEff`; `deptNext` the points the next asks for). Level 1 is the
   baseline (a new game is unchanged); each level over it pays `k`: Extraction +5 % oil, Aviation +4 % flight speed,
   Engineering +4 % building speed (`SIM.speed`: with the workshop), Intel +1 % contract success, Medical +20 %
   recovery, Security +6 % escort pay (raids later). **A module's third level asks for its department at level 3**
@@ -1133,7 +1135,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=106`.
+  (WE's CEF caches aggressively). Current: `v=107`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

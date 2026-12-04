@@ -541,9 +541,9 @@ const UI = {
       const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay', training: 'on a course' };
       h = head('PERSONNEL', `${P.n} / ${SIM.staffCap(S)}` + (P.reserve ? ` · ${P.reserve} waiting ashore` : '')) + '<div class="list">';
       DEPTS.forEach((d, i) => {
-        const n = S.staff.filter(p => p.d === i).length, l = SIM.deptLevel(S, i), pts = SIM.deptPts(S, i), b = d.k * Math.max(0, l - 1) * 100;
+        const n = S.staff.filter(p => p.d === i).length, l = SIM.deptLevel(S, i), pts = SIM.deptPts(S, i), b = d.k * Math.max(0, SIM.deptEff(l) - 1) * 100;
         h += `<button class="row${c.dept === i ? ' sel' : ''}" data-act="dept" data-d="${i}"><b>${d.name}</b><span class="what">${n} ${n === 1 ? 'person' : 'people'} · ${d.gives} +${Math.round(b)} %</span>` +
-          `<span class="cost">level ${l}${l < DEPT_MAX ? `<br>${pts} / ${(l + 1) * (l + 1)}` : ''}</span></button>`;
+          `<span class="cost">level ${l}${l < DEPT_MAX ? `<br>${pts} / ${SIM.deptNext(l)}` : ''}</span></button>`;
       });
       const all = S.staff.filter(p => c.dept == null || p.d === c.dept).sort((a, b) => a.d - b.d || b.g - a.g || a.id - b.id), per = Math.max(3, clamp(Math.floor((innerHeight - 500) / 24), 5, 14) - (c.cut || 0)), pages = Math.max(1, Math.ceil(all.length / per));
       c.page = clamp(c.page, 0, pages - 1); shrink = () => per > 3 && (c.cut = (c.cut || 0) + 1, true);

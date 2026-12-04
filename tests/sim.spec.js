@@ -519,7 +519,11 @@ test('departments: the level is the root of the grades, each level over the firs
   const t1 = SIM.sortie(S, { type: 'medium' }, c);
   expect(SIM.deptLevel(S, 'avi')).toBe(4); expect(t1.time).toBe(Math.ceil(600 / 1.12)); expect(t1.chance).toBeCloseTo(0.93, 9); expect(t1.reward).toEqual(t0.reward); expect(t1.fuel).toBe(t0.fuel);
   expect(SIM.sortie(S, { type: 'attack' }, esc).reward.money).toBe(Math.round(1000 * 0.5 * (1 + 0.06 * 4)));
-  for (let k = 0; k < 40; k++) SIM.enlist(S, 5, 5); expect(SIM.deptLevel(S, 'sec'), 'ten at most').toBe(10);
+  for (let k = 0; k < 40; k++) SIM.enlist(S, 5, 5); { const lv = n => { const T = quiet(SIM, 5); T.staff = []; for (let k = 0; k < n; k++) SIM.enlist(T, 5, 5); return [SIM.deptLevel(T, 'sec'), SIM.deptMul(T, 'sec')]; };
+    // the root to ten, then a level every ten points, a hundred at most; a level past ten pays a quarter
+    expect([lv(19)[0], lv(20)[0], lv(21)[0], lv(22)[0], lv(24)[0], lv(199)[0], lv(200)[0], lv(400)[0]]).toEqual([9, 10, 10, 11, 12, 99, 100, 100]);
+    expect(lv(20)[1]).toBeCloseTo(1 + 0.06 * 9, 9); expect(lv(22)[1]).toBeCloseTo(1 + 0.06 * 9.25, 9); expect(lv(200)[1]).toBeCloseTo(1 + 0.06 * 31.5, 9);
+    expect([SIM.deptNext(3), SIM.deptNext(9), SIM.deptNext(10), SIM.deptNext(99)]).toEqual([16, 100, 110, 1000]); }
   // the gate, under the difficulty
   SIM.build(S, 1, 0, 'medbay'); expect(SIM.canBuild(S, 1, 0, 'medbay').why).toBe('need');
   SIM.build(S, 1, 0, 'quarters'); finish(SIM, S); rich(S); SIM.build(S, 0, 1, 'medbay'); finish(SIM, S); rich(S); SIM.upgrade(S, 0, 1); finish(SIM, S); rich(S);

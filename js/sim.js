@@ -271,6 +271,7 @@ const SIM = {
   setProgression(S, name) { if (!PROGRESSION[name]) return { ok: false, why: 'unknown' }; S.prog = name; return { ok: true }; },
   /* materials are sold once a Materials store stands (knocked out or not); the share of the store kept: 1 unless set */
   matSold(S) { return S.cells.some(c => c.key === 'matstore' && c.lvl > 0); },
+  matRoom(S) { let v = 0; for (const c of S.cells) { const d = DEFS[c.key].cap; if (d && c.lvl > 0) v += d[c.lvl - 1].mat; } return v; },
   matKeep(S) { return this.matSold(S) && S.sell.mat != null ? Math.min(1, Math.max(0, S.sell.mat)) : 1; },
   setSell(S, res, share) { if (!(res in S.sell) && !(res === 'mat' && this.matSold(S))) return { ok: false, why: 'unknown' }; S.sell[res] = Math.min(1, Math.max(0, share)); return { ok: true }; },
 
@@ -306,7 +307,7 @@ const SIM = {
     R.oil -= feed; R.fuel += feed / REFINE;
     const land = (this.shipMat(S) + this.sum(S, 'mat_up')) * m;
     if (this.matSold(S)) {   // all of it lands; what is over the stock kept is sold (a contract's load too: SIM.unload leaves it here)
-      R.mat += land; const keep = cap.mat * this.matKeep(S);
+      R.mat += land; const keep = this.matRoom(S) * this.matKeep(S);   // of the room that stands, knocked out or not: a raid that takes a store out must not sell what was in it (review 6)
       if (R.mat > keep) { const n = R.mat - keep; R.mat = keep; R.money += n * MAT_SELL; S.stats.earned += n * MAT_SELL; S.stats.sold.mat = (S.stats.sold.mat || 0) + n; }
     } else if (R.mat < cap.mat) R.mat = Math.min(cap.mat, R.mat + land);   // landed while a supply ship is alongside, until the store is full (a stock over it is left alone)
     for (const k of ['oil', 'fuel']) {
@@ -343,6 +344,8 @@ const SIM = {
       && (S.v < 5 || (!!S.raid && RAID_MODES.includes(S.raid.mode) && Array.isArray(S.raid.log)))
       && (S.v < 6 || (!!S.look && Array.isArray(S.look.got) && LOOK_SLOTS.every(k => typeof S.look[k] === 'string')))
       && (S.v < 7 || (!!S.saga && Number.isInteger(S.saga.step) && Number.isFinite(S.saga.at)))
+      && (S.sell.mat === undefined || Number.isFinite(S.sell.mat))
+      && (S.chains === undefined || (!!S.chains && typeof S.chains === 'object' && !Array.isArray(S.chains) && Object.keys(S.chains).every(k => { const c = S.chains[k]; return !!c && typeof c === 'object' && Number.isInteger(c.step) && c.step >= 0 && Number.isFinite(c.at) && (c.n === undefined || (Number.isInteger(c.n) && c.n >= 0)); })))
       && (S.v < 8 || (!!S.frame && typeof S.frame.home === 'boolean'));
   }
 };

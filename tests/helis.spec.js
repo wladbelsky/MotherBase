@@ -104,6 +104,18 @@ for (const lvl of [2, 1])
     if (lvl > 1) { expect(Math.hypot(stay.x - stay.med.x, stay.z - stay.med.z), 'on the medbay pad').toBeLessThan(0.1); expect(stay.y).toBeCloseTo(stay.med.y, 1); expect(stay.rot, 'rotors turning').toBe(1); expect(party, 'the wounded are carried off').toBeGreaterThanOrEqual(1); }
   });
 
+test('review 6: with little of its sortie left a hit helicopter skips the medbay and is down on time; a Viper comes home from a fight no faster than it flies', async ({ wp }) => {
+  await wp.boot();
+  await wp.run(() => { const S = GAME.S, h = S.helis[0]; S.ops.auto = false; S.res.fuel = 500; S.cells.push({ i: 1, j: 0, key: 'medbay', lvl: 2, job: null }); GAME.sync();
+    S.board = [{ id: S.ops.nextId++, kind: 'cash', min: 6, fuel: 5, chance: 0, reward: { money: 50 }, exp: 1e15 }]; GAME.cmd('dispatch', h.id, S.board[0].id); });
+  await wp.sim(0.5); for (let k = 0; k < 200 && await wp.run(() => HELIS.list[0].ph !== 'away'); k++) await wp.sim(0.5);
+  await wp.run(() => { GAME.S.helis[0].t = 26; });   // as if the page came back with 26 s of the sortie left: less than a stop at the medbay takes
+  const seen = []; let late = 0;
+  for (let k = 0; k < 200; k++) { await wp.sim(0.5); const s = await wp.run(() => ({ ph: HELIS.list[0].ph, st: GAME.S.helis[0].st })); if (seen[seen.length - 1] !== s.ph) seen.push(s.ph); if (s.st !== 'out' && s.ph !== 'parked') late++; if (s.st !== 'out' && s.ph === 'parked') break; }
+  expect(seen.filter(p => p.startsWith('med'))).toEqual([]); expect(seen).toContain('descend'); expect(late, 'half-second looks after the sortie ended').toBeLessThanOrEqual(8);
+  expect(await wp.run(() => [FLY.med, MED.down + MED.stay + MED.up + FLY.hop[1]])).toEqual([28.5, 28.5]);
+});
+
 test('a reload in mid-flight: gone from the screen, then home on time', async ({ wp }) => {
   await wp.boot();
   await wp.sim(40);

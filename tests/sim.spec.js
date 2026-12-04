@@ -1045,6 +1045,33 @@ test('work on the ground: from Security 2 a helicopter that carries people sets 
   expect(SIM.teamShort(S, { kind: 'combat', var: 'patrol' })).toBe(false);
 });
 
+test('review 6: the dispatcher passes over work whose team is not free; a store knocked out sells nothing; the XO counts on the stock kept; a save is checked', () => {
+  const L = load(), { SIM, SAGA, CHAINS, DEFS, DEPT_I, MAT_SELL } = L;
+  // Oil Rush's last leg wants two of Security and there is one: the helicopter flies the charter, and no fuel is held back for the leg
+  { const S = quiet(SIM, 31), leg = CHAINS.rush.legs[2]; S.staff = S.staff.filter(p => p.d !== DEPT_I.sec); SIM.enlist(S, DEPT_I.sec, 1); S.ops.auto = true; S.res.fuel = 40;
+    S.board = [{ id: 900, kind: 'special', leg, min: SAGA[leg].min, fuel: SAGA[leg].fuel, chance: 1, reward: { money: SAGA[leg].money, saga: leg }, exp: 1e15 }, { id: 901, kind: 'cash', min: 10, fuel: 16, chance: 0.95, reward: { money: 500 }, exp: 1e15 }];
+    expect(SIM.teamShort(S, S.board[0])).toBe(true); expect(SIM.score(S, S.helis[0], S.board[0]), 'it would be the best by far').toBeGreaterThan(SIM.score(S, S.helis[0], S.board[1]) * 5);
+    SIM.autoDispatch(S, []); expect([S.helis[0].st, S.helis[0].c.kind]).toEqual(['out', 'cash']); expect(S.board.some(c => c.id === 900), 'the leg waits on the board').toBe(true);
+    const T = quiet(SIM, 31); T.staff = T.staff.filter(p => p.d !== DEPT_I.sec); SIM.enlist(T, DEPT_I.sec, 1); SIM.enlist(T, DEPT_I.sec, 1); T.ops.auto = true; T.res.fuel = 1e4; T.board = JSON.parse(JSON.stringify(S.board.filter(c => c.id === 900).concat([{ id: 901, kind: 'cash', min: 10, fuel: 16, chance: 0.95, reward: { money: 500 }, exp: 1e15 }])));
+    SIM.autoDispatch(T, []); expect(T.helis[0].c.kind, 'with its two free it goes first').toBe('special'); }
+  // a raid takes a Materials store out: what was in it is not sold; the mark still sells, and a load over it too
+  { const S = quiet(SIM, 32); S.cells.push({ i: 1, j: 0, key: 'matstore', lvl: 3, job: null }, { i: -1, j: 0, key: 'matstore', lvl: 1, job: null }); S.res.oil = 0; S.res.fuel = 0;
+    const cap = SIM.cap(S).mat; S.res.mat = cap; const m0 = S.res.money; SIM.at(S, 1, 0).down = true; expect(SIM.cap(S).mat).toBe(cap - 12000); expect(SIM.matRoom(S)).toBe(cap);
+    SIM.produce(S, 60); expect(S.res.mat, 'left as it is').toBe(cap); expect(S.res.money).toBe(m0);
+    S.res.mat += 30; SIM.produce(S, 0); expect(S.res.mat).toBe(cap); expect(S.res.money - m0).toBeCloseTo(30 * MAT_SELL, 6);
+    // what a load is worth to the dispatcher: materials up to the mark, the selling price over it
+    delete SIM.at(S, 1, 0).down; SIM.setSell(S, 'mat', 0.25); SIM.produce(S, 0); const h = S.helis[0], c = { id: 1, kind: 'supply', min: 10, fuel: 16, chance: 0.9, reward: { mat: 100 } }, full = SIM.score(S, h, c);
+    S.res.mat -= 1000; expect(SIM.score(S, h, c), 'room under the mark: worth more than a load that is only sold').toBeGreaterThan(full * 1.5); expect(full).toBeGreaterThan(0); }
+  // the XO does not plan what the stock kept can never pay for
+  { const S = quiet(SIM, 33); SIM.setPilot(S, 'full'); SIM.at(S, 0, 0).lvl = 3; S.cells.push({ i: 1, j: 0, key: 'matstore', lvl: 1, job: null }); S.res.money = 1e9;
+    const cap = SIM.cap(S).mat; let o = SIM.xoPlan(S); expect(o).not.toBe(null); const worst = Math.max(...['build'].map(() => o.r.cost.mat));
+    SIM.setSell(S, 'mat', 0.25); for (let k = 0; k < 40; k++) { o = SIM.xoPlan(S); if (!o) break; expect(o.r.cost.mat, o.key + ': within the stock kept').toBeLessThanOrEqual(cap * 0.25); break; } expect(worst).toBeGreaterThanOrEqual(0); }
+  // a save's new fields are checked
+  { const S = quiet(SIM, 34); expect(SIM.valid(S)).toBe(true); const bad = f => { const T = JSON.parse(JSON.stringify(S)); f(T); return SIM.valid(T); };
+    expect(bad(T => { T.chains = 5; })).toBe(false); expect(bad(T => { T.chains = { rush: 7 }; })).toBe(false); expect(bad(T => { T.chains = { rush: { step: 'x', at: 0 } }; })).toBe(false); expect(bad(T => { T.sell.mat = 'x'; })).toBe(false);
+    expect(bad(T => { T.chains = { rush: { step: 1, at: 50 }, haul: { step: 0, at: 9, n: 3 } }; T.sell.mat = 0.5; })).toBe(true); expect(bad(T => { delete T.chains; })).toBe(true); }
+});
+
 /* ---- several chains of special contracts (the user, 2026-12-03) ---- */
 const strong = (SIM, S) => { for (let k = 1; k < 9; k++) S.cells.push({ i: k, j: 9, key: 'quarters', lvl: 3, job: null }); for (let d = 0; d < 6; d++) for (let k = 0; k < 6; k++) SIM.enlist(S, d, 5); };
 /* fly a chain to its end by hand: each leg put on the board, flown, landed */

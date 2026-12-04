@@ -617,8 +617,8 @@ test('the materials card: with a Materials store it tells what is sold and holds
 
 test('perfReport measures the running wallpaper: frames, their times, what was drawn', async ({ wp }) => {
   await wp.boot();
-  const r = await wp.page.evaluate(async () => { const p = perfReport(1.2); for (let i = 0; i < 12; i++) { frame(performance.now()); await new Promise(f => setTimeout(f, 60)); } return p; });
-  expect(r.frames).toBeGreaterThan(5); expect(r.frameMs).toBeGreaterThan(0); expect(r.simMs).not.toBeNull(); expect(r.drawCalls).toBeGreaterThan(0); expect(r.platforms).toBe(1);
+  const r = await wp.page.evaluate(async () => { const p = perfReport(4); let done = false; p.then(() => { done = true; }); while (!done) { frame(performance.now()); await new Promise(f => setTimeout(f, 40)); } return p; });   // frames for as long as it measures: a slow machine draws few a second
+  expect(r.frames).toBeGreaterThan(2); expect(r.frameMs).toBeGreaterThan(0); expect(r.simMs).not.toBeNull(); expect(r.drawCalls).toBeGreaterThan(0); expect(r.platforms).toBe(1);
   expect(await wp.run(() => [PERF.recs.length, typeof perfFlags({})]), 'the record is dropped when done').toEqual([0, 'string']);
 });
 

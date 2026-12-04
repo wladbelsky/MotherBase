@@ -224,7 +224,7 @@ const UI = {
   helloRead() { if (!this.helloOn) return; this.helloOn = false; this.el.away.classList.remove('hello'); GAME.greeted(); },
   /* "while you were away": what the time away brought, shown once on return (a click or AWAY_SHOW s put it away) */
   welcome(a) {
-    if (!a || a.credited < AWAY_MIN) return;
+    if (!a || a.credited < AWAY_MIN || this.helloOn) return;   // a welcome still up stays: a new base has little to sum up, and the welcome was not read yet
     const n = t => a.events.filter(e => e.type === t).length, sum = (t, f) => a.events.filter(e => e.type === t).reduce((s, e) => s + f(e), 0), L = [], g = a.gain;
     L.push(`<b>+$${fmt(Math.max(0, g.money))}</b> earned`);
     const st = ['oil', 'fuel', 'mat'].filter(k => Math.abs(g[k]) >= 1).map(k => `${g[k] > 0 ? '+' : '−'}${fmt(Math.abs(g[k]))} ${k === 'mat' ? 'materials' : k}`); if (st.length) L.push(st.join(' · '));
@@ -259,7 +259,8 @@ const UI = {
      the same kind in the same place is kept: its hover, its scroll. */
   morph(root, html) { const t = document.createElement('template'); t.innerHTML = html; this.alike(root, t.content); },
   alike(a, b) {
-    let x = a.firstChild, y = b.firstChild;
+    let end = null; const live = n => { if (n && n.nodeType === 1 && n.hasAttribute('data-keep')) { end = n; return null; } return n; };   // an element marked data-keep (a card's pager) is not the markup's: left as it is, at the end
+    let x = live(a.firstChild), y = b.firstChild;
     while (y) {
       const next = y.nextSibling;
       if (x && x.nodeType === y.nodeType && x.nodeName === y.nodeName) {
@@ -268,11 +269,11 @@ const UI = {
           for (const at of y.attributes) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
           this.alike(x, y);
         } else if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue;
-        x = x.nextSibling;
-      } else a.insertBefore(y, x);
+        x = live(x.nextSibling);
+      } else a.insertBefore(y, x || end);
       y = next;
     }
-    while (x) { const n = x.nextSibling; a.removeChild(x); x = n; }
+    while (x) { const n = live(x.nextSibling); a.removeChild(x); x = n; }
   },
   refresh() {
     const S = GAME.S, r = S.res, cap = SIM.cap(S), rt = SIM.rates(S), jobs = S.cells.filter(c => c.job).length, net = SIM.flow(S).oil.net;   // oil: what is left after the refineries, as its card sums it
@@ -361,13 +362,15 @@ const UI = {
      them) are dealt out by height, those of other pages hidden, a ◀ n / m ▶ row put under them (`c.cp`). */
   fit() {
     const e = this.el.card, c = this.card, max = this.tall(c); e.style.maxHeight = CFG.we ? '' : max + 'px'; e.classList.remove('paged');
-    if (!CFG.we || e.scrollHeight <= max + 1) return;
-    const items = []; for (const k of e.children) { if (k.classList.contains('hd')) continue; if (k.classList.contains('list') || k.classList.contains('sws')) items.push(...k.children); else items.push(k); }
+    let pg = e.querySelector(':scope > .pager'); const ph = pg ? pg.offsetHeight : 0;   // the pager of the last drawing: kept (UI.alike), so its buttons stay hovered — it was made anew each time and blinked under the pointer (review 6)
+    if (!CFG.we || e.scrollHeight - ph <= max + 1) { if (pg) pg.remove(); return; }
+    const items = []; for (const k of e.children) { if (k.classList.contains('hd') || k === pg) continue; if (k.classList.contains('list') || k.classList.contains('sws')) items.push(...k.children); else items.push(k); }
     const head = e.querySelector('.hd'), room = max - (head ? head.offsetHeight : 0) - 34, pages = [[]]; let sum = 0;
     for (const k of items) { const hh = k.offsetHeight; if (sum + hh > room && pages[pages.length - 1].length) { pages.push([]); sum = 0; } pages[pages.length - 1].push(k); sum += hh; }
     c.cp = clamp(c.cp || 0, 0, pages.length - 1); pages.forEach((p, i) => { if (i !== c.cp) for (const k of p) k.style.display = 'none'; });
     for (const k of e.children) if ((k.classList.contains('list') || k.classList.contains('sws')) && ![...k.children].some(x => x.style.display !== 'none')) k.style.display = 'none';
-    const pg = document.createElement('div'); pg.className = 'sub pager'; pg.innerHTML = `PAGE<button class="mini" data-act="cpage" data-p="-1">◀</button><span class="pg">${c.cp + 1} / ${pages.length}</span><button class="mini" data-act="cpage" data-p="1">▶</button>`; e.appendChild(pg); e.classList.add('paged');
+    if (!pg) { pg = document.createElement('div'); pg.className = 'sub pager'; pg.setAttribute('data-keep', ''); }
+    this.morph(pg, `PAGE<button class="mini" data-act="cpage" data-p="-1">◀</button><span class="pg">${c.cp + 1} / ${pages.length}</span><button class="mini" data-act="cpage" data-p="1">▶</button>`); if (e.lastElementChild !== pg) e.appendChild(pg); e.classList.add('paged');
   },
   place(x, y) {   // beside the click, inside the window, above the taskbar strip
     const e = this.el.card, w = e.offsetWidth, h = e.offsetHeight;

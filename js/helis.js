@@ -273,9 +273,9 @@ function repairKit(half) {
 const CAP = { fast: 30, round: 22, slow: [9, 13], turn: 1.1, yawRate: 1.5, course: 1.2, ring: [50, 80], brake: 55, hold: [8, 14], cone: 0.5, reach: 420, leash: 2.6, quiet: 8, idle: 6 };
 const FLY = { spool: 4, lift: 4, rise: 14, depart: 13, arrive: 15, descend: 5, cruise: 75 };
 FLY.lead = FLY.arrive + FLY.descend;      // an inbound flight starts this long before its sortie ends
-const MED = { down: 5, stay: 6, up: 3.5 };   // s: down on the medbay's pad, the wounded taken off, up again
-FLY.med = MED.down + MED.stay + MED.up + 14;   // (14: the longest hop home, FLY.hop[1]) a sortie that failed comes in so much earlier when there is a medbay pad
 FLY.lower = 4; FLY.hang = 6.5; FLY.over = 9; FLY.hop = [6, 14]; FLY.sling = FLY.lower + FLY.hop[1];   // a slung load: set down on a deck first (so much earlier in), then the hop home
+const MED = { down: 5, stay: 6, up: 3.5 };   // s: down on the medbay's pad, the wounded taken off, up again
+FLY.med = MED.down + MED.stay + MED.up + FLY.hop[1];   // a sortie that failed comes in so much earlier when there is a medbay pad (the longest hop home counted)
 const _hp = new V3(), _hq = new V3(), _hv = new V3(), _hf = new V3();
 /* The ways out and home (the user, 2026-12-03: flights worth watching). A route is a manoeuvre near the pad — flown at
    ROUTE_V m/s — and then the run to (or from) beyond the frame as before:
@@ -338,7 +338,7 @@ const HELIS = {
           g.visible = false;
           const sling = out && !!pad && h.c.kind === 'supply' && h.c.ok && V.type !== 'attack';   // a load to set down first: it comes in earlier
           if (out && !V.rin) V.rin = this.pickRoute(V, !h.c.ok || sling || !pad || h.c.time < 120);   // how it will come home: known ahead, a manoeuvre takes time
-          const more = out ? this.routeT(V.rin) : 0, med = out && !!pad && !h.c.ok ? this.medOf(pad, V) : null;   // hit: its wounded go off at the medbay first
+          const more = out ? this.routeT(V.rin) : 0, med = out && !!pad && !h.c.ok && h.t > FLY.med + FLY.descend + 4 ? this.medOf(pad, V) : null;   // hit: its wounded go off at the medbay first
           if (out && h.t > FLY.lead + more + (sling ? FLY.sling : med ? FLY.med : 0) + 1) { if (h.c.time - h.t < 1.5 && this.claim(V, pad)) this.place(V, 'spool'); }
           else if (out) {
             const drop = sling ? this.dropOf(pad, V) : null;
@@ -374,7 +374,7 @@ const HELIS = {
         case 'cap': {   // an attack helicopter up for as long as a raid is fought (CAP, capStep): it goes for a raider, slides round it with its nose on it, then for the next
           const over = RAID.phase !== 'wave' || RAID.quiet > CAP.quiet || h.st !== 'ready' || !pad || (V.idle = RAID.alive().length ? 0 : (V.idle || 0) + dt) > CAP.idle;
           V.rot = 1; this.capStep(V, dt, (pad ? pad.y : MAIN_Y) + FLY.rise + 8);
-          if (over) { V.cap = false; V.atk = null; V.cv = null; if (!pad) { this.free(V); this.go(V, 'away'); break; } V.ok = true; V.kind = null; V.from.copy(g.position); V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.T = 7; this.path(V, 'direct', V.to, V.from); this.go(V, 'inbound'); }
+          if (over) { V.cap = false; V.atk = null; V.cv = null; if (!pad) { this.free(V); this.go(V, 'away'); break; } V.ok = true; V.kind = null; V.from.copy(g.position); V.to.set(pad.x, pad.y + FLY.rise, pad.z); V.T = Math.max(7, Math.hypot(pad.x - g.position.x, pad.z - g.position.z) / CAP.fast); this.path(V, 'direct', V.to, V.from); this.go(V, 'inbound'); }   // no faster home than it flew out
           break; }
         case 'depart': {
           const k = Math.min(1, V.t / V.T), px = g.position.x, pz = g.position.z; this.at(V, this.dOut(V, V.t, FLY.depart), g.position);
@@ -569,9 +569,11 @@ const HELIS = {
     }
     return best;
   },
+  /* a figure of a helicopter's: one shared geometry, kept with the view (hidden until placed) */
+  figure(V, col) { const m = new THREE.Mesh(HELIS.figGeo || (HELIS.figGeo = new THREE.BoxGeometry(0.5, 1.75, 0.4).translate(0, 0.875, 0)), M(col)); m.castShadow = true; m.visible = false; scene.add(m); V.extra.push(m); return m; },
   /* two figures in white walk off from the helicopter to the pad's edge (u 0–1; below 0: put away) */
   medParty(V, u) {
-    if (!V.medFigs) { V.medFigs = [0, 1].map(() => { const m = new THREE.Mesh(HELIS.figGeo || (HELIS.figGeo = new THREE.BoxGeometry(0.5, 1.75, 0.4).translate(0, 0.875, 0)), M(0xe8e8e0)); m.castShadow = true; m.visible = false; scene.add(m); V.extra.push(m); return m; }); }
+    if (!V.medFigs) V.medFigs = [0, 1].map(() => this.figure(V, 0xe8e8e0));
     const p = V.med, a = V.g.rotation.y + Math.PI / 2;
     V.medFigs.forEach((m, i) => { const w = clamp(u * 1.4 - i * 0.15, 0, 1), d = (V.g.userData.half || 6) + 0.6 + w * (p ? p.r * 0.75 : 0); m.visible = u >= 0 && w > 0 && w < 1 && !!p; if (p) m.position.set(p.x + Math.sin(a) * d, p.y, p.z + Math.cos(a) * d + i * 0.7); });
   },
@@ -590,7 +592,7 @@ const HELIS = {
     const on = h.st === 'unload', k = on ? clamp(1 - h.t / UNLOAD, 0, 1) : 1;
     if (V.cargo && V.cargo.visible) { V.cargo.scale.setScalar(1 - smoothstep(0.6, 1, k)); if (k >= 1) V.cargo.visible = false; }
     const n = V.ok && (V.kind === 'recruit' || V.kind === 'cash') ? 3 : V.ok && V.kind !== 'supply' ? 1 : 0;
-    while (V.figs.length < n) { const m = new THREE.Mesh(HELIS.figGeo || (HELIS.figGeo = new THREE.BoxGeometry(0.5, 1.75, 0.4).translate(0, 0.875, 0)), M([0xe2691c, 0x2f5f8a, 0xdcae1e][V.figs.length % 3])); m.castShadow = true; scene.add(m); V.figs.push(m); V.extra.push(m); }
+    while (V.figs.length < n) V.figs.push(this.figure(V, [0xe2691c, 0x2f5f8a, 0xdcae1e][V.figs.length % 3]));
     V.figs.forEach((m, i) => { const u = clamp(k * 1.5 - i * 0.18, 0, 1), a = V.g.rotation.y + Math.PI / 2, d = V.g.userData.half + 0.6 + u * (V.pad.r * 0.75);
       m.visible = i < n && u > 0 && u < 1; m.position.set(V.pad.x + Math.sin(a) * d + i * 0.5, V.pad.y, V.pad.z + Math.cos(a) * d); });
     if (!on) { V.unloaded = true; V.figs.forEach(m => { m.visible = false; }); if (V.cargo) V.cargo.visible = false; }

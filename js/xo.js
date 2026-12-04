@@ -36,7 +36,7 @@ Object.assign(SIM, {
   xoPlan(S) {
     const W = DOCTRINES[S.auto.doc].w, L = {}, cap = this.cap(S), sites = this.xoSites(S), all = [];
     for (const c of S.cells) L[c.key] = (L[c.key] || 0) + (c.job ? c.job.to : c.lvl);
-    const can = r => r.ok || (r.why === 'cost' && r.cost.mat <= cap.mat);
+    const can = r => r.ok || (r.why === 'cost' && r.cost.mat <= cap.mat * this.matKeep(S));   // no more than the stock kept can ever be bought (SIM.buy)
     const put = (act, key, i, j, r, w) => { if (w > 0 && can(r)) all.push({ act, key, i, j, r, score: w / (1 + (L[key] || 0)) / Math.pow(r.cost.money + r.cost.mat * PRICE.mat + 100, 0.3) }); };
     for (const key in W) for (const s of sites) { const r = this.canBuild(S, s.i, s.j, key); if (r.why === 'pier') continue; put('build', key, s.i, s.j, r, W[key]); break; }
     for (const c of S.cells) if (c.lvl > 0 && c.lvl < 3 && !c.job) put('upgrade', c.key, c.i, c.j, this.canUpgrade(S, c.i, c.j), c.key === 'command' ? (S.cells.length >= this.limit(S) - 1 ? 4 : 0.5) : (W[c.key] || 0) * 0.8);   // what a doctrine does not name (the lighthouse) is the player's to build

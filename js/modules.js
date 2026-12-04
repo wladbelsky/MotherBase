@@ -349,7 +349,7 @@ const MODULES = {
   } },
 
   /* the memorial (it was the Lighthouse; the key stays): a banded tower in one quadrant (the walkways stay clear), its lamp turning; the keeper's house,
-     then a square with flags, then a taller tower and a gilded monument. It gives nothing but rating. */
+     then a square with flags, then a taller tower and a gilded monument. It gives rating and morale (js/sim.js DEFS). */
   beacon: { name: 'Memorial', build(g, d, lvl) {
     const x = 10.5, z = 10.5, th = 22 + lvl * 9, r0 = 4.4, r1 = 2.4, n = 4 + lvl;
     stg(() => {

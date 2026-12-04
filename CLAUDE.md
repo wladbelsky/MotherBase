@@ -585,6 +585,15 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   flies charters, but not the variants marked `cabin` (people or a load go along: buoys, a lightship's relief,
   medevac…; the user, 2026-12-04). `SIM.sortie(S, h, c)` is the only place a contract is
   turned into numbers for a helicopter. Rewards grow with the Comms tier.
+- **Review 6** (2026-12-04, the commits since review 5): the dispatcher passes over a contract whose team is not free
+  (`teamShort`) and holds no fuel for it — the whole fleet stood by one ground leg of Oil Rush; materials are sold
+  down to the mark of `SIM.matRoom` (every store standing, knocked out or not), so a raid that takes a store out
+  sells nothing; the XO plans nothing dearer in materials than the stock kept, and `score` counts a load over the
+  mark at `MAT_SELL`; `valid` checks `S.chains` and `S.sell.mat`; a raider's way in slows as the root of `e.s` (on
+  its ring in twice `TURN_IN`); a hit helicopter skips the medbay with under `FLY.med + FLY.descend + 4` s left; a
+  Viper flies home from a fight at `CAP.fast` at most; the away summary leaves an unread welcome alone; a paged
+  card's pager is kept from drawing to drawing (`data-keep`, `UI.alike`). Left: `lampPools` casts its rays at every
+  build (not measured as a hitch), and the one geometry a forklift on the Materials store left behind (not found).
 - **Materials store** (`matstore`; the user, 2026-12-04): from Command 3, any number, room for materials alone
   (1500 / 4500 / 12000 — a Storage at level 3 holds 2400). One standing lets materials be **sold**: all that comes
   lands (ship, elevator, a contract's load), and what is over the stock kept goes at `MAT_SELL` $6 — half the
@@ -684,7 +693,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - Events: `hired { ids }`, `wounded { ids }`, `recovered { id }`, `promoted { id, g }`, `dept { d, lvl }` (a level
   gained). `RADIO` reads every event out as a line; the CREW card (the CREW button or the bar's CREW cell) lists the
   departments (a click filters the roster) and the roster in pages sized to the window (a click on a person opens a
-  line: grade, department, status, the day they came aboard). View-only.
+  record under the list: grade, department, status, the day they came aboard — and DISMISS beside it; `dismissed
+  { id, s, d }` is the event).
 - The radio feed is outside the interface's fade: `#hud.away` hides every child but `#radio`.
 
 ### The long game (stage 11, under way)
@@ -1055,7 +1065,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=95`.
+  (WE's CEF caches aggressively). Current: `v=96`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

@@ -247,7 +247,7 @@ const RAID = {
        flattens into the ring over the last TURN_IN seconds of it, the way out opens from the ring — so a raider
        curves onto its circle and off it (the user, 2026-12-03: an aircraft changed course by some 90° at once,
        where the spiral met the ring) */
-    if (e.st === 'in') { e.s = clamp((e.r - e.ring) / (S.speed * 1.6 * TURN_IN), 0, 1); e.r = Math.max(e.ring, e.r - S.speed * 1.6 * Math.max(e.s, 0.02) * dt); if (e.r - e.ring < 0.3) { e.st = 'orbit'; e.s = 0; } }
+    if (e.st === 'in') { e.s = clamp((e.r - e.ring) / (S.speed * 1.6 * TURN_IN), 0, 1); e.r = Math.max(e.ring, e.r - S.speed * 1.6 * Math.max(Math.sqrt(e.s), 0.02) * dt); if (e.r - e.ring < 0.1) { e.st = 'orbit'; e.s = 0; } }   // the way in slows as the root of e.s: it is on its ring in twice TURN_IN, its speed in gone by then (in proportion to e.s itself the last metres took 12 s more, and the breach's missile came late or not at all: review 6)
     else if (e.st === 'out') { e.s = Math.min(1, (e.s || 0) + dt / TURN_IN); e.r += S.speed * 1.8 * smoothstep(0, 1, e.s) * dt; }
     else e.s = 0;
     e.a += e.dir * S.speed / Math.max(e.r, 40) * dt * lerp(1, 0.35, smoothstep(0, 1, e.s));

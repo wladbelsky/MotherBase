@@ -303,7 +303,7 @@ Object.assign(SIM, {
   },
   credit(S, r, ev) {
     if (r.money) { S.res.money += r.money; S.stats.earned += r.money; }
-    if (r.mat) S.res.mat = this.matSold(S) ? S.res.mat + r.mat : Math.max(S.res.mat, Math.min(this.cap(S).mat, S.res.mat + r.mat));   // with a Materials store the overflow is sold (SIM.produce)   // what the store has no room for is left on the quay
+    if (r.mat) S.res.mat = this.matSold(S) ? S.res.mat + r.mat : Math.max(S.res.mat, Math.min(this.cap(S).mat, S.res.mat + r.mat));   // with a Materials store the overflow is sold (SIM.produce); without one, what the store has no room for is left on the quay
     if (r.intel) S.ops.intel += r.intel;
     if (r.people) this.hire(S, r.people, ev);
     if (r.saga != null) this.sagaDone(S, r.saga, ev);
@@ -311,8 +311,8 @@ Object.assign(SIM, {
   /* how much a contract is worth to the base right now, per minute of flight, under the priority */
   score(S, h, c) {
     const s = this.sortie(S, h, c), r = s.reward, P = S.ops.prio, cap = this.cap(S);
-    const matRoom = Math.max(0, cap.mat - S.res.mat), mat = Math.min(r.mat || 0, matRoom);
-    let v = (r.money || 0) * (P === 'money' ? 2 : 1) + mat * PRICE.mat * (P === 'mat' ? 2.5 : 1) * (S.res.mat < cap.mat * 0.3 ? 1.5 : 1)
+    const keep = cap.mat * this.matKeep(S), matRoom = Math.max(0, keep - S.res.mat), mat = Math.min(r.mat || 0, matRoom), over = this.matSold(S) ? (r.mat || 0) - mat : 0;   // up to the stock kept it is materials; over it, with a Materials store, it is sold at MAT_SELL
+    let v = (r.money || 0) * (P === 'money' ? 2 : 1) + mat * PRICE.mat * (P === 'mat' ? 2.5 : 1) * (S.res.mat < keep * 0.3 ? 1.5 : 1) + over * MAT_SELL
       + (r.people || 0) * 90 * (P === 'people' ? 3 : 1) + (r.intel || 0) * 150;
     if (c.kind === 'special') v += SPECIAL_WORTH;   // a special contract is flown for what it leads to, whatever it pays
     return v * s.chance / (s.time / 60 + 1);
@@ -321,11 +321,11 @@ Object.assign(SIM, {
      up for: nothing else is flown on the fuel it needs (unless the stock could never hold that much) */
   autoDispatch(S, ev) {
     let hold = 0;   // the dearest of the special contracts the base could fly
-    for (const sp of S.board) if (sp.kind === 'special') { let f = Infinity; for (const h of S.helis) if (this.fits(h, sp)) f = Math.min(f, this.sortie(S, h, sp).fuel); if (f < Infinity && f <= this.cap(S).fuel * Math.min(1, S.sell.fuel)) hold = Math.max(hold, f); }
+    for (const sp of S.board) if (sp.kind === 'special' && !(S.staff && this.teamShort(S, sp))) { let f = Infinity; for (const h of S.helis) if (this.fits(h, sp)) f = Math.min(f, this.sortie(S, h, sp).fuel); if (f < Infinity && f <= this.cap(S).fuel * Math.min(1, S.sell.fuel)) hold = Math.max(hold, f); }
     for (const h of S.helis) {
       if (h.st !== 'ready') continue;
       let best = null, bs = 0;
-      for (const c of S.board) { if (!this.fits(h, c)) continue; const s = this.sortie(S, h, c); if (s.fuel > S.res.fuel || (c.kind !== 'special' && S.res.fuel - s.fuel < hold)) continue; const v = this.score(S, h, c); if (v > bs) { bs = v; best = c; } }
+      for (const c of S.board) { if (!this.fits(h, c) || (S.staff && this.teamShort(S, c))) continue; const s = this.sortie(S, h, c); if (s.fuel > S.res.fuel || (c.kind !== 'special' && S.res.fuel - s.fuel < hold)) continue; const v = this.score(S, h, c); if (v > bs) { bs = v; best = c; } }   // work on the ground whose people are not free is passed over, not waited for (review 6: the whole fleet stood by one such contract)
       if (best) this.dispatch(S, h.id, best.id, ev);
     }
   },

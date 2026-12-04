@@ -71,7 +71,7 @@ Object.assign(SIM, {
       return { type: 'heli', id: h.id, heli: h.type, paid: pay };
     }
     const o = mods[Math.floor(this.rrand(S) * mods.length)], c = o.c; c.down = true; S.raid.log.push({ t: now, v: o.v });
-    const d = DEPT_I[DEPT_OF[c.key]], crew = S.staff.filter(p => p.d === d && !p.w && !this.flying(S, p.id)), hurt = [];
+    const d = DEPT_I[DEPT_OF[c.key]], crew = S.staff.filter(p => p.d === d && !p.w && !this.flying(S, p.id) && !this.tough(p)), hurt = [];
     for (let k = Math.min(crew.length, 1 + Math.floor(this.rrand(S) * 2)); k > 0; k--) { const p = crew.splice(Math.floor(this.rrand(S) * crew.length), 1)[0]; p.w = Math.ceil(WOUND * this.prog(S).time / (this.best(S, 'heal', 1) * this.deptMul(S, 'med'))); hurt.push(p.id); }
     if (hurt.length && ev) ev.push({ type: 'wounded', ids: hurt, raid: true });   // raid: not read out before the hit is seen
     this.deptCheck(S, ev);

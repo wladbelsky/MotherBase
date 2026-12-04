@@ -31,7 +31,8 @@ const CHAINS = {
   lift:  { name: 'Space Elevator', first: 1800, wait: 2700 },
   names: { name: 'Roll of Honour', first: 1800, wait: 2700 },
   haul:  { name: 'Long Haul', first: 3600, wait: 86400, loop: true },
-  prove: { name: 'Proving Ground', first: 1800, wait: 2700 }
+  prove: { name: 'Proving Ground', first: 1800, wait: 2700 },
+  jungle: { name: 'Cold Jungle', first: 3600, wait: 5400 }
 };
 /* chain: its key (none: 'wreck'); heli: the types that may fly it; need: { rating, <dept key>: level, <module key>:
    level, <chain key>: legs done }; look: [slot, id] or a list of them; team: how many of the need's department go
@@ -81,7 +82,11 @@ const SAGA = [
   { chain: 'prove', name: 'Field Repair',   text: 'A platform is working loose in the swell. Hold her together until the tugs come.', heli: ['heavy'],                    min: 120, fuel: 260, chance: 0.8,   money: 80000,  need: { eng: 4 }, team: 3, ground: true },
   { chain: 'prove', name: 'Cold Read',      text: 'Three words of a signal and half a bearing. Tell us where they are.',             heli: ['light', 'medium'],          min: 80,  fuel: 160, chance: 0.84, money: 70000,  need: { int: 4 } },
   { chain: 'prove', name: 'All Hands',      text: 'A crew boat has gone over in the dark. Everybody who can carry a stretcher.',     heli: ['medium', 'heavy'],          min: 100, fuel: 220, chance: 0.85, money: 60000,  need: { med: 3 }, team: 2 },
-  { chain: 'prove', name: 'Live Fire',      text: 'The last trial is no drill: their boats are in the lane. Clear it.',              heli: ['attack', 'light', 'heavy'], min: 110, fuel: 240, chance: 0.74, money: 120000, need: { sec: 4 }, gives: 'the training ground' }
+  { chain: 'prove', name: 'Live Fire',      text: 'The last trial is no drill: their boats are in the lane. Clear it.',              heli: ['attack', 'light', 'heavy'], min: 110, fuel: 240, chance: 0.74, money: 120000, need: { sec: 4 }, gives: 'the training ground' },
+  // Cold Jungle (from Command 2; the user, 2026-12-04 — a nod to a jungle infiltration of the sixties in another game, in tone and in names near it):
+  // two long, hard legs, one of Security put down alone each time — and a special operative comes home with the second (OPERATIVES)
+  { chain: 'jungle', name: 'Righteous Mission',      text: 'Rebels deep in a jungle are building a nuclear weapon of a new kind. One of ours goes in alone to bring its designer out.', heli: ['light', 'medium'], min: 360, fuel: 300, chance: 0.6, money: 90000,  need: { command: 2, rating: 600, sec: 3 }, team: 1, ground: true },
+  { chain: 'jungle', name: 'Operation Snake Catcher', text: 'It went wrong, and the weapon is all but ready. One of ours goes back in to end it — and somebody in there has fought them for years.', heli: ['light', 'medium'], min: 600, fuel: 420, chance: 0.5, money: 160000, need: { sec: 4 }, team: 1, ground: true, agent: 'zmeyev' }
 ];
 /* what a chain is about, and what it gives once flown (the journal: js/ui.js) — the first never tells the second */
 const CHAIN_TEXT = {
@@ -93,7 +98,8 @@ const CHAIN_TEXT = {
   lift:  ['Something burned across the sky and came down in the sea.', 'the Space elevator can be built'],
   names: ['Crews worked this field before us. Find who is left of them.', 'the Memorial can be built'],
   haul:  ['A standing order to the far depot: the long way round, again and again.', `every run takes ${Math.round(EASE.step * 100)} % off costs and times, down to −${Math.round((1 - EASE.min) * 100)} %`],
-  prove: ['Every department sits its trial, one after another.', 'the Training ground can be built']
+  prove: ['Every department sits its trial, one after another.', 'the Training ground can be built'],
+  jungle: ['Rebels deep in a jungle are building a nuclear weapon of a new kind. One of ours goes in.', 'John Zmeyev serves with Security']
 };
 for (const k in CHAINS) { CHAINS[k].legs = []; CHAINS[k].about = CHAIN_TEXT[k][0]; CHAINS[k].gives = CHAIN_TEXT[k][1]; }
 /* Medals (the user, 2026-12-04): records, a row of marks each. A mark is a look's milestone (js/looks.js `need`: the look is its reward)
@@ -183,6 +189,7 @@ Object.assign(SIM, {
     if (C.loop) c.n = (c.n || 0) + 1; else c.step++;
     c.at = S.t + C.wait;
     if (ev) ev.push({ type: 'saga', leg, look: looks[0] || null });
+    if (L.agent) this.recruit(S, L.agent, ev);                                  // a special operative comes home with it (js/staff.js OPERATIVES)
     if (L.frame) { S.frame.home = true; if (ev) ev.push({ type: 'frame' }); }   // the Iron Frame is ours: it cannot be lost again
   }
 });

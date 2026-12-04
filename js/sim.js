@@ -342,7 +342,7 @@ const SIM = {
       && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people && PRIOS.includes(S.ops.prio)   // prio is written into the FLIGHTS card: a save from outside must not bring markup in it
         && S.helis.every(h => h && HELI[h.type] && HELI_STATES.includes(h.st) && Number.isFinite(h.t) && ((h.st !== 'out' && h.st !== 'unload') || (!!h.c && !!CONTRACTS[h.c.kind] && !!h.c.reward)))   // what every frame reads
         && S.board.every(c => c && CONTRACTS[c.kind] && !!c.reward && (c.kind !== 'special' || !!SAGA[c.leg]))))
-      && (S.v < 3 || (Array.isArray(S.staff) && !!S.hr && S.staff.every(p => DEPTS[p.d] && p.g >= 1 && p.g <= 5 && (p.tr === undefined || Number.isFinite(p.tr)))))
+      && (S.v < 3 || (Array.isArray(S.staff) && !!S.hr && S.staff.every(p => DEPTS[p.d] && p.g >= 1 && p.g <= 5 && (p.tr === undefined || Number.isFinite(p.tr)) && (p.u === undefined || !!OPERATIVES[p.u]))))
       && S.cells.every(c => c.tr === undefined || (!!c.tr && typeof c.tr === 'object' && (c.tr.d === null || !!DEPTS[c.tr.d]) && TRAIN_DOCS.includes(c.tr.doc)))   // the training ground's order: written into its card
       && (S.v < 4 || (!!S.auto && PILOTS.includes(S.auto.mode) && !!DOCTRINES[S.auto.doc]))
       && (S.v < 5 || (!!S.raid && RAID_MODES.includes(S.raid.mode) && Array.isArray(S.raid.log)))

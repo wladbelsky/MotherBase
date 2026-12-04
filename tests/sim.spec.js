@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 
 function load() {
   const src = ['sim', 'ops', 'staff', 'xo', 'threat', 'looks', 'glory', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SAGA, CHAINS, RUSH_OIL, EASE, HOT, PRIZE_GUARD, SAGA_WAIT, SAGA_RETRY, RANKS, RATING, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, VARIANTS, DEMOLISH_BACK, PIER, SELL_STEPS, MAT_STEPS, MAT_SELL, REFINE, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK, TRAIN, TRAIN_DOCS, GRADES, MEDALS })', { btoa, atob, escape, unescape });
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SAGA, CHAINS, RUSH_OIL, EASE, HOT, PRIZE_GUARD, SAGA_WAIT, SAGA_RETRY, RANKS, RATING, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, VARIANTS, DEMOLISH_BACK, PIER, SELL_STEPS, MAT_STEPS, MAT_SELL, REFINE, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK, TRAIN, TRAIN_DOCS, GRADES, MEDALS, OPERATIVES })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -1145,7 +1145,7 @@ test('a rare contract pays several times over: seldom, never two at once, longer
 /* ---- the training ground (the user, 2026-12-04) ---- */
 test('the training ground: Proving Ground tries every department; its seats take the department picked in the order set; a course ends in a grade; those on one fly nothing', () => {
   const L = load(), { SIM, DEFS, DEPT_I, DEPTS, TRAIN, TRAIN_DOCS, GRADES, CHAINS, SAGA } = L; wreckOnly(CHAINS);
-  expect(CHAINS.prove.legs.length).toBe(6); expect(CHAINS.prove.legs[0], 'new legs at the end of the list').toBe(SAGA.length - 6);
+  expect(CHAINS.prove.legs.length).toBe(6); expect(CHAINS.prove.legs[0], 'new legs after those that were there').toBe(CHAINS.haul.legs[0] + 1);
   expect(CHAINS.prove.legs.map(i => Object.keys(SAGA[i].need).find(k => k in DEPT_I)).sort()).toEqual(DEPTS.map(d => d.key).sort());
   expect([DEFS.academy.max, DEFS.academy.secret, DEFS.academy.seats]).toEqual([1, true, [1, 2, 3]]); expect(TRAIN.length).toBe(GRADES.length - 1);
   // a base with five of Extraction, a grade each, and three of Aviation
@@ -1194,4 +1194,27 @@ test('medals: every look with a milestone is some medal\'s reward; marks are won
   S.stats.earned = 1e6; expect(SIM.medals(S).find(m => m.k === 'earned').tiers.filter(t => t.got).length).toBe(2);
   SIM.setProgression(S, 'marathon'); expect(fl().tiers[0].need, 'the difficulty scales a mark as it does its look').toBe(SIM.need(S, MEDALS.flown.tiers[0].at));
   for (const k in CHAINS) { expect(CHAINS[k].about.length, k).toBeGreaterThan(20); expect(CHAINS[k].gives.length, k).toBeGreaterThan(10); } for (const L of SAGA) expect(L.text.length, L.name).toBeGreaterThan(15);
+});
+
+/* ---- special operatives, and the chain that brings the first (the user, 2026-12-04) ---- */
+test('special operatives: one comes with his leg, once, under his own name, whatever the quarters hold; never let go, never laid up; Cold Jungle is two long hard legs for one of Security', () => {
+  const L = load(), { SIM, OPERATIVES, CHAINS, SAGA, DEPT_I, DEPTS, GRADES } = L, S = quiet(SIM, 61); wreckOnly(CHAINS);
+  for (const k in OPERATIVES) { const O = OPERATIVES[k]; expect(DEPT_I[O.d], k).toBeGreaterThanOrEqual(0); expect(O.g >= 1 && O.g <= GRADES.length).toBe(true); for (const t of [O.first, O.last, O.call, O.bio, O.hail]) expect(typeof t === 'string' && t.length > 2 && !/[<>]/.test(t), k).toBe(true); }
+  for (const Lg of SAGA) if (Lg.agent) expect(OPERATIVES[Lg.agent], Lg.name).toBeTruthy();
+  // the chain: the last legs of the list, from Command 2, one of Security put down each time, long and likely to fail
+  const legs = CHAINS.jungle.legs.map(i => SAGA[i]); expect(CHAINS.jungle.legs).toEqual([SAGA.length - 2, SAGA.length - 1]); expect(legs.map(l => l.name)).toEqual(['Righteous Mission', 'Operation Snake Catcher']);
+  expect(legs.map(l => [l.team, l.ground, 'sec' in l.need])).toEqual([[1, true, true], [1, true, true]]); expect(legs[0].need.command).toBe(2); for (const l of legs) { expect(l.min).toBeGreaterThanOrEqual(360); expect(l.chance).toBeLessThanOrEqual(0.6); expect(l.chance).toBeGreaterThanOrEqual(0.5); }
+  expect(SIM.teamNeed({ kind: 'special', leg: CHAINS.jungle.legs[0] })).toEqual({ d: DEPT_I.sec, n: 1, must: true });
+  // flown: the first leg brings nobody, the second brings him — and only once
+  const n0 = S.staff.length, c = SIM.chain(S, 'jungle', true); let ev = []; SIM.sagaDone(S, CHAINS.jungle.legs[0], ev); expect([c.step, S.staff.length, ev.some(e => e.type === 'operative')]).toEqual([1, n0, false]);
+  S.cells.find(x => x.key === 'command').lvl = 1; const cap = SIM.staffCap(S); while (S.staff.length < cap) SIM.enlist(S, 0, 1); const full = S.staff.length;
+  ev = []; SIM.sagaDone(S, CHAINS.jungle.legs[1], ev); const z = S.staff.find(p => p.u === 'zmeyev'); expect(SIM.chainDone(S, 'jungle')).toBe(true);
+  expect([S.staff.length, S.people.n, z.d, z.g], 'aboard over a full house').toEqual([full + 1, full + 1, DEPT_I.sec, 5]); expect(ev.find(e => e.type === 'operative')).toEqual({ type: 'operative', id: z.id, key: 'zmeyev' });
+  expect(SIM.person(z)).toEqual({ first: 'John', last: 'Zmeyev', name: 'John Zmeyev', call: 'Adder' }); expect(SIM.recruit(S, 'zmeyev', []), 'once').toBe(null); expect(SIM.recruit(S, 'nobody', [])).toBe(null); expect(S.staff.length).toBe(full + 1);
+  // he stays, and nothing lays him up
+  expect(SIM.dismiss(S, z.id)).toEqual({ ok: false, why: 'unique' }); expect(SIM.tough(z)).toBe(true); expect(SIM.tough(S.staff[0])).toBe(false);
+  const mate = SIM.enlist(S, DEPT_I.sec, 2), h = { crew: [], team: [z.id, mate.id] }; ev = []; SIM.crewBack(S, h, false, ev); expect([z.w, mate.w > 0]).toEqual([undefined, true]); expect(ev.find(e => e.type === 'wounded').ids).toEqual([mate.id]);
+  expect(SIM.status(S, z)).toBe('duty'); expect(SIM.teamFor(S, {}, { kind: 'special', leg: CHAINS.jungle.legs[0] }), 'the best of Security free: he goes').toEqual([z.id]);
+  // a save: an operative nobody knows is refused
+  expect(SIM.valid(S)).toBe(true); const T = JSON.parse(JSON.stringify(S)); T.staff.find(p => p.u).u = 'ghost'; expect(SIM.valid(T)).toBe(false);
 });

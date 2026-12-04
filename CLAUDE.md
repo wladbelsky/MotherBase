@@ -10,8 +10,9 @@ detail), `../Forward Air Base`, `../Code 3`.
 game — not a simulation, model or planning tool for anything real. The "raids", "enemies", "defences", "losses" and so
 on are game objects drawn for the look; no real place, people or operation.
 
-Original work in the base-management genre. No names, logos, characters, rank names, HUD layouts or assets of existing
-games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
+Original work in the base-management genre. **Nods to other games, films and books are welcome (the user, 2026-12-04: a
+non-commercial project) — a name near the original's, a mission in its tone, a person who recalls somebody — but never one to
+one**: no exact titles or character names, no logos, HUD layouts, art, music or other assets of existing games. `Motherbase` is the folder / repository name; the Workshop title is to be decided at publication.
 
 Status: **all eleven stages done (the plan is finished) — the scene, the models, the economy's core, saving, building, helicopters and contracts,
 the people, time away, the autopilot, music and raids, the paint shop, the supply ship, the properties and the README.** The game can be played, or left to play itself
@@ -746,6 +747,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   | `lift` Space Elevator | Falling Star, Loose Thread, Shepherd, Needle's Eye, Counterweight | rating 300 / 600 / 900, then Avi 4, Eng 4 | the module `elevator` can be built. A nod to a series of air-combat games in tone only (the drones round the tower, the flight down the shaft): **no name, craft or place of it** |
   | `names` Roll of Honour | Old Hands, The Bell, Last Watch | rating 700, Med 2, Eng 3, Avi 3 | the memorial can be built |
   | `prove` Proving Ground | Deep Draw, Blind Approach, Field Repair (a team of 3 ENG on the ground), Cold Read, All Hands, Live Fire — a leg a department | Command 3, rating 1000; Ext 4, Avi 4, Eng 4, Int 4, Med 3, Sec 4 | the module `academy` can be built |
+  | `jungle` Cold Jungle | Righteous Mission, Operation Snake Catcher (one of SEC on the ground each; 6 h and 10 h, 60 % and 50 %) | Command 2, rating 600; Sec 3, Sec 4 | the special operative John Zmeyev joins Security |
   | `haul` Long Haul (`loop`) | one leg that comes round again | Command 3; once flown, again in `wait` 24 h of game time | long (240 min) and hard (60 %): each one flown takes `EASE.step` 2 % off costs and times, down to `EASE.min` 0.6 (`SIM.ease`, applied in `SIM.prog` — the one place those are scaled) |
   A module opened by a chain names it in its `need` (`{ lift: 5 }`; `missing` → `{ what: 'chain', id, need }`). The
   rating counts a side chain's leg for `RATING.side` 30 (the first chain's 80). The dispatcher counts a special
@@ -758,6 +760,16 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   a red warning triangle before its name and a reddish glow (`.hot`, `.warn` in style.css).
 - **Contracts do expire** (asked 2026-12-03): a board contract lives `BOARD_LIFE` 10–25 min of game time
   (`fillBoard` drops it and offers another); only special contracts wait for ever.
+- **Special operatives** (the user, 2026-12-04; `OPERATIVES` in `js/staff.js`): people with a name of their own, each brought once
+  by a special contract's leg (`agent: key` → `SIM.recruit` in `sagaDone`; the event `operative`, read out as the row's `hail`). A
+  person carries `u`, the key (**saved: append only**; `valid` refuses one it does not know); name, callsign, department and grade are
+  the row's (`SIM.person`). They come aboard whatever the quarters hold, are never dismissed (`why: 'unique'`), and `tough` ones are
+  never laid up (a failed sortie, a raid). In the roster: a gold star, the row's `bio` in the record, no DISMISS. A new one is a row
+  there and an `agent` on a leg. The first: **John Zmeyev, "Adder"** (Security, Master, tough), who comes home with **Cold Jungle**
+  (`jungle`: Righteous Mission, 6 h, 60 %; Operation Snake Catcher, 10 h, 50 % — from Command 2, rating 600, Security 3 then 4, one of
+  Security put down alone each time; rebels in an unnamed jungle building a nuclear weapon of a new kind) — a nod to a jungle
+  infiltration in another game, in tone and in names near it.
+- **FLIGHTS and the radio name the special contract a helicopter is out on** (`sagaName` in `js/ops.js`).
 - **The journal** (the user, 2026-12-04; the card `log`, opened by QUESTS / MEDALS at the foot of FLIGHTS; `questsHtml`, `medalsHtml` in
   `js/ui.js`). **QUESTS**: a row a chain the player has had word of (`questSeen`: a leg flown, or one on the board or in the air);
   one picked (`c.q`): what the chain is about (`CHAINS[id].about`), every leg flown with its text and what it paid (`legGives`), **the
@@ -1111,7 +1123,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=103`.
+  (WE's CEF caches aggressively). Current: `v=104`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

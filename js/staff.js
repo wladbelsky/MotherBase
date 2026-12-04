@@ -21,6 +21,14 @@ const DEPT_I = {}; DEPTS.forEach((d, i) => { DEPT_I[d.key] = i; });
 /* the department a module belongs to: its people run it, its level opens the module's third level */
 const DEPT_OF = { command: 'eng', rig: 'ext', refinery: 'ext', storage: 'ext', matstore: 'eng', helipad: 'avi', hangar: 'avi', quarters: 'eng', workshop: 'eng', comms: 'int', medbay: 'med', defence: 'sec', boatyard: 'sec', dronebay: 'sec', dock: 'eng', beacon: 'eng', framebay: 'eng', elevator: 'eng', subpen: 'sec', academy: 'eng' };
 const GRADES = ['Deckhand', 'Operator', 'Specialist', 'Chief', 'Master'];
+/* Special operatives (the user, 2026-12-04): people with a name of their own, brought by a special contract (a leg's `agent`: js/glory.js),
+   once each. A person carries `u`, the key here; the name, the callsign, the department and the grade are fixed (SIM.person). They come
+   aboard whatever the quarters hold and are never let go; `tough`: never laid up — not by a failed sortie, not by a raid. `bio` is read in
+   the roster, `hail` on the radio when they come. A new one is a row here and an `agent` on a leg. **Keys are saved: append only.**
+   Nods to other games are welcome in names like these — close, never one to one (CLAUDE.md). */
+const OPERATIVES = {
+  zmeyev: { first: 'John', last: 'Zmeyev', call: 'Adder', d: 'sec', g: 5, tough: true, bio: 'went into the jungle alone and came out with the job done; never laid up', hail: 'A stranger walks off the helicopter out of the jungle: John Zmeyev reports to Security.' }
+};
 /* the training ground: s a course takes by the grade held (1 → 2 … 4 → 5; the difficulty scales it), and the order people are taken in —
    the highest grades first, the lowest first, or one and the other in turn */
 const TRAIN = [3600, 10800, 28800, 72000], TRAIN_DOCS = ['top', 'low', 'even'];
@@ -99,16 +107,24 @@ Object.assign(SIM, {
   },
   /* ---- a person ---- */
   person(p) {
+    const O = p.u && OPERATIVES[p.u]; if (O) return { first: O.first, last: O.last, name: O.first + ' ' + O.last, call: O.call };
     const P = NAMES[p.s % NAMES.length], a = Math.floor(p.s / 8), b = Math.floor(p.s / 256), c = Math.floor(p.s / 8192);
     return { first: P.f[a % P.f.length], last: P.l[b % P.l.length], name: P.f[a % P.f.length] + ' ' + P.l[b % P.l.length], call: CALLS[c % CALLS.length] };
   },
   who(S, id) { return S.staff.find(p => p.id === id) || null; },
+  /* a special operative comes aboard: once, whatever room there is; null when unknown or here already */
+  recruit(S, key, ev) {
+    const O = OPERATIVES[key]; if (!O || S.staff.some(p => p.u === key)) return null;
+    const p = { id: S.hr.next++, s: 0, u: key, d: DEPT_I[O.d], g: O.g, at: Math.floor(S.lastSeen / 86400000) };
+    S.staff.push(p); S.people.n = S.staff.length; if (ev) ev.push({ type: 'operative', id: p.id, key }); this.deptCheck(S, ev); return p;
+  },
+  tough(p) { return !!(p.u && OPERATIVES[p.u] && OPERATIVES[p.u].tough); },
   flying(S, id) { return S.helis.some(h => h.st === 'out' && ((h.crew && h.crew.includes(id)) || (h.team && h.team.includes(id)))); },
   status(S, p) { return p.w ? 'medbay' : p.tr ? 'training' : this.flying(S, p.id) ? 'contract' : 'duty'; },
   /* let go for good (the user, 2026-12-04): only somebody on duty — not out on a contract, not in the medbay. The bunk is free for the next one
      waiting ashore (staffBeat); the department loses the grade. */
   dismiss(S, id, ev) {
-    const p = this.who(S, id); if (!p) return { ok: false, why: 'unknown' };
+    const p = this.who(S, id); if (!p) return { ok: false, why: 'unknown' }; if (p.u) return { ok: false, why: 'unique' };   // a special operative stays
     if (this.status(S, p) !== 'duty' || S.helis.some(h => (h.crew && h.crew.includes(id)) || (h.team && h.team.includes(id)))) return { ok: false, why: 'busy' };
     S.staff.splice(S.staff.indexOf(p), 1); S.people.n = S.staff.length; if (ev) ev.push({ type: 'dismissed', id, s: p.s, d: p.d }); this.deptCheck(S, null);
     return { ok: true };
@@ -144,8 +160,8 @@ Object.assign(SIM, {
     const crew = (h.crew || []).concat(h.team || []).map(id => this.who(S, id)).filter(Boolean); h.crew = []; h.team = [];
     if (!ok) {
       const t = Math.ceil(WOUND * this.prog(S).time / (this.best(S, 'heal', 1) * this.deptMul(S, 'med')));
-      for (const p of crew) p.w = t;
-      if (crew.length) { if (ev) ev.push({ type: 'wounded', ids: crew.map(p => p.id) }); this.deptCheck(S, ev); }
+      const hurt = crew.filter(p => !this.tough(p)); for (const p of hurt) p.w = t;
+      if (hurt.length) { if (ev) ev.push({ type: 'wounded', ids: hurt.map(p => p.id) }); this.deptCheck(S, ev); }
     } else for (const p of crew) if (this.prand(S) < PROMOTE) this.promote(S, p, ev);
   },
   /* a module built or raised may teach one of its department a grade */

@@ -31,6 +31,7 @@ const RADIO = {
       case 'promoted': { const n = this.nm(S, e.id); return n ? `${n.name} made ${GRADES[e.g - 1]}.` : null; }
       case 'saga': { const L = SAGA[e.leg]; return `Special contract done — ${L.name}.` + (e.look ? ` The ${LOOKS[e.look[0]][e.look[1]].name} paint is ours.` : SAGA_SAID[L.chain] && SIM.chainDone(S, L.chain) ? ' ' + SAGA_SAID[L.chain] : L.chain === 'haul' ? ' Everything costs a little less from here on.' : ''); }
       case 'frame': return 'All hands: the Iron Frame is coming home.';
+      case 'operative': return OPERATIVES[e.key] ? OPERATIVES[e.key].hail : null;
       case 'shipin': return 'Supply ship alongside the dock.';
       case 'shipout': return e.oil ? `Supply ship away with ${fmt(e.oil)} oil — $${fmt(e.money)}.` : 'Supply ship has cast off.';
       case 'dept': { const nw = SIM.deptOpens(S, e.d).filter(o => o.need === e.lvl).map(o => o.name); return `${DEPTS[e.d].name} is now level ${e.lvl}.` + (nw.length ? ` New contracts: ${nw.join(', ')}.` : ''); }

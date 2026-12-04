@@ -132,7 +132,7 @@ const LOOK_SLOT = { base: 'base scheme', heli: 'helicopter scheme', camo: 'base 
 const lookSay = ([slot, id]) => `${LOOKS[slot][id].name} (${LOOK_SLOT[slot]})`;
 const needSay = q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : q.what === 'module' ? `the ${DEFS[q.key].name}` : q.what === 'chain' ? `${CHAINS[q.id].name}` : `${DEPTS[q.d].name} at level ${q.need}`;
 /* what a leg paid: its money, its looks, what else it brought */
-function legGives(L) { const out = []; if (L.money) out.push('$' + fmt(L.money)); if (L.look) for (const k of Array.isArray(L.look[0]) ? L.look : [L.look]) out.push(lookSay(k)); if (L.frame) out.push('the Iron Frame'); if (L.gives) out.push(L.gives); return out.join(' · '); }
+function legGives(L) { const out = []; if (L.money) out.push('$' + fmt(L.money)); if (L.look) for (const k of Array.isArray(L.look[0]) ? L.look : [L.look]) out.push(lookSay(k)); if (L.frame) out.push('the Iron Frame'); if (L.agent) { const O = OPERATIVES[L.agent]; out.push(`${O.first} ${O.last} joins ${DEPTS[DEPT_I[O.d]].name}`); } if (L.gives) out.push(L.gives); return out.join(' · '); }
 /* a chain the player has had word of: a leg flown, or one on the board or in the air now */
 function questSeen(S, id) { const st = SIM.chain(S, id); return !!st && (st.step > 0 || st.n > 0 || SIM.sagaBusy(S, id)); }
 /* what a chain's next leg waits for — never a word of a module still kept secret */
@@ -550,12 +550,12 @@ const UI = {
       h += `</div><div class="sub">ROSTER — ${c.dept == null ? 'ALL' : DEPTS[c.dept].name.toUpperCase()}<button class="mini" data-act="page" data-p="-1">◀</button><span class="pg">${c.page + 1} / ${pages}</span><button class="mini" data-act="page" data-p="1">▶</button></div><div class="list">`;
       for (const p of all.slice(c.page * per, (c.page + 1) * per)) {
         const n = SIM.person(p), st = SIM.status(S, p);
-        h += `<button class="row man${c.sel === p.id ? ' sel' : ''}" data-act="man" data-id="${p.id}"><b>${n.name} <i>“${n.call}”</i></b><span class="cost"><span class="gr">${'›'.repeat(p.g)}</span>${DEPTS[p.d].key.toUpperCase()}<span class="dot ${st}"></span></span></button>`;
+        h += `<button class="row man${c.sel === p.id ? ' sel' : ''}" data-act="man" data-id="${p.id}"><b${p.u ? ' class="gold"' : ''}>${p.u ? '★ ' : ''}${n.name} <i>“${n.call}”</i></b><span class="cost"><span class="gr">${'›'.repeat(p.g)}</span>${DEPTS[p.d].key.toUpperCase()}<span class="dot ${st}"></span></span></button>`;
       }
       // the record of the one picked: in a place of its own that is always there, so the list keeps its length and nobody moves (the user, 2026-12-04:
       // opened in its row, it made the card taller, the pages shorter, and the one clicked went elsewhere, to another page even)
       const who = S.staff.find(p => p.id === c.sel);
-      h += `</div><div class="who">${who ? `<span class="more">${GRADES[who.g - 1]} · ${DEPTS[who.d].name} · ${ST[SIM.status(S, who)]} · aboard since ${new Date(who.at * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span><button class="mini" data-act="fire" data-id="${who.id}"${SIM.status(S, who) === 'duty' ? '' : ' disabled'}>DISMISS</button>` : 'Pick a name for the record.'}</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay</div>`;
+      h += `</div><div class="who">${who ? `<span class="more">${GRADES[who.g - 1]} · ${DEPTS[who.d].name} · ${ST[SIM.status(S, who)]} · ${who.u ? '★ ' + OPERATIVES[who.u].bio : 'aboard since ' + new Date(who.at * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span>${who.u ? '' : `<button class="mini" data-act="fire" data-id="${who.id}"${SIM.status(S, who) === 'duty' ? '' : ' disabled'}>DISMISS</button>`}` : 'Pick a name for the record.'}</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay${S.staff.some(p => p.tr) ? '<span class="dot training"></span>on a course' : ''}</div>`;
     }
     else if (c.type === 'paint') {
       const home = !!(S.frame && S.frame.home); if (c.tab === 'frame' && !home) c.tab = 'base';               // the Iron Frame's tab: only once it is here

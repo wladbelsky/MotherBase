@@ -382,3 +382,13 @@ test('FLIGHTS names the special contract a helicopter is out on (the user, 2026-
   const t = await wp.run(() => document.querySelector('#card .row.heli .what').textContent); expect(t).toContain('— ★ Cold Trail'); expect(t).not.toContain('special contract');
   expect(await wp.run(() => [sagaName({ leg: 1 }), sagaName({ reward: { saga: 2 } }), sagaName({})])).toEqual(['Night Ferry', 'Broken Tow', 'special contract']);
 });
+
+test('a special operative in the roster: marked, his record tells who he is, no DISMISS; the journal says what the leg brought', async ({ wp }) => {
+  await wp.boot({ we: false }); const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
+  const id = await wp.run(() => { const S = GAME.S; SIM.chain(S, 'jungle', true).step = 1; const ev = []; SIM.sagaDone(S, CHAINS.jungle.legs[1], ev); GAME.note(ev); return S.staff.find(p => p.u === 'zmeyev').id; });
+  await wp.page.click('#crewBtn'); await wp.run(() => { UI.card.dept = DEPT_I.sec; UI.draw(); });
+  expect(await wp.run(i => { const b = document.querySelector(`#card .row.man[data-id="${i}"] b`); return [b.textContent, b.classList.contains('gold')]; }, id)).toEqual(['★ John Zmeyev “Adder”', true]);
+  await wp.page.click(`#card .row.man[data-id="${id}"]`); const t = await txt(); expect(t).toContain('Master · Security · on duty · ★ went into the jungle alone'); expect(await wp.run(() => !!document.querySelector('#card .who .mini'))).toBe(false);
+  await wp.run(() => UI.open({ type: 'log', tab: 'quests', q: 'jungle' }, 150, 400)); const j = await txt(); expect(j).toContain('✔ Operation Snake Catcher'); expect(j).toContain('John Zmeyev joins Security'); expect(j).toContain('It gave: John Zmeyev serves with Security.');
+  await wp.sim(4); expect(await wp.run(() => document.getElementById('radio').innerText)).toContain('John Zmeyev reports to Security');
+});

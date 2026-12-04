@@ -8,7 +8,7 @@ const tick = wp => wp.run(() => UI.refresh());
 test('the top bar shows the stock, the rates and the platform count', async ({ wp }) => {
   await wp.boot();
   const bar = await wp.run(() => document.getElementById('bar').innerText.replace(/\s+/g, ' '));
-  expect(bar).toContain('FUNDS $300'); expect(bar).toContain('+10/min'); expect(bar).toContain('MATERIALS 40'); expect(bar).toContain('PLATFORMS 1 / 8');
+  expect(bar).toContain('FUNDS $300'); expect(bar).toContain('+6/min');   /* 10 drawn, 4 to the command platform's own refinery */ expect(bar).toContain('MATERIALS 40'); expect(bar).toContain('PLATFORMS 1 / 8');
   expect(await wp.run(() => document.getElementById('card').hidden)).toBe(true);
   await wp.sim(420);
   expect(await wp.run(() => document.getElementById('bar').innerText), 'the well earns').not.toContain('$300');

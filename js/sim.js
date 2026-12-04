@@ -135,7 +135,7 @@ const SIM = {
   flow(S) {
     const by = f => { const m = {}; for (const c of S.cells) { const d = DEFS[c.key][f]; if (d && this.on(c)) { const o = m[c.key] || (m[c.key] = { key: c.key, n: 0, v: 0 }); o.n++; o.v += d[c.lvl - 1]; } } return Object.values(m).sort((a, b) => b.v - a.v); };
     const r = this.rates(S), cap = this.cap(S), feed = S.res.oil > 1 ? r.refine : Math.min(r.refine, r.oil), keep = k => cap[k] * Math.min(1, S.sell[k]);
-    return { oil: { by: by('oil'), mul: this.deptMul(S, 'ext'), drawn: r.oil, feed, keep: keep('oil'), full: S.res.oil >= keep('oil') - 1e-6, sell: Math.max(0, r.oil - feed), price: PRICE.oil, sold: S.stats.sold.oil },
+    return { oil: { by: by('oil'), well: this.wellOil(S), mul: this.deptMul(S, 'ext'), drawn: r.oil, feed, net: r.oil - feed, keep: keep('oil'), full: S.res.oil >= keep('oil') - 1e-6, sell: Math.max(0, r.oil - feed), price: PRICE.oil, sold: S.stats.sold.oil },
       fuel: { by: by('refine'), made: feed / REFINE, keep: keep('fuel'), full: S.res.fuel >= keep('fuel') - 1e-6, sell: feed / REFINE, price: PRICE.fuel, sold: S.stats.sold.fuel } };
   },
   /* ---- pier modules: the side kept to the sea ---- */

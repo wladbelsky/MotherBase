@@ -255,9 +255,9 @@ const UI = {
     while (x) { const n = x.nextSibling; a.removeChild(x); x = n; }
   },
   refresh() {
-    const S = GAME.S, r = S.res, cap = SIM.cap(S), rt = SIM.rates(S), jobs = S.cells.filter(c => c.job).length;
+    const S = GAME.S, r = S.res, cap = SIM.cap(S), rt = SIM.rates(S), jobs = S.cells.filter(c => c.job).length, net = SIM.flow(S).oil.net;   // oil: what is left after the refineries, as its card sums it
     const cell = (k, label, val, sub) => `<div class="res" data-res="${k}"><span class="lbl">${label}</span><b>${val}</b><i>${sub}</i></div>`;
-    this.morph(this.el.bar, cell('money', 'FUNDS', '$' + fmt(r.money), '') + cell('oil', 'OIL', fmt(r.oil), `/ ${fmt(cap.oil)} · +${rt.oil >= 100 ? fmt(rt.oil) : +rt.oil.toFixed(1)}/min`) +
+    this.morph(this.el.bar, cell('money', 'FUNDS', '$' + fmt(r.money), '') + cell('oil', 'OIL', fmt(r.oil), `/ ${fmt(cap.oil)} · ${net < 0 ? '−' : '+'}${Math.abs(net) >= 100 ? fmt(Math.abs(net)) : +Math.abs(net).toFixed(1)}/min`) +
       cell('fuel', 'FUEL', fmt(r.fuel), `/ ${fmt(cap.fuel)}` + (rt.refine ? ` · +${fmt(rt.refine / REFINE)}/min` : '')) +
       cell('mat', 'MATERIALS', fmt(r.mat), `/ ${fmt(cap.mat)}` + (rt.mat ? ` · +${rt.mat}/min` : ' · buy')) +
       cell('base', 'PLATFORMS', `${S.cells.length}`, `/ ${SIM.limit(S)}` + (jobs ? ` · ${jobs} building` : '')) +
@@ -416,8 +416,9 @@ const UI = {
       h = head(oil ? 'OIL' : 'FUEL', `${fmt(S.res[c.res])} / ${fmt(cap)}`) + `<div class="sub">${oil ? 'DRAWN' : 'REFINED'}<span class="pg">+${n1(oil ? f.drawn : f.made)} / min</span></div><div class="list">`;
       for (const o of f.by) h += row(DEFS[o.key].name + (o.n > 1 ? ' ×' + o.n : ''), oil ? '' : `takes up to ${n1(o.v)} oil / min`, oil ? `+${n1(o.v)}` : `+${n1(o.v / REFINE)}`);
       if (!f.by.length) h += row(oil ? 'No rig is working' : 'No refinery is working', '', '');
+      if (oil && f.well) h += row('Oil Rush well', 'won by the contracts', `+${n1(f.well)}`);   // every part of the sum is on the card (the user, 2026-12-04: +298 could not be added up from it)
       if (oil && f.mul > 1) h += row('Extraction', 'the department\'s bonus', `+${Math.round((f.mul - 1) * 100)} %`);
-      if (oil) h += row('To the refineries', `${REFINE} oil make 1 fuel`, `−${n1(f.feed)}`);
+      if (oil) h += row('To the refineries', `${REFINE} oil make 1 fuel`, `−${n1(f.feed)}`) + row('Left', 'to the stock, then sold', `${f.net < 0 ? '−' : '+'}${n1(Math.abs(f.net))}`);
       if (!oil && F.oil.drawn < F.fuel.by.reduce((s, o) => s + o.v, 0) && S.res.oil <= 1) h += '</div><div class="note">The refineries could take more oil than is drawn.</div><div class="list">';
       h += `</div><div class="sub">SOLD<span class="pg">$${PRICE[c.res]} each</span></div><div class="list">` +
         row('Now', f.full ? 'the stock is at its mark' : 'filling the stock first', f.full ? `${n1(f.sell)} / min · $${fmt(f.sell * f.price)}` : '—') + row('In all', '', fmt(f.sold)) +

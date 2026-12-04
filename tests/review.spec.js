@@ -102,7 +102,12 @@ test('the oil and the fuel in the bar open a card: where it comes from, what is 
   await wp.boot(); await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'rig', lvl: 1, job: null }, { i: 0, j: 1, key: 'refinery', lvl: 1, job: null }); GAME.sync(); UI.refresh(); });
   const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
   await wp.page.click('#bar [data-res="oil"]'); let t = await txt();
-  expect(t).toMatch(/^OIL .*DRAWN \+40 \/ min Drilling rig \+30 Command \+10 To the refineries 2 oil make 1 fuel −24 SOLD \$3 each/); expect(t).toContain('KEPT IN STOCK 10 %');
+  expect(t).toMatch(/^OIL .*DRAWN \+40 \/ min Drilling rig \+30 Command \+10 To the refineries 2 oil make 1 fuel −24 Left to the stock, then sold \+16 SOLD \$3 each/); expect(t).toContain('KEPT IN STOCK 10 %');
+  expect(await wp.run(() => document.querySelector('#bar [data-res="oil"]').innerText.replace(/\s+/g, ' ')), 'the bar: what is left after the refineries').toContain('+16/min');
+  // the well won in Oil Rush is a line of the sum too: every part of DRAWN is on the card
+  await wp.run(() => { const S = GAME.S; SIM.chain(S, 'rush', true).step = CHAINS.rush.legs.length; UI.refresh(); UI.draw(); }); t = await txt();
+  if (await wp.run(() => SIM.wellOil(GAME.S))) expect(t).toMatch(/DRAWN \+65 \/ min Drilling rig \+30 Command \+10 Oil Rush well won by the contracts \+25 To the refineries/); else throw new Error('the well is not there: ' + t);
+  await wp.run(() => { delete GAME.S.chains.rush; UI.refresh(); UI.draw(); });
   await wp.page.click('#bar [data-res="fuel"]'); t = await txt();
   expect(t).toMatch(/^FUEL .*REFINED \+12 \/ min Refinery takes up to 20 oil \/ min \+10 Command takes up to 4 oil \/ min \+2 SOLD \$9 each/); expect(t).toContain('KEPT IN STOCK 50 %');
   await wp.page.click('#card [data-act="keepstock"]'); expect(await wp.run(() => GAME.S.sell.fuel), 'not yet: ten seconds after the last click').toBe(0.5); expect(await txt()).toContain('KEPT IN STOCK 75 %'); expect(await txt()).toContain('Now 50 %');

@@ -379,7 +379,7 @@ test('FLIGHTS names the special contract a helicopter is out on (the user, 2026-
   await wp.boot({ we: false });
   await wp.run(() => { const S = GAME.S, h = S.helis[0]; S.ops.auto = false; S.res.fuel = 500; S.board = [{ id: S.ops.nextId++, kind: 'special', leg: 0, min: 45, fuel: 70, chance: 1, reward: { money: 15000, saga: 0 }, exp: 1e15 }]; window.__r = GAME.cmd('dispatch', h.id, S.board[0].id).ok; });
   expect(await wp.run(() => [window.__r, GAME.S.helis[0].st])).toEqual([true, 'out']); await wp.page.click('#opsBtn');
-  const t = await wp.run(() => document.querySelector('#card .row.heli .what').textContent); expect(t).toContain('— ★ Cold Trail'); expect(t).not.toContain('special contract');
+  const t = await wp.run(() => document.querySelector('#card .row.pick .what').textContent); expect(t).toContain('— ★ Cold Trail'); expect(t).not.toContain('special contract');
   expect(await wp.run(() => [sagaName({ leg: 1 }), sagaName({ reward: { saga: 2 } }), sagaName({})])).toEqual(['Night Ferry', 'Broken Tow', null]);
 });
 
@@ -391,4 +391,24 @@ test('a special operative in the roster: marked, his record tells who he is, no 
   await wp.page.click(`#card .row.man[data-id="${id}"]`); const t = await txt(); expect(t).toContain('Master · Security · on duty · ★ went into the jungle alone'); expect(await wp.run(() => !!document.querySelector('#card .who .mini'))).toBe(false);
   await wp.run(() => UI.open({ type: 'log', tab: 'quests', q: 'jungle' }, 150, 400)); const j = await txt(); expect(j).toContain('✔ Operation Snake Catcher'); expect(j).toContain('John Zmeyev joins Security'); expect(j).toContain('Reward: special operative John Zmeyev on your crew.');
   await wp.sim(4); expect(await wp.run(() => document.getElementById('radio').innerText)).toContain('John Zmeyev reports to Security');
+});
+
+test('FLIGHTS: a helicopter clicked is the one that flies the next contract — what it cannot fly is locked, the pay and the time are its own; nobody picked: the first that fits', async ({ wp }) => {
+  await wp.boot({ we: false }); const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.res.fuel = 5000; S.cells.push({ i: 1, j: 0, key: 'helipad', lvl: 3, job: null }); GAME.sync();
+    S.helis.push({ id: 91, type: 'heavy', i: 1, j: 0, slot: 0, st: 'ready', t: 0, c: null, crew: [] }, { id: 92, type: 'attack', i: 1, j: 0, slot: 1, st: 'out', t: 500, c: null, crew: [] });
+    S.board = [{ id: 501, kind: 'supply', min: 10, fuel: 10, chance: 0.9, reward: { mat: 40 } }, { id: 502, kind: 'combat', min: 10, fuel: 10, chance: 0.9, reward: { money: 900 } }]; });
+  await wp.page.click('#opsBtn');
+  const rows = () => wp.run(() => [...document.querySelectorAll('#card [data-act="fly"]')].map(b => [b.dataset.hid || null, b.disabled, b.querySelector('.what').textContent, b.querySelector('.cost').textContent]));
+  const light = await wp.run(() => GAME.S.helis[0].id), r0 = await rows(); expect(r0[0][0], 'nobody picked: the first that fits').toBe(String(light));
+  expect(await wp.run(() => [...document.querySelectorAll('#card [data-act="pick"]')].map(b => b.disabled))).toEqual([false, false, true]);
+  // the Chinook picked: the supply run is its own, with its own load; the escort is not for it
+  await wp.page.click('#card [data-act="pick"][data-id="91"]'); const r1 = await rows(), t = await txt();
+  expect(t).toContain('Pick a contract for the Chinook.'); expect(await wp.run(() => document.querySelector('#card .row.pick.sel b').textContent)).toBe('▸ Chinook');
+  expect(r1[0].slice(0, 2)).toEqual(['91', false]); expect(r1[0][2]).toMatch(/^Chinook · /); expect(r1[0][3], 'its own load').not.toBe(r0[0][3]);
+  expect(r1[1].slice(0, 2)).toEqual([null, true]); expect(r1[1][2]).toBe('not for the Chinook: needs a Viper');
+  // a second click: nobody again; picked and sent: it is the one out, and the pick is over
+  await wp.page.click('#card [data-act="pick"][data-id="91"]'); expect((await rows())[0][0]).toBe(String(light)); expect(await txt()).not.toContain('Pick a contract');
+  await wp.page.click('#card [data-act="pick"][data-id="91"]'); await wp.page.click('#card [data-act="fly"][data-cid="501"]');
+  expect(await wp.run(() => [GAME.S.helis.find(h => h.id === 91).st, GAME.S.helis[0].st, UI.card.heli])).toEqual(['out', 'ready', 0]); expect(await txt()).not.toContain('Pick a contract');
 });

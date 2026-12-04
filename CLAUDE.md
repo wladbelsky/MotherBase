@@ -698,7 +698,9 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A helicopter under repair has its repair equipment round it** (`repairKit` in `js/helis.js`: a work stand, a
   tool cart, a generator, a panel off, cones — a view of `st === 'repair'`).
 - The FLIGHTS card: the fleet with states, the board (a click sends the first ready helicopter that fits), AUTO
-  on / off, the priority. It is docked over its button.
+  on / off, the priority. **A helicopter may be picked first** (the user, 2026-12-04): a click on a ready one in the fleet list marks it
+  (`c.heli`; again: nobody) — the board then shows each contract as it comes to for that one (`SIM.sortie`), those it cannot fly locked,
+  and the next contract clicked is flown by it. It is docked over its button.
 
 ### How the people work (stage 6)
 - **State** (`SIM_V` 3; `SIM.MIGRATE[2]` makes `S.people.n` people for an older save): `S.staff [{ id, s, d, g, at,
@@ -1140,7 +1142,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=108`.
+  (WE's CEF caches aggressively). Current: `v=109`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

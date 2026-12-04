@@ -521,14 +521,17 @@ const UI = {
     } else if (c.type === 'ops') {
       const O = S.ops, ST = Object.assign({}, HELI_ST, { service: 'refueling' });
       h = head('FLIGHT OPERATIONS', `${O.flown} completed` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
-      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${heliBusy(S, x) || ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? '★ ' + (sagaName(x.c) || 'special contract') : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
+      // a helicopter picked for the next contract (the user, 2026-12-04): a click on a ready one marks it (c.heli; again: nobody) — the board then shows
+      // what each contract comes to for it, the ones it cannot fly locked; with nobody picked a contract takes the first that fits, as before
+      const pk = S.helis.find(x => x.id === c.heli && x.st === 'ready' && !heliBusy(S, x)) || null; if (!pk) c.heli = 0;
+      for (const x of S.helis) h += `<button class="row pick${pk === x ? ' sel' : ''}" data-act="pick" data-id="${x.id}"${x.st === 'ready' && !heliBusy(S, x) ? '' : ' disabled'}><b>${pk === x ? '▸ ' : ''}${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${heliBusy(S, x) || ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? '★ ' + (sagaName(x.c) || 'special contract') : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? (pk === x ? 'SELECTED' : '') : fmtTime(x.t)}</span></button>`;
       if (O.intel > 0) h += `</div><div class="note">Intel bonus: charters pay +${Math.round(O.intel * INTEL_PAY * 100)} % (${O.intel} intel from surveys).</div><div class="list">`;   // what +intel has added up to (the user, 2026-12-04)
-      h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
+      h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div>` + (pk ? `<div class="note">Pick a contract for the ${HELI[pk.type].name}. Click it again to cancel.</div>` : '') + `<div class="list">`;
       for (const k of S.board) {
-        const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)).sort((a, b) => (heliBusy(S, a) ? 1 : 0) - (heliBusy(S, b) ? 1 : 0)), x = hs[0], held = !!x && !!heliBusy(S, x), s = x && SIM.sortie(S, x, k), tn = SIM.teamNeed(k), short = SIM.teamShort(S, k), ok = x && S.res.fuel >= s.fuel && !short && !held, can = S.helis.some(x => SIM.fits(x, k));   // short: work on the ground, and its people are not free
+        const hs = pk ? [pk].filter(x => SIM.fits(x, k)) : S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)).sort((a, b) => (heliBusy(S, a) ? 1 : 0) - (heliBusy(S, b) ? 1 : 0)), x = hs[0], held = !!x && !!heliBusy(S, x), s = x && SIM.sortie(S, x, k), tn = SIM.teamNeed(k), short = SIM.teamShort(S, k), ok = x && S.res.fuel >= s.fuel && !short && !held, can = pk ? !!x : S.helis.some(x => SIM.fits(x, k));   // short: work on the ground, and its people are not free
         const rw = r => Object.keys(r).map(q => q === 'saga' ? sagaGives(SAGA[r[q]]) : q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
         h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}${k.kind === 'special' ? ` title="${CHAINS[SAGA[k.leg].chain].name}: ${SAGA[k.leg].text.replace(/"/g, '&quot;')}"` : ''}><b${k.kind === 'special' ? ' class="gold"' : k.hot ? ' class="hot"' : ''}>${k.kind === 'special' ? '★ ' + SAGA[k.leg].name : (k.hot ? '<i class="warn"></i>' : '') + contractName(k)}</b>` +
-          `<span class="what">${x ? `${HELI[x.type].name} · ${held ? '<span class="short">on standby for the raid</span>' : fmtTime(s.time) + ' · ' + Math.round(s.chance * 100) + ' %'}` + (tn ? short ? ` · <span class="short">needs ${tn.n} ${DEPTS[tn.d].key.toUpperCase()} free</span>` : ` · +${tn.n} ${DEPTS[tn.d].key.toUpperCase()}` : '') : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli : k.var && VARIANTS[k.var] && VARIANTS[k.var].heli || ['attack']).map(t => HELI[t].name).join(' or ')}</span>` +
+          `<span class="what">${x ? `${HELI[x.type].name} · ${held ? '<span class="short">on standby for the raid</span>' : fmtTime(s.time) + ' · ' + Math.round(s.chance * 100) + ' %'}` + (tn ? short ? ` · <span class="short">needs ${tn.n} ${DEPTS[tn.d].key.toUpperCase()} free</span>` : ` · +${tn.n} ${DEPTS[tn.d].key.toUpperCase()}` : '') : can ? 'no helicopter ready' : (pk ? `not for the ${HELI[pk.type].name}: ` : '') + 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli : k.var && VARIANTS[k.var] && VARIANTS[k.var].heli || ['attack']).map(t => HELI[t].name).join(' or ')}</span>` +
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
       }
       h += '</div>';
@@ -590,7 +593,8 @@ const UI = {
     else if (d.act === 'build') { if (GAME.build(c.i, c.j, d.key).ok) this.setMode(null); }
     else if (d.act === 'upgrade') { GAME.upgrade(c.i, c.j); this.draw(); }
     else if (d.act === 'buy') { GAME.buy(+d.n); this.draw(); }
-    else if (d.act === 'fly') { GAME.dispatch(+d.hid, +d.cid); this.draw(); }
+    else if (d.act === 'fly') { GAME.dispatch(+d.hid, +d.cid); c.heli = 0; this.draw(); }
+    else if (d.act === 'pick') { c.heli = c.heli === +d.id ? 0 : +d.id; this.draw(); }
     else if (d.act === 'auto') { GAME.cmd('setAuto', !GAME.S.ops.auto); this.draw(); }
     else if (d.act === 'dept') { c.dept = c.dept === +d.d ? null : +d.d; c.page = 0; c.sel = 0; this.draw(); }
     else if (d.act === 'page') { c.page += +d.p; c.sel = 0; this.draw(); }   // the record is of somebody on the page shown

@@ -42,7 +42,7 @@
 						"value": "orbit"
 					},
 					{
-						"label": "Drift (sways)",
+						"label": "Drift (slow sway)",
 						"value": "drift"
 					}
 				]
@@ -173,7 +173,7 @@
 			},
 			"hudautohide": {
 				"order": 32,
-				"text": "Hide the interface while the mouse is still",
+				"text": "Hide the interface when the mouse is idle",
 				"type": "bool",
 				"value": true
 			},
@@ -215,19 +215,19 @@
 			},
 			"savecode": {
 				"order": 91,
-				"text": "Save code (paste one here to import it)",
+				"text": "Save code (paste a code here to import it)",
 				"type": "textinput",
 				"value": ""
 			},
 			"saveqr": {
 				"order": 92,
-				"text": "Save QR image (pick one to import it)",
+				"text": "Save QR image (pick an image to import it)",
 				"type": "file",
 				"value": ""
 			},
 			"autopilot": {
 				"order": 33,
-				"text": "Autopilot (off / flights only / builds too)",
+				"text": "Autopilot (off / flights only / flights and building)",
 				"type": "combo",
 				"value": "assist",
 				"options": [
@@ -240,7 +240,7 @@
 						"value": "assist"
 					},
 					{
-						"label": "Full: and builds",
+						"label": "Full: + building",
 						"value": "full"
 					}
 				]
@@ -264,14 +264,14 @@
 						"value": "aviation"
 					},
 					{
-						"label": "Defence",
+						"label": "Defense",
 						"value": "defence"
 					}
 				]
 			},
 			"raids": {
 				"order": 10,
-				"text": "Music: raids (for show: nothing is lost)",
+				"text": "Music brings raids (For show: you lose nothing)",
 				"type": "combo",
 				"value": "losses",
 				"options": [
@@ -300,7 +300,7 @@
 			},
 			"interface": {
 				"order": 29,
-				"text": "Interface (with None set Autopilot to Full)",
+				"text": "Interface (if None, set Autopilot to Full)",
 				"type": "combo",
 				"value": "full",
 				"options": [
@@ -320,7 +320,7 @@
 			},
 			"resetprogress": {
 				"order": 80,
-				"text": "Reset progress (asks once more on the wallpaper)",
+				"text": "Reset progress (asks to confirm on the wallpaper)",
 				"type": "bool",
 				"value": false
 			}

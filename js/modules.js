@@ -131,6 +131,25 @@ const MODULES = {
     }
   } },
 
+  /* materials store: a warehouse, a container yard under a gantry whose stacks follow the stock (stockYard), more stacks, a crane (no tanks:
+     they read as oil — the user, 2026-12-04); a cargo deck
+     for the helicopters' loads. Bigger with each level: the warehouse longer, the stacks higher, a second warehouse at level 3. */
+  matstore: { name: 'Materials store', build(g, d, lvl) {
+    const w = 11 + lvl * 1.5, sh = 6 + lvl * 0.6;
+    stg(() => cargoDeck(d, 9), true);
+    stg(() => { shed(d, -3 - w / 2, Y, -11, w, 11 + lvl, sh, PAL.sand); box(d, 2.2, 1.1, 1.6, PAL.dark, -3 - w / 2 + 2, Y + sh + sh * 0.32 + 0.3, -11); });   // the warehouse, a vent on its ridge
+    stg(() => { gantry(d, -9.5, Y, 10.5, 14, 13, 8 + lvl); deckLine(d, -16.5, 4, -16.5, 17, 0.3, 0xd8b020, Y + 0.02); deckLine(d, -2.6, 4, -2.6, 17, 0.3, 0xd8b020, Y + 0.02); }, true);
+    stg(() => stockYard(g, -9.5, Y, 10.5, 2, 4, lvl + 1));                                                    // the yard under the gantry: as full as the store
+    stg(() => crane(g, 15, Y, 15, 18 + lvl * 5, PAL.yellow), true);
+    stg(() => {
+      if (lvl >= 3) shed(d, 11, Y, -12, 13, 11, 6.6, PAL.pipe);                                                 // a second warehouse
+      else stackYard(d, 11, Y, -11, 2, lvl + 1, lvl + 1);                                                      // stacks where the second warehouse will stand
+      stockYard(g, 9.5, Y, 6.6, 2, 2, lvl);
+      for (let i = 0; i < 3 + lvl; i++) box(d, 1.3, 0.9, 1.3, i % 2 ? PAL.sand : PAL.rust, 5.2 + (i % 3) * 1.6, Y + 0.45 + Math.floor(i / 3) * 0.9, 12.6);   // pallets by the crane
+      lampPost(d, 17.6, Y, -4.4, 6.5); lampPost(d, -17.6, Y, 3.4, 6.5);
+    });
+  } },
+
   /* hangar: two storeys — the sheds stand on the deck, a quadrant each (their doors to the walkways), and the
      flight deck lies on their flat roofs, bridged over the walkways: one shed and one roof pad a level, a pad on
      the deck besides. Up to six helicopters (two a level). */

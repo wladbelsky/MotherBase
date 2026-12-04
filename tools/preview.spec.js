@@ -7,7 +7,7 @@ const fs = require('fs');
 const { test } = require('../tests/support/harness');
 
 test.setTimeout(5 * 60 * 1000);
-const KEYS = ['command', 'rig', 'refinery', 'storage', 'hangar', 'helipad', 'quarters', 'workshop', 'comms', 'medbay', 'defence', 'dock', 'beacon', 'framebay', 'elevator', 'subpen'];
+const KEYS = ['command', 'rig', 'refinery', 'storage', 'hangar', 'helipad', 'quarters', 'workshop', 'comms', 'medbay', 'defence', 'dock', 'beacon', 'framebay', 'elevator', 'subpen', 'matstore'];
 const SHOTS = {
   'screens day': '?hour=13', 'screens day-close': '?hour=11&zoom=210&az=120', 'screens morning': '?hour=7.4&az=200',
   'screens flare': '?hour=12&az=300&zoom=190', 'screens gates': '?hour=13&base=row:quarters&lvl=2&az=150&zoom=210',

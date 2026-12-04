@@ -585,6 +585,16 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   flies charters, but not the variants marked `cabin` (people or a load go along: buoys, a lightship's relief,
   medevac…; the user, 2026-12-04). `SIM.sortie(S, h, c)` is the only place a contract is
   turned into numbers for a helicopter. Rewards grow with the Comms tier.
+- **Materials store** (`matstore`; the user, 2026-12-04): from Command 3, any number, room for materials alone
+  (1500 / 4500 / 12000 — a Storage at level 3 holds 2400). One standing lets materials be **sold**: all that comes
+  lands (ship, elevator, a contract's load), and what is over the stock kept goes at `MAT_SELL` $6 — half the
+  market's $12 (`SIM.matSold`, `matKeep`, in `SIM.produce`). The stock kept is `S.sell.mat`, absent = 100 % (only
+  what the store has no room for); the materials card steps it over `MAT_STEPS` (never below 25 %: builds take
+  materials), and the market sells no more than up to it. Its model has no tanks (they read as oil): warehouses and
+  container stacks, the yard under the gantry following the stock. A forklift on its deck left one geometry
+  behind at every rebuild (a second `lift` node in the base; not looked into) — none there.
+- **Intel** (`S.ops.intel`, from surveys): each adds `INTEL_PAY` 2 % to every charter offered from then on; FLIGHTS
+  says what it has come to ("Intel bonus: charters pay +N %").
 - **Hit on its sortie, a helicopter stops at the medbay first** (the user, 2026-12-04; view only, `js/helis.js`): a
   failed sortie comes in `FLY.med` earlier, to the nearest medbay with a pad (level 2 up; `medOf`, one helicopter a
   pad) — `meddown`, `medstay` (`MED.stay` s, rotors turning, two figures in white walk off: `medParty`), `medup`,
@@ -1045,7 +1055,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=94`.
+  (WE's CEF caches aggressively). Current: `v=95`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

@@ -546,7 +546,7 @@ const HELIS = {
      unloads. One helicopter over a deck at a time (the next takes another deck, or the command platform's). No
      cargo deck free: beside the helicopter, as it touches down. */
   dropOf(pad, V) {
-    for (const key of ['storage', 'command']) {
+    for (const key of ['storage', 'matstore', 'command']) {
       let best = null, bd = 1e9;
       for (const P of PLATFORMS) if (P.key === key && P.stage == null) {
         const s = P.drop; if (!s) continue;

@@ -9,6 +9,7 @@
    progression difficulty; rewards are never scaled by it. */
 /* the keys are the classes (light / medium / heavy / attack: what the code and the save use); name is what the player
    reads (the user's choice, 2026-12-02: Blackhawk, Puma, Chinook, Viper) */
+const INTEL_PAY = 0.02;   // each intel a survey brings: so much more on every charter from then on
 const HELI = {
   light:  { name: 'Blackhawk',  cls: 'light',  speed: 1.35, load: 0.6, fuel: 0.55, people: 1.3, guns: true },
   medium: { name: 'Puma',       cls: 'medium', speed: 1.0, load: 1.0, fuel: 1.0,  people: 1.0 },
@@ -209,7 +210,7 @@ Object.assign(SIM, {
     for (const k of kinds) { if ((r -= CONTRACTS[k].w) <= 0) { kind = k; break; } }
     const tier = this.tier(S), q = this.random(S), V = this.variant(S, kind, q * 7919 % 1), vk = V ? VARIANTS[V] : null,   // the variant off the same draw: the stream is as it was
       min = Math.max(2, Math.round((2 + q * q * 23) * (1 + tier * 0.3) * (vk ? vk.len : 1))), k = (1 + tier * 0.45) * (vk ? vk.mul : 1), c = { id: S.ops.nextId++, kind, min, fuel: Math.round(min * 1.6), chance: 0.97 - q * 0.08, reward: {}, exp: S.t + BOARD_LIFE[0] + this.random(S) * (BOARD_LIFE[1] - BOARD_LIFE[0]) };
-    if (kind === 'cash') c.reward.money = Math.round(min * 55 * k * (1 + S.ops.intel * 0.02));
+    if (kind === 'cash') c.reward.money = Math.round(min * 55 * k * (1 + S.ops.intel * INTEL_PAY));
     else if (kind === 'supply') c.reward.mat = Math.round(min * 3.2 * k);
     else if (kind === 'recruit') { c.reward.people = 1 + Math.floor(q * (2 + tier)); c.reward.money = Math.round(min * 12 * k); }
     else if (kind === 'recon') { c.reward.intel = 1; c.reward.money = Math.round(min * 18 * k); }
@@ -302,7 +303,7 @@ Object.assign(SIM, {
   },
   credit(S, r, ev) {
     if (r.money) { S.res.money += r.money; S.stats.earned += r.money; }
-    if (r.mat) S.res.mat = Math.max(S.res.mat, Math.min(this.cap(S).mat, S.res.mat + r.mat));   // what the store has no room for is left on the quay
+    if (r.mat) S.res.mat = this.matSold(S) ? S.res.mat + r.mat : Math.max(S.res.mat, Math.min(this.cap(S).mat, S.res.mat + r.mat));   // with a Materials store the overflow is sold (SIM.produce)   // what the store has no room for is left on the quay
     if (r.intel) S.ops.intel += r.intel;
     if (r.people) this.hire(S, r.people, ev);
     if (r.saga != null) this.sagaDone(S, r.saga, ev);

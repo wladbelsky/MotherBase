@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 
 function load() {
   const src = ['sim', 'ops', 'staff', 'xo', 'threat', 'looks', 'glory', 'save'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
-  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SAGA, CHAINS, RUSH_OIL, EASE, HOT, PRIZE_GUARD, SAGA_WAIT, SAGA_RETRY, RANKS, RATING, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, VARIANTS, DEMOLISH_BACK, PIER, SELL_STEPS, REFINE, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
+  return vm.runInNewContext(src + '\n;({ SIM, SAVE, SAGA, CHAINS, RUSH_OIL, EASE, HOT, PRIZE_GUARD, SAGA_WAIT, SAGA_RETRY, RANKS, RATING, SHIP_EVERY, SHIP_STAY, SHIP_OIL, SHIP_PREMIUM, DEFS, PROGRESSION, PRICE, BASE, SIM_V, HELI, CONTRACTS, VARIANTS, DEMOLISH_BACK, PIER, SELL_STEPS, MAT_STEPS, MAT_SELL, REFINE, UNLOAD, SERVICE, DEPTS, DEPT_I, GRADES, NAMES, CALLS, WOUND, CREW, PILOTS, DOCTRINES, XO_BEAT, LOOKS, LOOK_SLOTS, HELI_COST, HELI_LVL, RAID_MODES, RAID_DAY, RAID_SHARE, HELI_PRICE, RAID_RUSH, RAID_FLAK })', { btoa, atob, escape, unescape });
 }
 class Store {   // localStorage's shape
   constructor() { this.m = new Map(); }
@@ -683,6 +683,28 @@ test('a module knocked out gives nothing until it is repaired; a hit helicopter 
   SIM.tick(H, 1445); expect([h.st, h.hit]).toEqual(['ready', undefined]);
   // coming back clears the alert
   const A = SIM.create(T0, 6); SIM.raidAlert(A, true); SIM.resume(A, T0 + 3600e3); expect(A.raid.alert).toBe(false);
+});
+
+test('the Materials store: from Command 3, any number, materials only; one standing lets materials be sold over the stock kept (100 % unless set)', () => {
+  const L = load(), { SIM, DEFS, MAT_SELL, MAT_STEPS, PRICE } = L, S = quiet(SIM, 21); wreckOnly(L.CHAINS);
+  expect(SIM.canBuild(S, 1, 0, 'matstore').miss).toEqual([{ what: 'command', need: 3 }]); expect(DEFS.matstore.max).toBe(undefined);
+  expect(DEFS.matstore.cap.map(c => [c.oil, c.fuel, c.mat])).toEqual([[0, 0, 1500], [0, 0, 4500], [0, 0, 12000]]); expect(DEFS.matstore.cap[2].mat).toBeGreaterThan(DEFS.storage.cap[2].mat * 4);
+  // without one: a full store takes no more, nothing is sold, the mark cannot be set
+  const c0 = SIM.cap(S).mat; S.res.mat = c0; const m0 = S.res.money;
+  expect(SIM.matSold(S)).toBe(false); expect(SIM.matKeep(S)).toBe(1); expect(SIM.setSell(S, 'mat', 0.5).ok).toBe(false);
+  S.res.oil = 0; S.res.fuel = 0; SIM.produce(S, 0); expect(S.res.mat).toBe(c0); expect(S.res.money).toBe(m0);
+  // two of them stand: the room of both, oil and fuel as before
+  const cap0 = SIM.cap(S); S.cells.push({ i: 1, j: 0, key: 'matstore', lvl: 1, job: null }, { i: -1, j: 0, key: 'matstore', lvl: 2, job: null });
+  expect(SIM.cap(S)).toEqual({ oil: cap0.oil, fuel: cap0.fuel, mat: cap0.mat + 1500 + 4500 }); expect(SIM.matSold(S)).toBe(true); expect(SIM.flow(S).mat.on).toBe(true);
+  // 100 %: only what the store has no room for is sold, at half the market price
+  expect(MAT_SELL).toBe(PRICE.mat / 2); const cap = SIM.cap(S).mat; S.res.mat = cap - 10; S.res.oil = 0; S.res.fuel = 0; let m1 = S.res.money, e1 = S.stats.earned;
+  S.res.mat += 50; SIM.produce(S, 0); expect(S.res.mat).toBe(cap); expect(S.res.money - m1).toBeCloseTo(40 * MAT_SELL, 6); expect(S.stats.sold.mat).toBeCloseTo(40, 6); expect(S.stats.earned - e1).toBeCloseTo(40 * MAT_SELL, 6);
+  // a mark set: the stock comes down to it, the market sells no more than up to it
+  expect(SIM.setSell(S, 'mat', 0.5).ok).toBe(true); expect(SIM.matKeep(S)).toBe(0.5); m1 = S.res.money; SIM.produce(S, 0);
+  expect(S.res.mat).toBe(cap / 2); expect(S.res.money - m1).toBeCloseTo(cap / 2 * MAT_SELL, 6); expect(SIM.buy(S, 10).why).toBe('full');
+  S.res.mat -= 100; S.res.money = 1e6; expect(SIM.buy(S, 500).n).toBe(100); expect(MAT_STEPS[0]).toBeGreaterThan(0); expect(MAT_STEPS[MAT_STEPS.length - 1]).toBe(1);
+  // the stores gone: nothing is sold any more, whatever the mark was
+  S.cells = S.cells.filter(c => c.key !== 'matstore'); expect(SIM.matSold(S)).toBe(false); expect(SIM.matKeep(S)).toBe(1);
 });
 
 test('under a raid flights go out a quarter quicker and may be hit, within the same daily budget; the attack helicopter stays', () => {

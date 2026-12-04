@@ -601,6 +601,20 @@ test('a derrick\'s hoist works: the block rides down and up under the crown on t
   expect(r.up, 'hauled up slowly').toBeLessThan(1.5); expect(r.dn, 'it drops: far faster down than up').toBeGreaterThan(r.up * 6);
 });
 
+test('the materials card: with a Materials store it tells what is sold and holds the stock kept, 100 % at first; FLIGHTS tells the intel bonus', async ({ wp }) => {
+  await wp.boot({ we: false }); const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
+  await wp.page.click('#bar [data-res="mat"]'); let t = await txt(); expect(t).toMatch(/^MATERIALS \$12 each/); expect(t).not.toContain('KEPT IN STOCK'); expect(t).not.toContain('Materials store');
+  await wp.run(() => { const S = GAME.S; SIM.at(S, 0, 0).lvl = 3; UI.draw(); }); expect(await txt()).toContain('A Materials store holds far more');
+  await wp.run(() => { const S = GAME.S; S.cells.push({ i: 1, j: 0, key: 'matstore', lvl: 1, job: null }); GAME.sync(); UI.draw(); }); t = await txt();
+  expect(t).toContain('SOLD $6 each'); expect(t).toContain('KEPT IN STOCK 100 %'); expect(t).toMatch(/is kept; what comes over it is sold at once, at half the market price\./);
+  await wp.page.click('#card [data-act="keepstock"]'); t = await txt(); expect(t).toContain('KEPT IN STOCK 25 %'); expect(t).toContain('Now 100 %'); expect(await wp.run(() => SIM.matKeep(GAME.S))).toBe(1);
+  await wp.sim(11); expect(await wp.run(() => [SIM.matKeep(GAME.S), GAME.S.sell.mat])).toEqual([0.25, 0.25]); expect(await txt()).not.toContain('The new mark');
+  for (let k = 0; k < 3; k++) await wp.page.click('#card [data-act="keepstock"]'); expect(await txt()).toContain('KEPT IN STOCK 100 %');
+  // FLIGHTS: what the surveys' intel has added up to
+  await wp.page.click('#opsBtn'); expect(await txt()).not.toContain('Intel bonus');
+  await wp.run(() => { GAME.S.ops.intel = 14; UI.draw(); }); expect(await txt()).toContain('Intel bonus: charters pay +28 % (14 intel from surveys).');
+});
+
 test('perfReport measures the running wallpaper: frames, their times, what was drawn', async ({ wp }) => {
   await wp.boot();
   const r = await wp.page.evaluate(async () => { const p = perfReport(1.2); for (let i = 0; i < 12; i++) { frame(performance.now()); await new Promise(f => setTimeout(f, 60)); } return p; });

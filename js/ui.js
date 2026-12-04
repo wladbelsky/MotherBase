@@ -245,7 +245,7 @@ const UI = {
     if (SAVEIO.link) { const t = SAVEIO.link; SAVEIO.link = null; SAVEIO.offerAny(t); }
     if (SAVEIO.qrPend) { const p = SAVEIO.qrPend; SAVEIO.qrPend = null; SAVEIO.qrProp(p); }
     for (const k in this.sellPend) { const p = this.sellPend[k]; if (p.game !== GAME.S.created) delete this.sellPend[k];   // another game since (an import, a reset): not its mark
-      else if ((p.t -= dt) <= 0) { GAME.cmd('setSell', k, p.v); delete this.sellPend[k]; if (this.card && this.card.type === 'res') this.draw(); } }
+      else if ((p.t -= dt) <= 0) { GAME.cmd('setSell', k, p.v); delete this.sellPend[k]; if (this.card && (this.card.type === 'res' || this.card.type === 'market')) this.draw(); } }
     if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) { this.el.away.hidden = true; this.helloRead(); }   // counted from the first mouse movement: somebody is there to read it
     else if (this.awayT > 0 && !this.awaySeen && (this.awayIdle = (this.awayIdle || 0) + dt) > AWAY_IDLE) { this.awayT = 0; this.el.away.hidden = true; }   // nobody came: it does not stay on the wallpaper for ever
     this.idle += dt; if (!this.hidden && CFG.we && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }
@@ -445,15 +445,20 @@ const UI = {
         `</div><div class="sub">KEPT IN STOCK<button class="mini on" data-act="keepstock">${Math.round((this.sellPend[c.res] ? this.sellPend[c.res].v : S.sell[c.res]) * 100)} %</button></div>` +
         `<div class="note">` + (this.sellPend[c.res] ? `Now ${Math.round(S.sell[c.res] * 100)} %. The new mark is set ${SELL_WAIT} s after the last click — nothing is sold until then. ` : '') + `${fmt(f.keep)} of ${fmt(cap)} is kept; what comes over it is sold at once.` + (oil ? ' The supply ship pays more for what it takes.' : ' Helicopters fly on what is kept.') + '</div>';
     } else if (c.type === 'market') {
-      const room = Math.max(0, Math.floor(SIM.cap(S).mat - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat));
+      const f = SIM.flow(S).mat, capM = SIM.cap(S).mat, room = Math.max(0, Math.floor(f.keep - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat)), pend = this.sellPend.mat;
       h = head('MATERIALS', `$${PRICE.mat} each`) + `<div class="note">The dock and the helicopters bring them far cheaper.</div><div class="btns">` +
         [10, 50, 250].map(n => `<button class="act${max >= n ? '' : ' poor'}" data-act="buy" data-n="${n}"${max >= n ? '' : ' disabled'}>+${n}<span class="cost">$${fmt(n * PRICE.mat)}</span></button>`).join('') +
         `<button class="act${max > 0 ? '' : ' poor'}" data-act="buy" data-n="${max}"${max > 0 ? '' : ' disabled'}>MAX<span class="cost">${max}</span></button></div>` +
-        (room <= 0 ? '<div class="note">The store is full — build Storage.</div>' : '');
+        (room <= 0 ? `<div class="note">${f.on && f.share < 1 ? 'The stock is at its mark: more would be sold again at once.' : 'The store is full — build Storage' + (SIM.level(S, 'command') >= 3 ? ' or a Materials store.' : '.')}</div>` : '');
+      if (f.on) h += `<div class="sub">SOLD<span class="pg">$${f.price} each</span></div><div class="list"><div class="row heli"><b>In all</b><span class="what"></span><span class="cost">${fmt(f.sold)}</span></div></div>` +   // a Materials store stands: what the store has no room for is sold
+        `<div class="sub">KEPT IN STOCK<button class="mini on" data-act="keepstock">${Math.round((pend ? pend.v : f.share) * 100)} %</button></div>` +
+        `<div class="note">` + (pend ? `Now ${Math.round(f.share * 100)} %. The new mark is set ${SELL_WAIT} s after the last click — nothing is sold until then. ` : '') + `${fmt(f.keep)} of ${fmt(capM)} is kept; what comes over it is sold at once, at half the market price.</div>`;
+      else if (SIM.level(S, 'command') >= 3) h += '<div class="note">A Materials store holds far more, and lets what does not fit be sold.</div>';
     } else if (c.type === 'ops') {
       const O = S.ops, ST = Object.assign({}, HELI_ST, { service: 'refuelling' });
       h = head('FLIGHT OPERATIONS', `${O.flown} flown` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
       for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${heliBusy(S, x) || ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? 'special contract' : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
+      if (O.intel > 0) h += `</div><div class="note">Intel bonus: charters pay +${Math.round(O.intel * INTEL_PAY * 100)} % (${O.intel} intel from surveys).</div><div class="list">`;   // what +intel has added up to (the user, 2026-12-04)
       h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
       for (const k of S.board) {
         const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)).sort((a, b) => (heliBusy(S, a) ? 1 : 0) - (heliBusy(S, b) ? 1 : 0)), x = hs[0], held = !!x && !!heliBusy(S, x), s = x && SIM.sortie(S, x, k), tn = SIM.teamNeed(k), short = SIM.teamShort(S, k), ok = x && S.res.fuel >= s.fuel && !short && !held, can = S.helis.some(x => SIM.fits(x, k));   // short: work on the ground, and its people are not free
@@ -549,8 +554,9 @@ const UI = {
     else if (d.act === 'savefile') SAVEIO.download(); else if (d.act === 'loadfile') SAVEIO.pick(); else if (d.act === 'savecopy') SAVEIO.copy(); else if (d.act === 'loadpaste') SAVEIO.paste(); else if (d.act === 'saveqr') SAVEIO.qr(); else if (d.act === 'loadqr') SAVEIO.pickImage();
     else if (d.act === 'install') { const a = APP.ask; if (a) { APP.ask = null; a.prompt(); if (a.userChoice) a.userChoice.then(() => this.draw(), () => {}); } }
     else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }
-    else if (d.act === 'keepstock') { const p = this.sellPend[c.res], cur = p ? p.v : GAME.S.sell[c.res], k = SELL_STEPS.findIndex(v => v > cur + 1e-9), v = SELL_STEPS[k < 0 ? 0 : k];   // stepped here, put to the game SELL_WAIT s after the last click (UI.update)
-      if (Math.abs(v - GAME.S.sell[c.res]) < 1e-9) delete this.sellPend[c.res]; else this.sellPend[c.res] = { v, t: SELL_WAIT, game: GAME.S.created }; this.draw(); }
+    else if (d.act === 'keepstock') { const res = c.type === 'market' ? 'mat' : c.res, now = res === 'mat' ? SIM.matKeep(GAME.S) : GAME.S.sell[res], steps = res === 'mat' ? MAT_STEPS : SELL_STEPS;
+      const p = this.sellPend[res], cur = p ? p.v : now, k = steps.findIndex(v => v > cur + 1e-9), v = steps[k < 0 ? 0 : k];   // stepped here, put to the game SELL_WAIT s after the last click (UI.update)
+      if (Math.abs(v - now) < 1e-9) delete this.sellPend[res]; else this.sellPend[res] = { v, t: SELL_WAIT, game: GAME.S.created }; this.draw(); }
     else if (d.act === 'repair') { GAME.cmd('repair', c.i, c.j); this.draw(); }
     else if (d.act === 'raids') { GAME.cmd('setRaids', RAID_MODES[(RAID_MODES.indexOf(GAME.S.raid.mode) + 1) % RAID_MODES.length]); this.draw(); }
     else if (d.act === 'autoraid') { webSet('autoraids', !RAID.self); this.draw(); }

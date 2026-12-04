@@ -20,11 +20,13 @@ const PROGRESSION = {
 
 /* The market: what a unit sells for; materials can be bought dear (the dock and the helicopters bring them cheap) */
 const PRICE = { oil: 3, fuel: 9, mat: 12 };
+const MAT_SELL = 6;   // $ a unit of materials sold from a full store (a Materials store lets them be sold): half of what the market asks
 /* The supply ship (the dock): it calls every SHIP_EVERY s of game time and lies alongside for SHIP_STAY; the dock's
    materials (`mat_in`, a minute on average) are landed while it is there; leaving, it takes up to `hold` oil — never
    more than SHIP_OIL of the stock — at SHIP_PREMIUM × the market price */
 const SHIP_EVERY = 900, SHIP_STAY = 180, SHIP_OIL = 0.5, SHIP_PREMIUM = 1.3;
 const REFINE = 2;                     // oil per unit of fuel
+const MAT_STEPS = [0.25, 0.5, 0.75, 1];   // the same for materials: never none kept — every build takes them
 const SELL_STEPS = [0, 0.1, 0.25, 0.5, 0.75, 1];   // the share of the capacity kept in stock the player may pick (what is over it is sold)
 /* the side a pier module (the dock, the Iron Frame's bay) keeps to the sea: a cell's `r` (0–3, none: 0) → (di, dj);
    its model is turned r quarter turns, so its own +z comes to lie that way. The player turns it (SIM.rotate). */
@@ -46,6 +48,10 @@ const DEFS = {
   refinery: { name: 'Refinery', money: [900, 7000, 45000], mat: [60, 260, 880], time: [300, 2200, 13500], refine: [20, 60, 160], need: [{ rig: 1 }, null, null] },
   storage:  { name: 'Storage', money: [400, 3500, 25000], mat: [40, 200, 750], time: [180, 1800, 10000],
     cap: [{ oil: 1500, fuel: 400, mat: 300 }, { oil: 4500, fuel: 1200, mat: 900 }, { oil: 12000, fuel: 3200, mat: 2400 }] },
+  /* a store for materials alone (the user, 2026-12-04: one Storage at level 3 holds oil and fuel enough, never the materials): from Command 3, as
+     many as wanted; one standing lets materials be sold over the stock kept (S.sell.mat, 100 % unless set: only what the store has no room for) */
+  matstore: { name: 'Materials store', money: [600, 5200, 36000], mat: [60, 280, 950], time: [240, 2000, 11000],
+    cap: [{ oil: 0, fuel: 0, mat: 1500 }, { oil: 0, fuel: 0, mat: 4500 }, { oil: 0, fuel: 0, mat: 12000 }], need: [{ command: 3 }, null, null] },
   helipad:  { name: 'Helipad', money: [700, 5500, 36000], mat: [50, 230, 820], time: [240, 1800, 11000], bays: [1, 2, 3] },
   hangar:   { name: 'Hangar', money: [2500, 16000, 85000], mat: [120, 450, 1500], time: [420, 2700, 14400], bays: [2, 4, 6], need: [{ helipad: 1 }, null, null] },
   quarters: { name: 'Quarters', money: [500, 4500, 30000], mat: [50, 260, 880], time: [240, 2200, 12000], staff: [12, 30, 70] },
@@ -136,6 +142,7 @@ const SIM = {
     const by = f => { const m = {}; for (const c of S.cells) { const d = DEFS[c.key][f]; if (d && this.on(c)) { const o = m[c.key] || (m[c.key] = { key: c.key, n: 0, v: 0 }); o.n++; o.v += d[c.lvl - 1]; } } return Object.values(m).sort((a, b) => b.v - a.v); };
     const r = this.rates(S), cap = this.cap(S), feed = S.res.oil > 1 ? r.refine : Math.min(r.refine, r.oil), keep = k => cap[k] * Math.min(1, S.sell[k]);
     return { oil: { by: by('oil'), well: this.wellOil(S), mul: this.deptMul(S, 'ext'), drawn: r.oil, feed, net: r.oil - feed, keep: keep('oil'), full: S.res.oil >= keep('oil') - 1e-6, sell: Math.max(0, r.oil - feed), price: PRICE.oil, sold: S.stats.sold.oil },
+      mat: { on: this.matSold(S), keep: cap.mat * this.matKeep(S), share: this.matKeep(S), full: S.res.mat >= cap.mat * this.matKeep(S) - 1e-6, sell: r.mat, price: MAT_SELL, sold: S.stats.sold.mat || 0 },
       fuel: { by: by('refine'), made: feed / REFINE, keep: keep('fuel'), full: S.res.fuel >= keep('fuel') - 1e-6, sell: feed / REFINE, price: PRICE.fuel, sold: S.stats.sold.fuel } };
   },
   /* ---- pier modules: the side kept to the sea ---- */
@@ -255,14 +262,17 @@ const SIM = {
   pay(S, c) { S.res.money -= c.money; S.res.mat -= c.mat; S.stats.spent += c.money + c.mat * PRICE.mat; },
   /* buy materials at the market price, as many as there is room and money for; returns how many */
   buy(S, n) {
-    const room = Math.max(0, this.cap(S).mat - S.res.mat); n = Math.floor(Math.min(n, room, S.res.money / PRICE.mat));
+    const room = Math.max(0, this.cap(S).mat * this.matKeep(S) - S.res.mat); n = Math.floor(Math.min(n, room, S.res.money / PRICE.mat));   // up to the stock kept: more would be sold again at once, at half the price
     if (n <= 0) return { ok: false, why: room <= 0 ? 'full' : 'cost' };
     S.res.mat += n; S.res.money -= n * PRICE.mat; return { ok: true, n };
   },
   /* the difficulty may change at any time: prices and times of what is not started yet follow, a job under way keeps
      the terms it started with (its `left` is not touched) */
   setProgression(S, name) { if (!PROGRESSION[name]) return { ok: false, why: 'unknown' }; S.prog = name; return { ok: true }; },
-  setSell(S, res, share) { if (!(res in S.sell)) return { ok: false, why: 'unknown' }; S.sell[res] = Math.min(1, Math.max(0, share)); return { ok: true }; },
+  /* materials are sold once a Materials store stands (knocked out or not); the share of the store kept: 1 unless set */
+  matSold(S) { return S.cells.some(c => c.key === 'matstore' && c.lvl > 0); },
+  matKeep(S) { return this.matSold(S) && S.sell.mat != null ? Math.min(1, Math.max(0, S.sell.mat)) : 1; },
+  setSell(S, res, share) { if (!(res in S.sell) && !(res === 'mat' && this.matSold(S))) return { ok: false, why: 'unknown' }; S.sell[res] = Math.min(1, Math.max(0, share)); return { ok: true }; },
 
   /* ---- time ---- */
   /* advance by dt seconds; events (what the view and the radio feed show) are appended to `ev` and returned:
@@ -294,7 +304,11 @@ const SIM = {
     R.oil += r.oil * m;                                    // nothing drawn is lost: what does not fit is sold below
     const feed = Math.min(r.refine * m, R.oil);
     R.oil -= feed; R.fuel += feed / REFINE;
-    if (R.mat < cap.mat) R.mat = Math.min(cap.mat, R.mat + (this.shipMat(S) + this.sum(S, 'mat_up')) * m);   // landed while a supply ship is alongside, until the store is full (a stock over it is left alone)
+    const land = (this.shipMat(S) + this.sum(S, 'mat_up')) * m;
+    if (this.matSold(S)) {   // all of it lands; what is over the stock kept is sold (a contract's load too: SIM.unload leaves it here)
+      R.mat += land; const keep = cap.mat * this.matKeep(S);
+      if (R.mat > keep) { const n = R.mat - keep; R.mat = keep; R.money += n * MAT_SELL; S.stats.earned += n * MAT_SELL; S.stats.sold.mat = (S.stats.sold.mat || 0) + n; }
+    } else if (R.mat < cap.mat) R.mat = Math.min(cap.mat, R.mat + land);   // landed while a supply ship is alongside, until the store is full (a stock over it is left alone)
     for (const k of ['oil', 'fuel']) {
       const keep = cap[k] * Math.min(1, S.sell[k]); if (R[k] <= keep) continue;
       const n = R[k] - keep; R[k] = keep; R.money += n * PRICE[k]; S.stats.earned += n * PRICE[k]; S.stats.sold[k] += n;

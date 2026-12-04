@@ -18,7 +18,7 @@ test('a colour scheme: the platforms are built again in its colours, the same pl
   expect(await wp.run(() => GAME.cmd('setLook', 'base', 'coral').why)).toBe('locked');
   expect(await wp.run(() => GAME.cmd('setLook', 'base', 'slate').ok)).toBe(true);
   const b = await wp.run(() => { __t.sim(0.5); __t.render(); return null; }) || await wp.run(paintOf);
-  expect(b.cols).toContain(0x5d6670); expect(b.cols).not.toContain(0xd2a021); expect(b.cols).toContain(0xc9ced2);
+  expect(b.cols).toContain(0x5d6670); expect(b.cols).not.toContain(0xd2a021); expect(b.cols).toContain(0x6b88a0);
   expect(await wp.run(shape), 'the same platforms, vertex for vertex').toEqual(sh0);
   expect(await wp.run(() => [PAL.leg, PAINT.on.base, BRIDGES.length, PLATFORMS.length])).toEqual([0x5d6670, 'slate', 2, 3]);
   const s1 = await wp.run(() => __t.stats()); expect(Math.abs(s1.mean[0] - s0.mean[0]) + Math.abs(s1.mean[2] - s0.mean[2]), 'it looks different').toBeGreaterThan(0.3);

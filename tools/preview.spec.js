@@ -251,6 +251,16 @@ for (const [name, base, camo, heli, camoH, q] of [['pink-leopard', 'slate', 'sea
     if (name === 'dazzle') { await wp.run(() => { CFG.zoom = 240; VIEW.px = 0; VIEW.pz = GRID; viewPlace(); updateCamera(); __t.sim(0.1); }); await wp.snap('test-results/paint-dazzle-close.jpg'); }
   });
 
+// every colour scheme of the base on the same small base: test-results/scheme-<id>.jpg
+test('schemes', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13&az=140' });
+  const ids = await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.res.money = 1e6; S.res.mat = 1e5;
+    S.cells.push({ i: 1, j: 0, key: 'quarters', lvl: 3, job: null }, { i: 0, j: 1, key: 'helipad', lvl: 3, job: null }, { i: -1, j: 0, key: 'storage', lvl: 2, job: null }, { i: 0, j: -1, key: 'defence', lvl: 2, job: null }, { i: 1, j: 1, key: 'hangar', lvl: 2, job: null }, { i: -1, j: 1, key: 'rig', lvl: 2, job: null });
+    for (const id in LOOKS.base) S.look.got.push('base.' + id); GAME.sync(); __t.sim(5); return Object.keys(LOOKS.base); });
+  fs.mkdirSync('test-results', { recursive: true });
+  for (const id of ids) { await wp.run(id => { GAME.cmd('setLook', 'base', id); __t.sim(2); }, id); await wp.snap(`test-results/scheme-${id}.jpg`); }
+});
+
 // the flight routes: a helicopter under a gangway, and banked round its platform
 for (const kind of ['bridges', 'orbit', 'skim']) test('route ' + kind, async ({ wp }) => {
   await wp.boot({ query: '?hour=13&az=140' }); await wp.sim(0.3);

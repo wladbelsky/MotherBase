@@ -11,17 +11,19 @@
    of its own; `sw` are a scheme's swatch colours in the card (a camouflage's are worked out: camoTones). */
 const LOOK_SLOTS = ['base', 'heli', 'camo', 'camoH', 'frame'];
 const LOOKS = {
+  /* the buildings (`white`) are white in about a quarter of the schemes only — the yard's own, Arctic, Flagship (Desert's pale sand is left as it is); a grey counts as a white
+     (the user, 2026-12-04: nearly every scheme had the same pale buildings) */
   base: {
     stock:    { name: 'Yard yellow', free: true, pal: {}, sw: [0xd2a021, 0xd6d9d2, 0xe2691c] },
-    slate:    { name: 'Slate', free: true, pal: { leg: 0x5d6670, white: 0xc9ced2, sand: 0x9aa3ab, orange: 0xd9a441 }, sw: [0x5d6670, 0xc9ced2, 0xd9a441] },
+    slate:    { name: 'Slate', free: true, pal: { leg: 0x5d6670, white: 0x6b88a0, sand: 0x566f85, orange: 0xd9a441 }, sw: [0x5d6670, 0x6b88a0, 0xd9a441] },
     arctic:   { name: 'Arctic', free: true, pal: { leg: 0xe4e7ea, white: 0xf0f2f3, sand: 0xcfd8de, orange: 0xc23b2e, green: 0x2a6f8f }, sw: [0xe4e7ea, 0xcfd8de, 0xc23b2e] },
-    coral:    { name: 'Coral', need: { platforms: 12 }, pal: { leg: 0xb5412d, white: 0xe8dccb, sand: 0xd9b99a, orange: 0x2a8f7a }, sw: [0xb5412d, 0xe8dccb, 0x2a8f7a] },
-    navy:     { name: 'Navy', need: { flown: 50 }, pal: { leg: 0x25374d, white: 0x8e9aa8, sand: 0x6f7c8b, orange: 0xdcae1e, olive: 0x3d4a5c }, sw: [0x25374d, 0x8e9aa8, 0xdcae1e] },
+    coral:    { name: 'Coral', need: { platforms: 12 }, pal: { leg: 0xb5412d, white: 0x4fb3a3, sand: 0x3b9486, orange: 0xf2d9b0 }, sw: [0xb5412d, 0x4fb3a3, 0xf2d9b0] },
+    navy:     { name: 'Navy', need: { flown: 50 }, pal: { leg: 0x1c2a3c, white: 0x3d5a80, sand: 0x314a6b, orange: 0xdcae1e, olive: 0x3d4a5c }, sw: [0x1c2a3c, 0x3d5a80, 0xdcae1e] },
     desert:   { name: 'Desert', price: 20000, pal: { leg: 0xb9a171, white: 0xd9cba6, sand: 0xc4a878, orange: 0x8a5a2c, olive: 0x8c7d52 }, sw: [0xb9a171, 0xd9cba6, 0x8a5a2c] },
-    signal:   { name: 'Signal', need: { repelled: 20 }, pal: { leg: 0xe2691c, white: 0xf2f2ee, sand: 0xd6d9d2, orange: 0x1b1d20 }, sw: [0xe2691c, 0xf2f2ee, 0x1b1d20] },
+    signal:   { name: 'Signal', need: { repelled: 20 }, pal: { leg: 0xe2691c, white: 0xf0c818, sand: 0xd9ae12, orange: 0x1b1d20 }, sw: [0xe2691c, 0xf0c818, 0x1b1d20] },
     flagship: { name: 'Flagship', need: { rating: 800 }, pal: { leg: 0x1f3a5c, white: 0xf2f2ee, sand: 0xd6d9d2, orange: 0xc9a23a, olive: 0x2b4a6e }, sw: [0x1f3a5c, 0xf2f2ee, 0xc9a23a] },
     ember:    { name: 'Ember', special: true, pal: { leg: 0x2a2624, white: 0x4a4440, sand: 0x5a524c, orange: 0xff5a1f, olive: 0x3a3430, green: 0xff5a1f }, sw: [0x2a2624, 0x4a4440, 0xff5a1f] },
-    corsair:  { name: 'Corsair', special: true, pal: { leg: 0x17181a, white: 0xe6dfcf, sand: 0x3a3632, orange: 0xa3241f, olive: 0x26272a, green: 0xa3241f }, sw: [0x17181a, 0xe6dfcf, 0xa3241f] },
+    corsair:  { name: 'Corsair', special: true, pal: { leg: 0x17181a, white: 0x8a211d, sand: 0x6e1a17, orange: 0xe6dfcf, olive: 0x26272a, green: 0xe6dfcf }, sw: [0x17181a, 0x8a211d, 0xe6dfcf] },
     midnight: { name: 'Midnight', need: { days: 7 }, pal: { leg: 0x23272c, white: 0x3b4046, sand: 0x4b5158, orange: 0xdcae1e }, sw: [0x23272c, 0x3b4046, 0xdcae1e] }
   },
   heli: {

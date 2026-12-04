@@ -19,8 +19,11 @@ const DEPTS = [
 ];
 const DEPT_I = {}; DEPTS.forEach((d, i) => { DEPT_I[d.key] = i; });
 /* the department a module belongs to: its people run it, its level opens the module's third level */
-const DEPT_OF = { command: 'eng', rig: 'ext', refinery: 'ext', storage: 'ext', matstore: 'eng', helipad: 'avi', hangar: 'avi', quarters: 'eng', workshop: 'eng', comms: 'int', medbay: 'med', defence: 'sec', boatyard: 'sec', dronebay: 'sec', dock: 'eng', beacon: 'eng', framebay: 'eng', elevator: 'eng', subpen: 'sec' };
+const DEPT_OF = { command: 'eng', rig: 'ext', refinery: 'ext', storage: 'ext', matstore: 'eng', helipad: 'avi', hangar: 'avi', quarters: 'eng', workshop: 'eng', comms: 'int', medbay: 'med', defence: 'sec', boatyard: 'sec', dronebay: 'sec', dock: 'eng', beacon: 'eng', framebay: 'eng', elevator: 'eng', subpen: 'sec', academy: 'eng' };
 const GRADES = ['Deckhand', 'Operator', 'Specialist', 'Chief', 'Master'];
+/* the training ground: s a course takes by the grade held (1 → 2 … 4 → 5; the difficulty scales it), and the order people are taken in —
+   the highest grades first, the lowest first, or one and the other in turn */
+const TRAIN = [3600, 10800, 28800, 72000], TRAIN_DOCS = ['top', 'low', 'even'];
 const DEPT_MAX = 10, DEPT_GATE = 3, WOUND = 900, PROMOTE = 0.08, PROMOTE_JOB = 0.35, CREW = { light: 1, medium: 2, heavy: 3, attack: 2 };
 const NAMES = [   // English, Slavic, Japanese, Scandinavian (the user's choice, 2026-12-02)
   { f: ['Jack', 'Emma', 'Owen', 'Grace', 'Liam', 'Nora', 'Miles', 'Ruth', 'Cole', 'Tessa', 'Dean', 'Hazel', 'Wade', 'Ivy', 'Reid', 'June',
@@ -101,7 +104,7 @@ Object.assign(SIM, {
   },
   who(S, id) { return S.staff.find(p => p.id === id) || null; },
   flying(S, id) { return S.helis.some(h => h.st === 'out' && ((h.crew && h.crew.includes(id)) || (h.team && h.team.includes(id)))); },
-  status(S, p) { return p.w ? 'medbay' : this.flying(S, p.id) ? 'contract' : 'duty'; },
+  status(S, p) { return p.w ? 'medbay' : p.tr ? 'training' : this.flying(S, p.id) ? 'contract' : 'duty'; },
   /* let go for good (the user, 2026-12-04): only somebody on duty — not out on a contract, not in the medbay. The bunk is free for the next one
      waiting ashore (staffBeat); the department loses the grade. */
   dismiss(S, id, ev) {
@@ -115,7 +118,7 @@ Object.assign(SIM, {
   /* the crew of a sortie: Aviation's best who are on duty and not in the air (a short crew is made up by hired hands) */
   crewFor(S, h) {
     const busy = this.aboard(S);
-    return S.staff.filter(p => p.d === DEPT_I.avi && !p.w && !busy.has(p.id)).sort((a, b) => b.g - a.g || a.id - b.id).slice(0, CREW[h.type]).map(p => p.id);
+    return S.staff.filter(p => p.d === DEPT_I.avi && !p.w && !p.tr && !busy.has(p.id)).sort((a, b) => b.g - a.g || a.id - b.id).slice(0, CREW[h.type]).map(p => p.id);
   },
   /* everybody out with a helicopter just now: crews and the specialists taken along */
   aboard(S) { const busy = new Set(); for (const x of S.helis) { for (const id of x.crew || []) busy.add(id); for (const id of x.team || []) busy.add(id); } return busy; },
@@ -129,12 +132,12 @@ Object.assign(SIM, {
     return null;
   },
   /* a contract that cannot go for want of its people: one on the ground with fewer of its department free than it takes */
-  teamShort(S, c) { const t = this.teamNeed(c); if (!t || !t.must) return false; const busy = this.aboard(S); return S.staff.filter(p => p.d === t.d && !p.w && !busy.has(p.id)).length < t.n; },
+  teamShort(S, c) { const t = this.teamNeed(c); if (!t || !t.must) return false; const busy = this.aboard(S); return S.staff.filter(p => p.d === t.d && !p.w && !p.tr && !busy.has(p.id)).length < t.n; },
   /* who goes: that department's best who are on duty and not out already (fewer if there are not enough: the
      flight is never held) — called once the crew is aboard */
   teamFor(S, h, c) {
     const t = this.teamNeed(c); if (!t) return []; const busy = this.aboard(S);
-    return S.staff.filter(p => p.d === t.d && !p.w && !busy.has(p.id)).sort((a, b) => b.g - a.g || a.id - b.id).slice(0, t.n).map(p => p.id);
+    return S.staff.filter(p => p.d === t.d && !p.w && !p.tr && !busy.has(p.id)).sort((a, b) => b.g - a.g || a.id - b.id).slice(0, t.n).map(p => p.id);
   },
   /* the sortie is over: a failed one puts its crew and its specialists in the medbay, a good one may make somebody a grade up */
   crewBack(S, h, ok, ev) {
@@ -156,7 +159,33 @@ Object.assign(SIM, {
     let back = false;
     for (const p of S.staff) if (p.w && (p.w -= OPS_BEAT) <= 0) { delete p.w; back = true; ev.push({ type: 'recovered', id: p.id }); }
     if (back) this.deptCheck(S, ev);
-    this.intake(S, ev);
+    this.intake(S, ev); this.trainBeat(S, ev);
+  },
+  /* ---- the training ground (the user, 2026-12-04) ----
+     Its cell carries the order `tr { d, doc, n }`: the department on its courses (null: nobody), the order they are taken in, courses begun.
+     A person on a course carries `tr`, the seconds left of it: not flown, not taken along, not dismissed meanwhile — and still counted in
+     the department. The course over: a grade. It runs on the beat, so time away teaches like time at the screen, within the same cap. */
+  academy(S) { return S.cells.find(c => c.key === 'academy' && c.lvl > 0) || null; },
+  trainTime(S, g) { return Math.ceil(TRAIN[g - 1] * this.prog(S).time); },
+  trainSeats(S) { const c = this.academy(S); return c ? DEFS.academy.seats[c.lvl - 1] : 0; },
+  /* who could go on a course now: of that department, fit, on the base, with a grade still to gain — the lowest grades first */
+  trainPool(S, d) { const busy = this.aboard(S); return S.staff.filter(p => p.d === d && !p.w && !p.tr && p.g < GRADES.length && !busy.has(p.id)).sort((a, b) => a.g - b.g || a.id - b.id); },
+  /* the order: a department (an index; null: nobody new is taken) and / or the order they go in; those on a course finish it */
+  setTrain(S, d, doc) {
+    const c = this.academy(S); if (!c) return { ok: false, why: 'empty' };
+    if ((d !== null && d !== undefined && !DEPTS[d]) || (doc !== undefined && !TRAIN_DOCS.includes(doc))) return { ok: false, why: 'unknown' };
+    const T = c.tr || { d: null, doc: 'even', n: 0 }; c.tr = { d: d === undefined ? T.d : d, doc: doc === undefined ? T.doc : doc, n: T.n || 0 };
+    return { ok: true };
+  },
+  trainBeat(S, ev) {
+    const c = this.academy(S);
+    if (!c) { for (const p of S.staff) if (p.tr) delete p.tr; return; }   // the ground is gone: the courses with it
+    if (!this.on(c)) return;                                              // knocked out: they wait
+    for (const p of S.staff) if (p.tr && !p.w && (p.tr -= OPS_BEAT) <= 0) { delete p.tr; this.promote(S, p, ev); }
+    const T = c.tr; if (!T || T.d === null) return;
+    let n = this.trainSeats(S) - S.staff.filter(p => p.tr).length; if (n <= 0) return;
+    const pool = this.trainPool(S, T.d);
+    while (n-- > 0 && pool.length) { const p = T.doc === 'top' || (T.doc === 'even' && T.n % 2 === 0) ? pool.pop() : pool.shift(); p.tr = this.trainTime(S, p.g); T.n++; }
   }
 });
 SIM.MIGRATE[2] = s => { s.v = 3; SIM.staffInit(s); return s; };   // a save from before the people had names

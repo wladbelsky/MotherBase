@@ -30,7 +30,8 @@ const CHAINS = {
   hunt:  { name: 'Deep Contact', first: 1800, wait: 2700 },
   lift:  { name: 'Space Elevator', first: 1800, wait: 2700 },
   names: { name: 'Roll of Honour', first: 1800, wait: 2700 },
-  haul:  { name: 'Long Haul', first: 3600, wait: 86400, loop: true }
+  haul:  { name: 'Long Haul', first: 3600, wait: 86400, loop: true },
+  prove: { name: 'Proving Ground', first: 1800, wait: 2700 }
 };
 /* chain: its key (none: 'wreck'); heli: the types that may fly it; need: { rating, <dept key>: level, <module key>:
    level, <chain key>: legs done }; look: [slot, id] or a list of them; team: how many of the need's department go
@@ -73,7 +74,14 @@ const SAGA = [
   { chain: 'names', name: 'The Bell',   text: 'The bell of the first rig lies where she went down. Raise it.', heli: ['heavy'],           min: 100, fuel: 220, chance: 0.82, money: 40000, need: { eng: 3 } },
   { chain: 'names', name: 'Last Watch', text: 'Bring them out to see it hung.',                                 heli: ['medium', 'heavy'], min: 80,  fuel: 160, chance: 0.9,  money: 30000, need: { avi: 3 }, gives: 'the memorial' },
   // Long Haul (a full command platform): the long way round, again and again — everything a little cheaper and quicker
-  { chain: 'haul', name: 'Long Haul', text: 'A standing order to the far depot: the long way round, through weather.', heli: ['medium', 'heavy'], min: 240, fuel: 520, chance: 0.6, money: 0, need: { command: 3 }, gives: 'costs and times −2 %' }
+  { chain: 'haul', name: 'Long Haul', text: 'A standing order to the far depot: the long way round, through weather.', heli: ['medium', 'heavy'], min: 240, fuel: 520, chance: 0.6, money: 0, need: { command: 3 }, gives: 'costs and times −2 %' },
+  // Proving Ground (a full command platform; the user, 2026-12-04): every department sits its trial, one a leg — and the base may train its own
+  { chain: 'prove', name: 'Deep Draw',      text: 'A well two miles down that nobody could finish. Finish it.',                      heli: ['medium', 'heavy'],          min: 90,  fuel: 180, chance: 0.82, money: 60000,  need: { command: 3, rating: 1000, ext: 4 } },
+  { chain: 'prove', name: 'Blind Approach', text: 'A deck you cannot see, in weather nobody flies in. Put her down on it.',          heli: ['light', 'medium'],          min: 70,  fuel: 150, chance: 0.7,   money: 70000,  need: { avi: 4 } },
+  { chain: 'prove', name: 'Field Repair',   text: 'A platform is working loose in the swell. Hold her together until the tugs come.', heli: ['heavy'],                    min: 120, fuel: 260, chance: 0.8,   money: 80000,  need: { eng: 4 }, team: 3, ground: true },
+  { chain: 'prove', name: 'Cold Read',      text: 'Three words of a signal and half a bearing. Tell us where they are.',             heli: ['light', 'medium'],          min: 80,  fuel: 160, chance: 0.84, money: 70000,  need: { int: 4 } },
+  { chain: 'prove', name: 'All Hands',      text: 'A crew boat has gone over in the dark. Everybody who can carry a stretcher.',     heli: ['medium', 'heavy'],          min: 100, fuel: 220, chance: 0.85, money: 60000,  need: { med: 3 }, team: 2 },
+  { chain: 'prove', name: 'Live Fire',      text: 'The last trial is no drill: their boats are in the lane. Clear it.',              heli: ['attack', 'light', 'heavy'], min: 110, fuel: 240, chance: 0.74, money: 120000, need: { sec: 4 }, gives: 'the training ground' }
 ];
 for (const k in CHAINS) CHAINS[k].legs = [];
 SAGA.forEach((L, i) => { if (!L.chain) L.chain = 'wreck'; CHAINS[L.chain].legs.push(i); });

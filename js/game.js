@@ -13,7 +13,7 @@ const AWAY_MIN = 600, AWAY_SAY = 4;   // s away worth a summary (UI.welcome); a 
 const STALL = 1500, EV_SAVE = 2;   // ms between two frames before the gap counts as time away (a frame itself simulates 0.25 s at most: a window throttled to a frame every few seconds must not lose the rest); s between saves that events ask for
 const REPAINT_AT_ONCE = 2;   // platforms built again in one frame when the colour scheme changes
 const SAVE_EVERY = 15, PROP_KEY = 'mb.prop.';
-const CMDS = ['build', 'upgrade', 'demolish', 'rotate', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'moveHeli', 'setLook', 'buyLook', 'setRaids', 'raidWave', 'raidAlert', 'dismiss'];
+const CMDS = ['build', 'upgrade', 'demolish', 'rotate', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'moveHeli', 'setLook', 'buyLook', 'setRaids', 'raidWave', 'raidAlert', 'dismiss', 'setTrain'];
 const GAME = {
   S: null, on: false, saveT: SAVE_EVERY, away: null, recovered: false, events: [], evN: 0,
   store: null,

@@ -335,3 +335,15 @@ test('a helipad or a hangar at its last level with every bay taken offers no hel
   expect(await rows('helipad', 3, 3)).toEqual([0, 3, '3 / 3']); expect(await rows('hangar', 3, 6)).toEqual([0, 6, '6 / 6']);
   expect((await rows('helipad', 3, 2))[0]).toBe(4); expect((await rows('helipad', 2, 2))[0], 'full, but a level to go: the rows say so').toBe(4); expect((await rows('hangar', 3, 5))[0]).toBe(4);
 });
+
+test('the training ground\'s card: a department and an order, each stepped by its button; who is on a course and the seats free; CREW says who is on one', async ({ wp }) => {
+  await wp.boot({ we: false }); const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.staff = []; for (let g = 1; g <= 3; g++) SIM.enlist(S, 0, g); S.cells.push({ i: 1, j: 0, key: 'academy', lvl: 2, job: null }); GAME.sync(); UI.open({ type: 'platform', i: 1, j: 0 }); });
+  let t = await txt(); expect(t).toContain('TRAINING NOBODY BALANCED'); expect(t).toContain('trains 3 at a time'); expect((t.match(/Free seat/g) || []).length).toBe(2); expect(t).toContain('pick a department');
+  await wp.page.click('#card [data-act="trdept"]'); expect(await wp.run(() => SIM.academy(GAME.S).tr)).toEqual({ d: 0, doc: 'even', n: 0 }); expect(await txt()).toContain('TRAINING EXTRACTION BALANCED');
+  await wp.page.click('#card [data-act="trdoc"]'); expect(await wp.run(() => SIM.academy(GAME.S).tr.doc)).toBe('top'); expect(await txt()).toContain('BEST FIRST');
+  await wp.sim(6); await wp.run(() => UI.draw()); t = await txt(); expect(t).toMatch(/EXT · Specialist → Chief/); expect(t).toMatch(/EXT · Operator → Specialist/); expect(t).not.toContain('Free seat');
+  for (let k = 0; k < 6; k++) await wp.page.click('#card [data-act="trdept"]'); expect(await wp.run(() => SIM.academy(GAME.S).tr.d), 'round the departments and back to nobody').toBe(null);
+  await wp.page.click('#crewBtn'); const id = await wp.run(() => GAME.S.staff.find(p => p.tr).id); await wp.page.click(`#card .row.man[data-id="${id}"]`);
+  expect(await txt()).toContain('on a course'); expect(await wp.run(() => [document.querySelector('#card .who .mini').disabled, !!document.querySelector('#card .dot.training')])).toEqual([true, true]);
+});

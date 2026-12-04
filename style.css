@@ -94,7 +94,7 @@ body.hud-radio #hud > :not(#radio):not(#ask), body.hud-none #hud > :not(#ask) { 
 #card .row.man .cost { grid-row: 1; letter-spacing: .04em; white-space: nowrap; }
 #card .row.man .gr { color: rgb(var(--ui)); letter-spacing: -.1em; margin-right: .5em; }
 #card .dot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-left: .5em; background: #7dffa0; }
-#card .dot.contract { background: #ffc24a; } #card .dot.medbay { background: #ff6a55; }
+#card .dot.contract { background: #ffc24a; } #card .dot.medbay { background: #ff6a55; } #card .dot.training { background: #6ab8ff; }
 #card .who { display: flex; align-items: flex-start; gap: .8em; padding: .35em .8em 0; font-size: .88em; line-height: 1.3; min-height: 2.6em; box-sizing: content-box; color: rgba(207,214,220,.7); } #card .who .more { flex: 1; }
 #card .who .mini { flex: none; font: inherit; padding: .15em .7em; letter-spacing: .08em; color: #ff8a70; background: none; border: 1px solid rgba(255,138,112,.5); border-radius: 3px; cursor: pointer; } #card .who .mini[disabled] { opacity: .4; cursor: default; }   /* two lines kept, whoever is picked */
 #card .legend { padding: .4em .8em .5em; font-size: .85em; opacity: .7; } #card .legend .dot { margin: 0 .35em 0 .8em; } #card .legend .dot:first-child { margin-left: 0; }

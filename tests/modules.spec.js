@@ -10,7 +10,7 @@ test('every module builds at its three levels with a sane model', async ({ wp })
       wide: Math.max(box.max.x, -box.min.x, -box.min.z), parts: P.group.children.filter(c => c.userData.part).length, lights: P.navMats.length };
     disposePlatform(P); return r;
   })));
-  expect(rows.length).toBe(57);
+  expect(rows.length).toBe(60);
   for (const r of rows) {
     const id = `${r.k} L${r.l}`;
     expect(r.nan, id).toBe(false);
@@ -54,7 +54,7 @@ test('a base of every module runs and renders; rebuilding it leaks nothing', asy
   await wp.sim(10);
   const a = await wp.run(() => { __t.render(); return { n: PLATFORMS.length, bridges: BRIDGES.length, nav: NAV_MATS.length, geo: renderer.info.memory.geometries, calls: renderer.info.render.drawCalls,
     flares: PLATFORMS.reduce((s, p) => s + p.flares.length, 0), pads: PLATFORMS.reduce((s, p) => s + p.pads.length, 0), viewH: ENV.viewH }; });
-  expect(a.n).toBe(19);
+  expect(a.n).toBe(20);
   expect(a.bridges).toBeGreaterThan(8);
   expect(a.flares).toBeGreaterThanOrEqual(3);
   expect(a.pads).toBeGreaterThanOrEqual(4);

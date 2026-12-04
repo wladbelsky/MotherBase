@@ -4,7 +4,7 @@
    most, the older ones dimmer. It stays when the rest of the interface fades away. English only. Looks only: it
    reads the state and writes nothing. Events from the time away are not read out (stage 7 sums them up). */
 /* what the radio adds when a chain's last leg is flown */
-const SAGA_SAID = { rush: 'The well is ours: its oil comes in from now on.', drift: 'She is moored alongside: room for one more platform.', flag: 'The prize boat joins the patrol, under her old flag.', hunt: 'She needs a pen: one can be built now.', lift: 'The elevator can be built now.', names: 'The memorial can be raised now.' };
+const SAGA_SAID = { rush: 'The well is ours: its oil comes in from now on.', drift: 'She is moored alongside: room for one more platform.', flag: 'The prize boat joins the patrol, under her old flag.', hunt: 'She needs a pen: one can be built now.', lift: 'The elevator can be built now.', prove: 'Every department has stood its trial: a training ground can be built now.', names: 'The memorial can be raised now.' };
 const RADIO = {
   on: false, el: null, cur: 0, q: [], lines: [], gap: 0, html: '', HOLD: 9, GAP: 1.4, MAX: 3,
   init() {

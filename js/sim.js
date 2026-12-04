@@ -75,6 +75,9 @@ const DEFS = {
   elevator: { name: 'Space elevator', secret: true, max: 1, money: [200000, 1300000, 7000000], mat: [3000, 6000, 10000], time: [36000, 172800, 864000], mat_up: [12, 30, 70], need: [{ command: 3, lift: 5 }, null, null] },
   /* the submarine's pen (the chain Deep Contact brings her in): one only, a pier — she lies at its sea side, goes under
      when a raid comes and fires from there (js/raid.js) */
+  /* the training ground (the chain Proving Ground opens it; the user, 2026-12-04): one only. `seats`: how many of the department picked on
+     its card are on a course at a time — each course ends in a grade (js/staff.js: TRAIN, SIM.trainBeat) */
+  academy:  { name: 'Training ground', secret: true, max: 1, money: [180000, 1100000, 6000000], mat: [2500, 5000, 9000], time: [28800, 151200, 777600], seats: [1, 2, 3], need: [{ command: 3, prove: 6 }, null, null] },
   subpen:   { name: 'Submarine pen', secret: true, max: 1, pier: true, money: [120000, 800000, 4200000], mat: [2000, 4500, 8000], time: [21600, 129600, 604800], guard: [4, 7, 11], sub: [1, 1, 1], need: [{ command: 2, hunt: 4 }, null, null] },
   /* the Iron Frame's bay: one only; it keeps its +z side to the sea as a dock does (the machine stands there). `frame`:
      what the machine adds to the base's defence once it has been brought home (js/glory.js) */
@@ -339,7 +342,8 @@ const SIM = {
       && (S.v < 2 || (Array.isArray(S.helis) && Array.isArray(S.board) && !!S.ops && !!S.people && PRIOS.includes(S.ops.prio)   // prio is written into the FLIGHTS card: a save from outside must not bring markup in it
         && S.helis.every(h => h && HELI[h.type] && HELI_STATES.includes(h.st) && Number.isFinite(h.t) && ((h.st !== 'out' && h.st !== 'unload') || (!!h.c && !!CONTRACTS[h.c.kind] && !!h.c.reward)))   // what every frame reads
         && S.board.every(c => c && CONTRACTS[c.kind] && !!c.reward && (c.kind !== 'special' || !!SAGA[c.leg]))))
-      && (S.v < 3 || (Array.isArray(S.staff) && !!S.hr && S.staff.every(p => DEPTS[p.d] && p.g >= 1 && p.g <= 5)))
+      && (S.v < 3 || (Array.isArray(S.staff) && !!S.hr && S.staff.every(p => DEPTS[p.d] && p.g >= 1 && p.g <= 5 && (p.tr === undefined || Number.isFinite(p.tr)))))
+      && S.cells.every(c => c.tr === undefined || (!!c.tr && typeof c.tr === 'object' && (c.tr.d === null || !!DEPTS[c.tr.d]) && TRAIN_DOCS.includes(c.tr.doc)))   // the training ground's order: written into its card
       && (S.v < 4 || (!!S.auto && PILOTS.includes(S.auto.mode) && !!DOCTRINES[S.auto.doc]))
       && (S.v < 5 || (!!S.raid && RAID_MODES.includes(S.raid.mode) && Array.isArray(S.raid.log)))
       && (S.v < 6 || (!!S.look && Array.isArray(S.look.got) && LOOK_SLOTS.every(k => typeof S.look[k] === 'string')))

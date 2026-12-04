@@ -509,6 +509,62 @@ MODULES.subpen = { name: 'Submarine pen', build(g, d, lvl) {
     lampPost(d, -18.6, Y, -2.8, 4.6); lampPost(d, 3.8, Y, 3.4, 4.6); lampPost(d, 18.6, Y, -18.6, 4.6);
   });
 } };
+/* The training ground (the chain Proving Ground opens it; the user, 2026-12-04). The levels differ plainly (the user: too alike at first):
+   1 — a one-storey schoolhouse, a low drill tower with its climbing wall, an obstacle course;
+   2 — a school of three floors, the tower twice as high with a wall blackened by fires and a fire pan at its foot, a range behind the
+       course, a helicopter's hull on a frame to practise getting out of;
+   3 — a floor more and a watch cab on the school's roof, flags before it, the tower higher still, a hoist portal over the hull, a pool
+       to practise ditching in, moving targets and a range hut, a simulator hall with its dome.
+   A quadrant each: the walkways stay clear. */
+MODULES.academy = { name: 'Training ground', build(g, d, lvl) {
+  const L1 = lvl === 1, fl = L1 ? 1 : 1 + lvl, sw = L1 ? 10 : 15, sd = L1 ? 8 : 12, sx = L1 ? -12 : -11, sz = L1 ? -12 : -11, bh = fl * 3.4, zf = sz + sd / 2;
+  const th = L1 ? 9 : 13 + lvl * 4, tx = 11, tz = -11, nf = Math.floor(th / 4.25), fx = 11, fz = 8.6;
+  stg(() => { const r = block(d, sx, Y, sz, sw, bh, sd, fl); if (!L1) roofPlant(d, sx + 4.5, r, sz + 4); flood(sx, Y + Math.min(bh, 6) - 0.8, zf + 0.3);
+    box(d, 5, 0.12, 2.2, PAL.steel, sx, Y + 3.1, zf + 1.2); for (const x of [sx - 2.2, sx + 2.2]) strut(d, [x, Y, zf + 2.1], [x, Y + 3.05, zf + 2.1], 0.09, PAL.steel);   // the school, a porch over its door
+    if (lvl >= 3) { tower(d, -15.5, r, -14, 3.2, 3.6); for (let k = 0; k < 3; k++) { const x = -17.4 + k * 1.3; strut(d, [x, Y, -3.3], [x, Y + 7, -3.3], 0.06, PAL.white); box(d, 1.1, 0.7, 0.05, [PAL.orange, PAL.white, PAL.teal][k], x + 0.6, Y + 6.5, -3.3); } } });   // a watch cab on the roof, flags before the door
+  stg(() => {                                                // the drill tower
+    for (const [ax, az] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) strut(d, [tx + ax * 3, Y, tz + az * 3], [tx + ax * 3, Y + th, tz + az * 3], 0.22, PAL.steel);
+    for (let k = 1; k <= nf; k++) { const y = Y + k * th / nf; box(d, 6.7, 0.22, 6.7, k === nf ? PAL.steel : PAL.dark, tx, y, tz); if (k < nf) railing(d, rect(tx, tz, 6.5, 6.5), y + 0.11, PAL.yellow); }
+    for (let k = 0; k < nf; k++) { const y0 = Y + k * th / nf, y1 = Y + (k + 1) * th / nf; strut(d, [tx - 3, y0, tz + (k % 2 ? 3 : -3)], [tx - 3, y1, tz + (k % 2 ? -3 : 3)], 0.09, PAL.steel); }   // braces up its west face
+    box(d, 0.25, th, 6.4, PAL.orange, tx + 3.1, Y + th / 2, tz);                                             // the wall they climb
+    for (let k = 0; k < th / 1.6 - 1; k++) box(d, 0.3, 0.16, 0.3, PAL.dark, tx + 3.3, Y + 1.2 + k * 1.6, tz - 2 + (k * 1.7) % 4.4);
+    box(d, 0.3, 0.3, 3.4, PAL.steel, tx - 1.5, Y + th - 0.4, tz + 4.4); strut(d, [tx - 1.5, Y + th - 0.5, tz + 5.9], [tx - 1.5, Y + 0.1, tz + 5.9], 0.035, PAL.black);   // the rope down from the top
+    redLight(tx, Y + th + 0.5, tz);
+    if (!L1) { box(d, 6.4, th * 0.55, 0.25, PAL.dark, tx, Y + th * 0.275, tz - 3.1);                         // a wall blackened by the fires, the fire pan
+      cyl(d, 1.9, 2.1, 0.32, 16, PAL.dark, 5.2, Y + 0.16, -14.8); cyl(d, 1.6, 1.6, 0.06, 16, PAL.black, 5.2, Y + 0.34, -14.8); fireMonitor(d, 4.6, Y, -8.6, -1.2); }
+  }, true);
+  stg(() => {                                                // the course; from level 2 the range behind it
+    box(d, 3.4, 2.1, 0.3, PAL.olive, -15, Y + 1.05, 5.2);                                                      // a wall to get over
+    for (const x of [-11.6, -9.2]) for (const z of [3.6, 6.8]) strut(d, [x, Y, z], [x, Y + 0.7, z], 0.07, PAL.steel); box(d, 2.8, 0.08, 3.6, PAL.sand, -10.4, Y + 0.72, 5.2);   // a net to crawl under
+    for (const x of [-7.4, -4.2]) strut(d, [x, Y, 5.2], [x, Y + 1.0, 5.2], 0.09, PAL.steel); box(d, 3.6, 0.22, 0.28, PAL.sand, -5.8, Y + 1.05, 5.2);                           // a beam to walk
+    if (L1) return;
+    box(d, 11, 3.2, 0.5, PAL.steel, -10, Y + 1.6, 18.3);
+    for (let k = 0; k < 5; k++) { const x = -14 + k * 2; strut(d, [x, Y, 17.5], [x, Y + 0.9, 17.5], 0.05, PAL.dark); box(d, 0.9, 1.3, 0.08, PAL.white, x, Y + 1.5, 17.5); box(d, 0.42, 0.42, 0.1, PAL.red, x, Y + 1.55, 17.47); }
+    deckLine(d, -15.5, 10, -4.5, 10, 0.25, PAL.yellow, Y + 0.03);                                             // the firing line
+    drums(d, -4.4, Y, 14, 4, PAL.blue);
+    if (lvl >= 3) { box(d, 10.5, 0.16, 0.3, PAL.dark, -10, Y + 0.08, 14.6); for (const x of [-13.2, -8.6, -6.1]) { box(d, 0.5, 0.3, 0.5, PAL.steel, x, Y + 0.3, 14.6); box(d, 0.8, 1.2, 0.08, PAL.orange, x, Y + 1.05, 14.6); }   // targets that run on a rail
+      box(d, 2.6, 2.4, 2.2, PAL.white, -17.6, Y + 1.2, 12); box(d, 2.0, 0.8, 0.1, WIN_LIT, -17.6, Y + 1.6, 13.13); box(d, 3.0, 0.16, 2.6, PAL.steel, -17.6, Y + 2.48, 12); }   // the range hut
+  });
+  if (lvl >= 2) stg(() => {                                  // a hull to get out of: no rotor, no gear — it never flew
+    deckRing(d, fx, fz, 4.6, 4.95, PAL.yellow, Y + 0.03);
+    for (const ax of [-2.4, 2.4]) for (const az of [-1.0, 1.0]) strut(d, [fx + ax, Y, fz + az], [fx + ax, Y + 1.5, fz + az], 0.14, PAL.steel);
+    box(d, 6.4, 0.18, 2.8, PAL.steel, fx, Y + 1.5, fz); box(d, 7.4, 2.3, 2.5, PAL.orange, fx, Y + 2.75, fz); box(d, 1.5, 1.1, 2.56, WIN_DARK(), fx + 2.6, Y + 3.1, fz); box(d, 1.7, 1.6, 2.6, PAL.dark, fx - 0.6, Y + 2.6, fz);
+    box(d, 4.2, 0.8, 0.8, PAL.orange, fx - 5.7, Y + 3.3, fz); box(d, 0.9, 1.9, 0.22, PAL.orange, fx - 7.4, Y + 4.2, fz);
+  }, true);
+  if (lvl >= 3) stg(() => {                                  // a hoist over the hull: the winch drill
+    for (const az of [-3.6, 3.6]) strut(d, [fx + 1, Y, fz + az], [fx + 1, Y + 8.5, fz + az], 0.2, PAL.yellow); box(d, 0.5, 0.5, 8, PAL.yellow, fx + 1, Y + 8.6, fz);
+    box(d, 0.9, 0.6, 0.9, PAL.dark, fx + 1, Y + 8.1, fz); strut(d, [fx + 1, Y + 7.8, fz], [fx + 1, Y + 4, fz], 0.04, PAL.black);
+  }, true);
+  if (lvl >= 3) stg(() => { shed(d, 9.6, Y, 16.6, 11, 5, 5.2, PAL.sand); radome(d, 16.2, Y + 0.1, 14.2, 1.7); });   // the simulators
+  if (lvl >= 3) stg(() => {                                  // the pool to ditch in, a hull's cabin on a davit over it
+    box(d, 5.6, 1.5, 4.0, PAL.steel, 15.6, Y + 0.75, -4.9); box(d, 5.0, 0.1, 3.4, PAL.teal, 15.6, Y + 1.52, -4.9);
+    strut(d, [18.9, Y, -4.9], [18.9, Y + 5, -4.9], 0.16, PAL.yellow); box(d, 3.6, 0.3, 0.3, PAL.yellow, 17.3, Y + 5, -4.9); strut(d, [15.8, Y + 4.9, -4.9], [15.8, Y + 3.6, -4.9], 0.04, PAL.black); box(d, 2.0, 1.4, 1.7, PAL.orange, 15.8, Y + 2.9, -4.9);
+  });
+  stg(() => {
+    windsock(d, 3.2, Y, 17.6); lampPost(d, 17.5, Y, -17.5, 4.6); lampPost(d, -17.5, Y, 17.5, 4.6); lampPost(d, 3.6, Y, 3.6, 5);
+    if (!L1) { forklift(d, 4.2, Y, -3.8, 0.5); pipeStack(d, -3.6, Y, -17.6, 3, 3); lampPost(d, 17.5, Y, 17.5, 4.6); lampPost(d, -3.6, Y, -3.4, 5); }
+  });
+} };
 const MODULE_KEYS = Object.keys(MODULES);
 /* a covered bridge between two blocks at height y, from (x0, z0) to (x1, z1): straight, or a dog-leg (x first) */
 function skyBridge(p, x0, z0, x1, z1, y) {

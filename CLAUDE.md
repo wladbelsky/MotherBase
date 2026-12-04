@@ -347,6 +347,7 @@ scaffolding, welding.
 | Drone station (from Command 3) | the same, with drones up over it |
 | Memorial (was the Lighthouse; key `beacon`) | one only: the base's rating, and morale — every department's bonus 10 / 20 / 30 % larger. Late and kept secret until then: Command 3, 16 platforms, the chain Roll of Honour flown |
 | Space elevator | one only (the chain Space Elevator opens it): materials a minute all the time, 12 / 30 / 70 — no ship to wait for |
+| Training ground | one only (the chain Proving Ground opens it): 1 / 2 / 3 people of the department picked on its card are on a course at a time, each course a grade |
 | Submarine pen | one only, a pier (the chain Deep Contact brings her in): defence 4 / 7 / 11; she goes under in a raid and fires from there |
 | Dock | the supply ship: it calls every 15 min with the dock's materials and takes oil away at a premium |
 
@@ -744,6 +745,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   | `hunt` Deep Contact | Sound Line, Datum, Hold Down, Surfaced | rating 600, Int 3–4, Sec 3–4 | the module `subpen` can be built |
   | `lift` Space Elevator | Falling Star, Loose Thread, Shepherd, Needle's Eye, Counterweight | rating 300 / 600 / 900, then Avi 4, Eng 4 | the module `elevator` can be built. A nod to a series of air-combat games in tone only (the drones round the tower, the flight down the shaft): **no name, craft or place of it** |
   | `names` Roll of Honour | Old Hands, The Bell, Last Watch | rating 700, Med 2, Eng 3, Avi 3 | the memorial can be built |
+  | `prove` Proving Ground | Deep Draw, Blind Approach, Field Repair (a team of 3 ENG on the ground), Cold Read, All Hands, Live Fire — a leg a department | Command 3, rating 1000; Ext 4, Avi 4, Eng 4, Int 4, Med 3, Sec 4 | the module `academy` can be built |
   | `haul` Long Haul (`loop`) | one leg that comes round again | Command 3; once flown, again in `wait` 24 h of game time | long (240 min) and hard (60 %): each one flown takes `EASE.step` 2 % off costs and times, down to `EASE.min` 0.6 (`SIM.ease`, applied in `SIM.prog` — the one place those are scaled) |
   A module opened by a chain names it in its `need` (`{ lift: 5 }`; `missing` → `{ what: 'chain', id, need }`). The
   rating counts a side chain's leg for `RATING.side` 30 (the first chain's 80). The dispatcher counts a special
@@ -756,6 +758,19 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   a red warning triangle before its name and a reddish glow (`.hot`, `.warn` in style.css).
 - **Contracts do expire** (asked 2026-12-03): a board contract lives `BOARD_LIFE` 10–25 min of game time
   (`fillBoard` drops it and offers another); only special contracts wait for ever.
+- **The training ground** (`academy`; the user, 2026-12-04; `js/staff.js`): its cell carries the order `tr { d, doc, n }` — the
+  department on its courses (`null`: nobody new), the order they are taken in (`TRAIN_DOCS`: `top` the highest grades first, `low`
+  the lowest, `even` one and the other in turn by `n`, the courses begun), set by `SIM.setTrain(S, d, doc)` (in `CMDS`; `undefined`
+  keeps a half). A person on a course carries `tr`, the seconds left: `TRAIN` 1 h / 3 h / 8 h / 20 h by the grade held, × the
+  difficulty (`trainTime`). `trainBeat` (from `staffBeat`) counts them down, gives the grade (`promote`: the event `promoted`) and
+  fills the free seats (`DEFS.academy.seats`) from `trainPool` — fit, on the base, not a Master. On a course: status `training`,
+  not flown as crew, not taken along, not dismissed; still counted in the department's level. The order changed: those on a course
+  finish it. The ground knocked out: the courses wait; dismantled: they are gone. **No field of its own in the state and no
+  migration** (`cell.tr` and `p.tr` are optional; `valid` checks both), `SIM_V` stays 8. It runs on the beat, so time away teaches
+  within the cap on time away (the user's "a cap like the resources'" was read so — **to be confirmed**). The card (`trainHtml`):
+  TRAINING with a button for the department (nobody → each in turn) and one for the order, a row a person on a course, the free
+  seats. The XO never builds it (no doctrine names it). The model: a school, a drill tower with a wall to climb and a fire pan, a
+  course with a range; from level 2 a helicopter's hull on a frame; at 3 a simulator hall.
 - **The space elevator** (`MODULES.elevator`): the anchor in one quadrant (drum, collar, four buttresses off the
   drum's rim so the walkways stay clear), the tether — a ribbon 1500 m up, part of the static model, lit at
   intervals — and two dynamic nodes `climber` (`P.climbers`; `updatePlatform` runs them: `CLIMB` — loaded at the
@@ -1082,7 +1097,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=99`.
+  (WE's CEF caches aggressively). Current: `v=101`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

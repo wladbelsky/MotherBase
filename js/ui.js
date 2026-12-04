@@ -10,7 +10,7 @@ const GIVES = {
   oil: v => `+${v} oil / min`, refine: v => `refines ${v} oil / min`, cap: v => `stores ${fmt(v.oil)} oil · ${fmt(v.fuel)} fuel · ${fmt(v.mat)} materials`,
   limit: v => `up to ${v} platforms`, bays: v => `bases ${v} ${v === 1 ? 'helicopter' : 'helicopters'}`, staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
   discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
-  guard: v => `defence ${v}`, guard0: v => `defence ${v}: a gun and a patrol boat`, boats: v => `${v} patrol ${v === 1 ? 'boat' : 'boats'} out`, drones: v => `${v} drones up`, frame: v => `the Iron Frame: defence +${v}`, glory: v => `+${v} base rating`, mat_in: v => `+${v} materials / min by ship`, hold: v => `sells up to ${fmt(v)} oil to the ship at +${Math.round((SHIP_PREMIUM - 1) * 100)} %`
+  guard: v => `defence ${v}`, guard0: v => `defence ${v}: a gun and a patrol boat`, boats: v => `${v} patrol ${v === 1 ? 'boat' : 'boats'} out`, drones: v => `${v} drones up`, frame: v => `the Iron Frame: defence +${v}`, glory: v => `+${v} base rating`, mat_in: v => `+${v} materials / min by ship`, seats: v => `trains ${v} at a time, a grade a course`, hold: v => `sells up to ${fmt(v)} oil to the ship at +${Math.round((SHIP_PREMIUM - 1) * 100)} %`
 };
 const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one may stand', busy: 'Work in progress', max: 'Top level', down: 'Out of action', alert: 'Standing by for the raid', empty: '', unknown: '' };
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
@@ -127,6 +127,16 @@ function raidHtml(S) {
 }
 const HELI_ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'being made ready', repair: 'under repair', move: 'moving here' };
 const HELI_NOTE = { light: 'fast, light loads, crew pickups', medium: 'the all-rounder', heavy: 'big loads, thirsty', attack: 'escorts; defends the base in a raid' };
+/* the training ground's part of its card (the user, 2026-12-04): the department on its courses and the order they are taken in — a button
+   each, a click steps it —, who is on a course and for how long yet, the seats still free */
+const TRAIN_DOC = { top: ['BEST FIRST', 'The highest grades go first: a Master the soonest.'], low: ['JUNIORS FIRST', 'The lowest grades go first: the shortest courses.'], even: ['BALANCED', 'One of the highest grades, then one of the lowest, in turn.'] };
+function trainHtml(S, cell) {
+  const T = cell.tr || { d: null, doc: 'even' }, seats = DEFS.academy.seats[cell.lvl - 1], on = S.staff.filter(p => p.tr);
+  let h = `<div class="sub">TRAINING<button class="mini${T.d !== null ? ' on' : ''}" data-act="trdept">${T.d === null ? 'NOBODY' : DEPTS[T.d].name.toUpperCase()}</button><button class="mini" data-act="trdoc">${TRAIN_DOC[T.doc][0]}</button></div><div class="list">`;
+  for (const p of on) h += `<div class="row heli"><b>${SIM.person(p).name}</b><span class="what">${DEPTS[p.d].key.toUpperCase()} · ${GRADES[p.g - 1]} → ${GRADES[p.g]}${p.w ? ' · in the medbay' : ''}</span><span class="cost">${cell.down || p.w ? 'waits' : fmtTime(p.tr)}</span></div>`;
+  for (let k = on.length; k < seats; k++) h += `<div class="row heli"><b>Free seat</b><span class="what">${T.d === null ? 'pick a department' : SIM.trainPool(S, T.d).length ? 'the next course starts shortly' : 'nobody of ' + DEPTS[T.d].name + ' is left to train'}</span><span class="cost"></span></div>`;
+  return h + `</div><div class="note">${TRAIN_DOC[T.doc][1]} A course ends in a grade (${TRAIN.map(t => fmtTime(SIM.trainTime(S, TRAIN.indexOf(t) + 1))).join(' · ')}); those on one fly no contracts.</div>`;
+}
 /* a platform's helicopters on its card: who is based there, and what can be bought for a free bay */
 function fleetHtml(S, cell, sure, moving) {
   const nb = SIM.bays(cell); if (!nb) return '';
@@ -416,6 +426,7 @@ const UI = {
           (r.why === 'need' ? `<div class="note">${needText(r.miss)}</div>` : '');
       } else h += '<div class="note">Top level</div>';
       h += fleetHtml(S, cell, c.sure, c.moving);
+      if (cell.key === 'academy' && cell.lvl > 0) h += trainHtml(S, cell);
       if (d.pier && !cell.job) { const r = SIM.canRotate(S, c.i, c.j);   // the pier's side is the player's to choose
         h += `<div class="sub">PIER TO THE ${['SOUTH', 'EAST', 'NORTH', 'WEST'][cell.r || 0]}<button class="mini" data-act="turn"${r.ok ? '' : ' disabled'}>TURN ↻</button></div>` + (r.ok ? '' : '<div class="note">No other side is free.</div>'); }
       if (!d.unique && !cell.job) { const r = SIM.canDemolish(S, c.i, c.j);   // taking a platform down: asked once more
@@ -480,7 +491,7 @@ const UI = {
         h += `<div class="note">★ ${L.name} — ${m.length ? 'asks for ' + m.map(q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : q.what === 'module' ? `the ${DEFS[q.key].name}` : q.what === 'chain' ? `${CHAINS[q.id].name}` : `${DEPTS[q.d].name} at level ${q.need}`).join(', ') : S.t < st.at ? 'word is expected in ' + fmtTime(st.at - S.t) : 'on its way'}</div>`;
       }
     } else if (c.type === 'crew') {
-      const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay' };
+      const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay', training: 'on a course' };
       h = head('PERSONNEL', `${P.n} / ${SIM.staffCap(S)}` + (P.reserve ? ` · ${P.reserve} waiting ashore` : '')) + '<div class="list">';
       DEPTS.forEach((d, i) => {
         const n = S.staff.filter(p => p.d === i).length, l = SIM.deptLevel(S, i), pts = SIM.deptPts(S, i), b = d.k * Math.max(0, l - 1) * 100;
@@ -558,6 +569,8 @@ const UI = {
     else if (d.act === 'savefile') SAVEIO.download(); else if (d.act === 'loadfile') SAVEIO.pick(); else if (d.act === 'savecopy') SAVEIO.copy(); else if (d.act === 'loadpaste') SAVEIO.paste(); else if (d.act === 'saveqr') SAVEIO.qr(); else if (d.act === 'loadqr') SAVEIO.pickImage();
     else if (d.act === 'install') { const a = APP.ask; if (a) { APP.ask = null; a.prompt(); if (a.userChoice) a.userChoice.then(() => this.draw(), () => {}); } }
     else if (d.act === 'turn') { GAME.cmd('rotate', c.i, c.j); this.draw(); }
+    else if (d.act === 'trdept') { const T = SIM.academy(GAME.S).tr || { d: null }; GAME.cmd('setTrain', T.d === null ? 0 : T.d + 1 < DEPTS.length ? T.d + 1 : null, undefined); this.draw(); }   // nobody → each department in turn → nobody
+    else if (d.act === 'trdoc') { const T = SIM.academy(GAME.S).tr || { doc: 'even' }; GAME.cmd('setTrain', undefined, TRAIN_DOCS[(TRAIN_DOCS.indexOf(T.doc) + 1) % TRAIN_DOCS.length]); this.draw(); }
     else if (d.act === 'keepstock') { const res = c.type === 'market' ? 'mat' : c.res, now = res === 'mat' ? SIM.matKeep(GAME.S) : GAME.S.sell[res], steps = res === 'mat' ? MAT_STEPS : SELL_STEPS;
       const p = this.sellPend[res], cur = p ? p.v : now, k = steps.findIndex(v => v > cur + 1e-9), v = steps[k < 0 ? 0 : k];   // stepped here, put to the game SELL_WAIT s after the last click (UI.update)
       if (Math.abs(v - now) < 1e-9) delete this.sellPend[res]; else this.sellPend[res] = { v, t: SELL_WAIT, game: GAME.S.created }; this.draw(); }

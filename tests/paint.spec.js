@@ -16,7 +16,11 @@ test('a colour scheme: the platforms are built again in its colours, the same pl
   expect(a.missing, 'every vertex-colour mesh says what is paint').toBe(0); expect(a.share).toBeGreaterThan(0.1); expect(a.share).toBeLessThan(0.9);
   expect(a.cols).toContain(0xd2a021); expect(a.cols).toContain(0xd6d9d2);
   expect(await wp.run(() => GAME.cmd('setLook', 'base', 'coral').why)).toBe('locked');
-  expect(await wp.run(() => GAME.cmd('setLook', 'base', 'slate').ok)).toBe(true);
+  // a repaint is spread over frames (two platforms at once), and casts no ray for the lamps' pools again: what they light is kept by model
+  const rp = await wp.run(() => { const pools = POOLS.size, real = _lray.intersectObjects; let rays = 0; _lray.intersectObjects = function () { rays++; return real.apply(this, arguments); };
+    const ok = GAME.cmd('setLook', 'base', 'slate').ok, stale = [PLATFORMS.filter(P => P.stale).length]; for (let k = 0; k < 4 && PLATFORMS.some(P => P.stale); k++) { __t.sim(0.05); stale.push(PLATFORMS.filter(P => P.stale).length); }
+    _lray.intersectObjects = real; return { ok, stale, rays, pools, after: POOLS.size, n: PLATFORMS.length, lit: PLATFORMS.filter(P => P.group.getObjectByName('pools')).length }; });
+  expect(rp.ok).toBe(true); expect(rp.n).toBe(3); expect(rp.stale, 'two at the click, the last the frame after').toEqual([1, 0]); expect(rp.rays, 'no ray cast').toBe(0); expect(rp.after).toBe(rp.pools); expect(rp.lit, 'the pools are there all the same').toBe(3);
   const b = await wp.run(() => { __t.sim(0.5); __t.render(); return null; }) || await wp.run(paintOf);
   expect(b.cols).toContain(0x5d6670); expect(b.cols).not.toContain(0xd2a021); expect(b.cols).toContain(0x6b88a0);
   expect(await wp.run(shape), 'the same platforms, vertex for vertex').toEqual(sh0);

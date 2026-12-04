@@ -53,7 +53,11 @@ function cargoDeck(p, x, w, dz) {
    (POOL_MAT: its opacity is the night, `updateEnvironment`). */
 const POOL_MAT = new THREE.MeshBasicMaterial({ map: TEX.soft, color: 0xffd9a0, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); POOL_MAT.userData.shared = true;
 const _lray = new THREE.Raycaster(), _ldn = new V3(0, -1, 0), _lo = new V3(), _lfn = new V3();
-function lampPools(g, lamps) {
+const POOLS = new Map();   // what lampPools found, by model (key, level, seed, stage): a scheme changes colours only, so a repaint casts no ray again
+function poolMesh(c) { if (!c.pos.length) return null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(c.pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(c.uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(c.col, 3));
+  const mesh = new THREE.Mesh(geo, POOL_MAT); mesh.name = 'pools'; mesh.renderOrder = 2; return mesh; }
+function lampPools(g, lamps, id) {
+  const hit = id && POOLS.get(id); if (hit) return { list: hit.list, mesh: poolMesh(hit) };
   g.updateMatrixWorld(true); const list = [], pools = [], pos = [], uv = [], col = [], solid = []; g.traverse(o => { if (o.isMesh && !o.isSprite && o.material && !o.material.transparent) solid.push(o); });   // meshes only: a sprite cannot be asked without a camera
   for (const [x, y, z] of lamps) { _lray.set(_lo.set(x, y - 0.25, z), _ldn); _lray.far = 16; let fy = null;
     for (const h of _lray.intersectObjects(solid, false)) { if (!h.face) continue; if (_lfn.copy(h.face.normal).transformDirection(h.object.matrixWorld).y > 0.5) { fy = h.point.y; break; } }
@@ -66,10 +70,9 @@ function lampPools(g, lamps) {
     if (Math.abs(fy - MAIN_Y) < 0.3 || Math.abs(fy - CELLAR_Y) < 0.3) { const H = DECK_HALF; if (Math.abs(x) <= H && Math.abs(z) <= H) { quad(Math.max(x - r, -H), Math.max(z - r, -H), Math.min(x + r, H), Math.min(z + r, H)); continue; } }
     const G = 5, on = []; for (let k = 0; k <= G; k++) for (let q = 0; q <= G; q++) { _lray.set(_lo.set(x - r + 2 * r * q / G, fy + 0.6, z - r + 2 * r * k / G), _ldn); _lray.far = 1.2; on.push(_lray.intersectObjects(solid, false).some(h => Math.abs(h.point.y - fy) < 0.25)); }
     for (let k = 0; k < G; k++) for (let q = 0; q < G; q++) if (on[k * (G + 1) + q] && on[k * (G + 1) + q + 1] && on[(k + 1) * (G + 1) + q] && on[(k + 1) * (G + 1) + q + 1]) quad(x - r + 2 * r * q / G, z - r + 2 * r * k / G, x - r + 2 * r * (q + 1) / G, z - r + 2 * r * (k + 1) / G); }
-  let mesh = null;
-  if (pos.length) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    mesh = new THREE.Mesh(geo, POOL_MAT); mesh.name = 'pools'; mesh.renderOrder = 2; }
-  return { list, mesh };
+  const c = { list, pos: new Float32Array(pos), uv: new Float32Array(uv), col: new Float32Array(col) };   // the arrays are shared by every mesh made of them: never written again
+  if (id) { if (POOLS.size > 400) POOLS.clear(); POOLS.set(id, c); }
+  return { list, mesh: poolMesh(c) };
 }
 function lampPost(p, x, y0, z, h) { cyl(p, 0.09, 0.12, h, 6, PAL.steel, x, y0 + h / 2, z); box(p, 0.55, 0.22, 0.55, PAL.dark, x, y0 + h + 0.05, z); flood(x, y0 + h - 0.2, z); }
 function lampHung(p, x, y, z, h) { cyl(p, 0.06, 0.06, h, 6, PAL.steel, x, y + h / 2, z); box(p, 0.5, 0.2, 0.5, PAL.dark, x, y + 0.05, z); flood(x, y - 0.2, z); }

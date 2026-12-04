@@ -11,6 +11,7 @@
 const HELLO_KEY = 'mb.hello';   // the game (its `created`) still to be welcomed
 const AWAY_MIN = 600, AWAY_SAY = 4;   // s away worth a summary (UI.welcome); a shorter gap is told by the radio instead — its last AWAY_SAY events, not a minute of stale lines
 const STALL = 1500, EV_SAVE = 2;   // ms between two frames before the gap counts as time away (a frame itself simulates 0.25 s at most: a window throttled to a frame every few seconds must not lose the rest); s between saves that events ask for
+const REPAINT_AT_ONCE = 2;   // platforms built again in one frame when the colour scheme changes
 const SAVE_EVERY = 15, PROP_KEY = 'mb.prop.';
 const CMDS = ['build', 'upgrade', 'demolish', 'rotate', 'buy', 'dispatch', 'setAuto', 'setPrio', 'setProgression', 'setSell', 'setPilot', 'setDoctrine', 'repair', 'buyHeli', 'sellHeli', 'moveHeli', 'setLook', 'buyLook', 'setRaids', 'raidWave', 'raidAlert', 'dismiss'];
 const GAME = {
@@ -73,20 +74,24 @@ const GAME = {
   want(c) { return c.lvl === 0 ? { key: c.key, lvl: 1, stage: stageOf(c.key, c.job), works: false, r: c.r || 0 } : { key: c.key, lvl: c.lvl, stage: null, works: !!c.job, r: c.r || 0 }; },
   sync() {
     PAINT.sync(this.S.look);                               // the colour scheme first: a new one has every platform built again below
-    let changed = false;
+    let changed = false, painted = 0, left = false;
     for (const P of PLATFORMS.slice()) if (!SIM.at(this.S, P.i, P.j)) { removePlatform(P); changed = true; }
     for (const c of this.S.cells) {
       const w = this.want(c), P = PLATFORMS.find(p => p.i === c.i && p.j === c.j);
-      if (P && P.key === w.key && P.lvl === w.lvl && P.stage === w.stage && P.works === w.works && P.r === w.r) continue;
+      if (P && P.key === w.key && P.lvl === w.lvl && P.stage === w.stage && P.works === w.works && P.r === w.r) {
+        if (!P.stale) continue;
+        if (painted >= REPAINT_AT_ONCE) { left = true; continue; }   // in the old colours for a frame or two more (staged() brings sync back)
+        painted++; }
+      else changed = true;
       if (P) removePlatform(P);
-      addPlatform(w.key, w.lvl, c.i, c.j, Object.assign({ r: w.r }, w.stage != null ? { upto: w.stage } : w.works ? { works: true } : {})); changed = true;
+      addPlatform(w.key, w.lvl, c.i, c.j, Object.assign({ r: w.r }, w.stage != null ? { upto: w.stage } : w.works ? { works: true } : {}));
     }
     for (const c of this.S.cells) { const P = PLATFORMS.find(p => p.i === c.i && p.j === c.j); if (P) P.down = !!c.down && !RAID.veiled(c.i, c.j); }   // knocked out: it smokes (once the hit has been seen)
-    if (changed) linkBase();
-    return changed;
+    if (changed || (painted && !left)) linkBase();   // the gangways once the last of a repaint stands (they are rebuilt whole)
+    return changed || painted > 0;
   },
   /* has a platform under construction reached its next stage? (no event for it: the stage follows the time) */
-  staged() { for (const c of this.S.cells) if (c.lvl === 0) { const P = PLATFORMS.find(p => p.i === c.i && p.j === c.j); if (!P || P.stage !== stageOf(c.key, c.job)) return true; } return false; },
+  staged() { if (PLATFORMS.some(P => P.stale)) return true; for (const c of this.S.cells) if (c.lvl === 0) { const P = PLATFORMS.find(p => p.i === c.i && p.j === c.j); if (!P || P.stage !== stageOf(c.key, c.job)) return true; } return false; },
   /* actions: SIM decides, the scene and the save follow. */
   act(r) { if (r.ok) { this.sync(); this.save(Date.now()); } return r; },
   cmd(fn, ...args) {

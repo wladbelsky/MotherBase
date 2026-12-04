@@ -592,16 +592,23 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   mark at `MAT_SELL`; `valid` checks `S.chains` and `S.sell.mat`; a raider's way in slows as the root of `e.s` (on
   its ring in twice `TURN_IN`); a hit helicopter skips the medbay with under `FLY.med + FLY.descend + 4` s left; a
   Viper flies home from a fight at `CAP.fast` at most; the away summary leaves an unread welcome alone; a paged
-  card's pager is kept from drawing to drawing (`data-keep`, `UI.alike`). Left: `lampPools` casts its rays at every
-  build (not measured as a hitch), and the one geometry a forklift on the Materials store left behind (not found).
+  card's pager is kept from drawing to drawing (`data-keep`, `UI.alike`).
+- **A repaint does not freeze the picture** (the user, 2026-12-04; measured: a base of 19 built again in one go took
+  ~0.6 s, a quarter of it `lampPools`' rays). A new base scheme marks every platform `stale` (`PAINT.sync`) and
+  `GAME.sync` builds `REPAINT_AT_ONCE` (2) of them again a frame (`staged()` brings it back), the gangways once the
+  last stands — so the colours run over the base in a fraction of a second. And what `lampPools` finds is kept by
+  model in `POOLS` (key, level, seed, stage: colours change nothing in it), so no ray is cast twice. The lamps' light
+  baked into the vertices (`LAMP.at` in `mergeStatic`) is still worked out at every build.
+- **The geometry count is taken after a whole blink** (tests): `renderer.info.memory.geometries` counts what has been
+  drawn, and a lamp that blinks is not drawn while dark — a count after one frame hangs on the moment (this, not a
+  leak, was the "one geometry a forklift left behind"; the forklift is back on the Materials store).
 - **Materials store** (`matstore`; the user, 2026-12-04): from Command 3, any number, room for materials alone
   (1500 / 4500 / 12000 — a Storage at level 3 holds 2400). One standing lets materials be **sold**: all that comes
   lands (ship, elevator, a contract's load), and what is over the stock kept goes at `MAT_SELL` $6 — half the
   market's $12 (`SIM.matSold`, `matKeep`, in `SIM.produce`). The stock kept is `S.sell.mat`, absent = 100 % (only
   what the store has no room for); the materials card steps it over `MAT_STEPS` (never below 25 %: builds take
   materials), and the market sells no more than up to it. Its model has no tanks (they read as oil): warehouses and
-  container stacks, the yard under the gantry following the stock. A forklift on its deck left one geometry
-  behind at every rebuild (a second `lift` node in the base; not looked into) — none there.
+  container stacks, the yard under the gantry following the stock.
 - **Intel** (`S.ops.intel`, from surveys): each adds `INTEL_PAY` 2 % to every charter offered from then on; FLIGHTS
   says what it has come to ("Intel bonus: charters pay +N %").
 - **Hit on its sortie, a helicopter stops at the medbay first** (the user, 2026-12-04; view only, `js/helis.js`): a
@@ -1065,7 +1072,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=96`.
+  (WE's CEF caches aggressively). Current: `v=97`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

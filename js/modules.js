@@ -146,7 +146,7 @@ const MODULES = {
       else stackYard(d, 11, Y, -11, 2, lvl + 1, lvl + 1);                                                      // stacks where the second warehouse will stand
       stockYard(g, 9.5, Y, 6.6, 2, 2, lvl);
       for (let i = 0; i < 3 + lvl; i++) box(d, 1.3, 0.9, 1.3, i % 2 ? PAL.sand : PAL.rust, 5.2 + (i % 3) * 1.6, Y + 0.45 + Math.floor(i / 3) * 0.9, 12.6);   // pallets by the crane
-      lampPost(d, 17.6, Y, -4.4, 6.5); lampPost(d, -17.6, Y, 3.4, 6.5);
+      forklift(d, 6, Y, -4.6, 0.4); lampPost(d, 17.6, Y, -4.4, 6.5); lampPost(d, -17.6, Y, 3.4, 6.5);
     });
   } },
 
@@ -552,7 +552,7 @@ function buildPlatform(key, lvl, o) {
     if (site && o.upto <= 2) barge(g, -36, 34, 0.5);
     else { const top = Y + (o.works ? 54 : 44); towerCrane(g, H + 1.7, 12, top); towerCrane(g, 12, -H - 1.7, top - 6); }
   }
-  const lit = lampPools(g, KIT.flood);
+  const lit = lampPools(g, KIT.flood, [key, lvl, KIT.seed, site ? o.upto : '', o.works ? 1 : 0].join('|'));
   navLights(g, KIT.flood, null, 3.0);
   if (KIT.green.length) navLights(g, KIT.green, null, 1.3);
   if (KIT.red.length) navLights(g, KIT.red, { period: 1.6, duty: 0.5, phase: krand(0, 1) }, 2.6, { day: true });

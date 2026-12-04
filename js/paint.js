@@ -24,7 +24,7 @@ const PAINT = {
     const base = pick('base', 'stock'), heli = pick('heli', 'stock'), camo = pick('camo', 'none'), camoH = pick('camoH', 'none');
     if (base !== on.base) {
       on.base = base; for (const k in PAL) delete PAL[k]; Object.assign(PAL, PAL0, LOOKS.base[base].pal); this.roles();
-      while (PLATFORMS.length) removePlatform(PLATFORMS[0]);              // GAME.sync, which called this, builds them again
+      for (const P of PLATFORMS) P.stale = true;                          // GAME.sync, which called this, builds them again — a few a frame (REPAINT_AT_ONCE), not the whole base in one: that froze the picture (the user, 2026-12-04)
     }
     if (heli !== on.heli) { on.heli = heli; this.roles(); HELIS.repaint(); }
     if (camo !== on.camo || camoH !== on.camoH) { on.camo = camo; on.camoH = camoH; const C = LOOKS.camo[camo], H = LOOKS.camoH[camoH]; CAMO.set(C.style ? C : null, H.style ? H : null); }

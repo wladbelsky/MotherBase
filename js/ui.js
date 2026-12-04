@@ -521,7 +521,7 @@ const UI = {
     } else if (c.type === 'ops') {
       const O = S.ops, ST = Object.assign({}, HELI_ST, { service: 'refuelling' });
       h = head('FLIGHT OPERATIONS', `${O.flown} flown` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
-      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${heliBusy(S, x) || ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? 'special contract' : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
+      for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${heliBusy(S, x) || ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? '★ ' + sagaName(x.c) : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
       if (O.intel > 0) h += `</div><div class="note">Intel bonus: charters pay +${Math.round(O.intel * INTEL_PAY * 100)} % (${O.intel} intel from surveys).</div><div class="list">`;   // what +intel has added up to (the user, 2026-12-04)
       h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
       for (const k of S.board) {

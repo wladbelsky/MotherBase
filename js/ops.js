@@ -119,6 +119,8 @@ const VAR_STOCK = 2, VARIANTS = {
 };
 /* what a contract is called: a board entry, a helicopter's `c`, or an event with kind / var */
 function contractName(c) { const v = c.var && VARIANTS[c.var]; return v ? v.name : CONTRACTS[c.kind].name; }
+/* a special contract by its own name (the user, 2026-12-04: FLIGHTS said only "special contract"); `c`: a contract, or an event that carries its leg */
+function sagaName(c) { const L = typeof SAGA !== 'undefined' && SAGA[c.leg != null ? c.leg : c.reward && c.reward.saga]; return L ? L.name : 'special contract'; }
 /* a helicopter is bought for a free bay of a helipad or a hangar (the command platform's own comes with the game):
    what it costs, the level its platform must have, how long it is made ready */
 const HELI_COST = { light: { money: 1200, mat: 30 }, medium: { money: 3000, mat: 60 }, heavy: { money: 12000, mat: 200 }, attack: { money: 16000, mat: 250 } };
@@ -267,7 +269,7 @@ Object.assign(SIM, {
     if (h.c.kind === 'special') this.sagaOut(S, s.time, r.contract.leg);
     if (this.raidRush(S)) { h.c.rush = true; this.raidFlak(S, h, ev); }   // out through the raid: quicker, and it may be hit (js/threat.js)
     this.fillBoard(S);
-    if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, var: h.c.var, crew: h.crew, team: h.team });
+    if (ev) ev.push({ type: 'launch', id: h.id, heli: h.type, kind: h.c.kind, var: h.c.var, leg: h.c.leg, crew: h.crew, team: h.team });
     return r;
   },
   /* the dispatcher's switch (FLIGHTS: AUTO) is the autopilot's (the command platform's card) — one setting, two
@@ -288,7 +290,7 @@ Object.assign(SIM, {
     for (const x of S.helis) {
       if (x.st === 'ready') continue;
       x.t -= h; if (x.t > 1e-6) continue;
-      if (x.st === 'out') { if (S.raid && S.raid.alert && x.c.ok) this.raidFlak(S, x, ev); x.st = 'unload'; x.t = UNLOAD; ev.push({ type: 'landed', id: x.id, heli: x.type, kind: x.c.kind, var: x.c.var, ok: x.c.ok, crew: x.crew || [] }); }
+      if (x.st === 'out') { if (S.raid && S.raid.alert && x.c.ok) this.raidFlak(S, x, ev); x.st = 'unload'; x.t = UNLOAD; ev.push({ type: 'landed', id: x.id, heli: x.type, kind: x.c.kind, var: x.c.var, leg: x.c.leg, ok: x.c.ok, crew: x.crew || [] }); }
       else if (x.st === 'unload') {
         if (x.c.ok) this.credit(S, x.c.reward, ev); else S.ops.failed++;
         S.ops.flown++; ev.push({ type: 'unloaded', id: x.id, heli: x.type, kind: x.c.kind, var: x.c.var, ok: x.c.ok, reward: x.c.ok ? x.c.reward : {} });

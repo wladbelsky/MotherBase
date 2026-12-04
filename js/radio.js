@@ -15,7 +15,7 @@ const RADIO = {
   list(S, ids, f) { const a = ids.map(id => this.nm(S, id)).filter(Boolean).map(f); return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; },
   /* an event as a line (null: not worth one) */
   text(S, e) {
-    const H = e.heli && HELI[e.heli].name, K = e.kind && (e.kind === 'special' ? 'special contract' : contractName(e).toLowerCase()), lead = e.crew && e.crew.length ? this.nm(S, e.crew[0]) : null;
+    const H = e.heli && HELI[e.heli].name, K = e.kind && (e.kind === 'special' ? (sagaName(e) === 'special contract' ? 'special contract' : 'special contract ' + sagaName(e)) : contractName(e).toLowerCase()), lead = e.crew && e.crew.length ? this.nm(S, e.crew[0]) : null;
     const more = this.rest(S, e); if (more) return more;
     switch (e.type) {
       case 'launch': { const tm = e.team && e.team.length ? ` ${this.list(S, e.team, n => n.last)} of ${DEPTS[(SIM.who(S, e.team[0]) || { d: 0 }).d].name} aboard.` : ''; return (lead ? `${lead.call} is off in the ${H} — ${K}.` : `The ${H} is off — ${K}.`) + tm; }

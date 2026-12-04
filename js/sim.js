@@ -58,7 +58,7 @@ const DEFS = {
   workshop: { name: 'Workshop', money: [1200, 9500, 60000], mat: [80, 360, 1100], time: [360, 2700, 14400], speed: [1.15, 1.3, 1.5], discount: [0.05, 0.1, 0.15], need: [{ command: 2 }, null, null] },
   comms:    { name: 'Comms', money: [1000, 8200, 55000], mat: [60, 280, 1000], time: [300, 2700, 13500], offline: [24, 48, 72], tier: [1, 2, 3], need: [{ command: 2 }, null, null] },
   medbay:   { name: 'Medbay', money: [800, 6400, 42000], mat: [50, 230, 820], time: [300, 2200, 12000], heal: [1.5, 2.5, 4], need: [{ quarters: 1 }, null, null] },
-  defence:  { name: 'Defence', money: [1500, 12000, 75000], mat: [120, 520, 1600], time: [420, 3100, 16000], guard: [1, 2.5, 5], need: [{ command: 2 }, null, null] },
+  defence:  { name: 'Defense', money: [1500, 12000, 75000], mat: [120, 520, 1600], time: [420, 3100, 16000], guard: [1, 2.5, 5], need: [{ command: 2 }, null, null] },
   /* two more platforms of defence (the user, 2026-12-03): patrol boats from Command 2, drones from Command 3 —
      `boats` / `drones`: how many are out round the platform (js/raid.js GUARDS shows them; they count in `guard`) */
   boatyard: { name: 'Patrol boats', money: [2200, 15000, 90000], mat: [140, 560, 1700], time: [480, 3300, 17000], guard: [1.5, 3, 6], boats: [1, 2, 3], need: [{ command: 2 }, null, null] },

@@ -29,7 +29,7 @@ const CHAINS = {
   flag:  { name: 'Black Flag', first: 1800, wait: 1800 },
   hunt:  { name: 'Deep Contact', first: 1800, wait: 2700 },
   lift:  { name: 'Space Elevator', first: 1800, wait: 2700 },
-  names: { name: 'Roll of Honour', first: 1800, wait: 2700 },
+  names: { name: 'Roll of Honor', first: 1800, wait: 2700 },
   haul:  { name: 'Long Haul', first: 3600, wait: 86400, loop: true },
   prove: { name: 'Proving Ground', first: 1800, wait: 2700 },
   jungle: { name: 'Cold Jungle', first: 3600, wait: 5400 }
@@ -38,79 +38,80 @@ const CHAINS = {
    level, <chain key>: legs done }; look: [slot, id] or a list of them; team: how many of the need's department go
    (ground: it does not fly without them) */
 const SAGA = [
-  { name: 'Cold Trail',   text: 'A survey ship went quiet up north. Find her.',        heli: ['light', 'medium'], min: 45,  fuel: 70,  chance: 0.9,  money: 15000,  need: { rating: 150, int: 2 }, look: ['camoH', 'ghost'] },
-  { name: 'Night Ferry',  text: 'Her crew and her cargo, off before the weather turns.', heli: ['heavy'],           min: 60,  fuel: 140, chance: 0.88, money: 40000,  need: { rating: 400, avi: 3 }, look: ['base', 'ember'] },
-  { name: 'Broken Tow',   text: 'Somebody wants the wreck. See them off.',              heli: ['attack'],          min: 75,  fuel: 160, chance: 0.75, money: 80000,  need: { rating: 700, sec: 3 }, look: ['camo', 'ironwork'] },
-  { name: 'Deep Salvage', text: 'What she carried is on the bottom. Bring it up.',      heli: ['heavy'],           min: 120, fuel: 260, chance: 0.8,  money: 200000, need: { rating: 1200, eng: 4 }, look: ['heli', 'salvor'] },
+  { name: 'Cold Trail',   text: 'A survey ship went silent up north. Find her.',        heli: ['light', 'medium'], min: 45,  fuel: 70,  chance: 0.9,  money: 15000,  need: { rating: 150, int: 2 }, look: ['camoH', 'ghost'] },
+  { name: 'Night Ferry',  text: 'Get her crew and cargo off before the weather turns.', heli: ['heavy'],           min: 60,  fuel: 140, chance: 0.88, money: 40000,  need: { rating: 400, avi: 3 }, look: ['base', 'ember'] },
+  { name: 'Broken Tow',   text: 'Someone else wants the wreck. Drive them away.',              heli: ['attack'],          min: 75,  fuel: 160, chance: 0.75, money: 80000,  need: { rating: 700, sec: 3 }, look: ['camo', 'ironwork'] },
+  { name: 'Deep Salvage', text: 'Her cargo is on the sea floor. Bring it up.',      heli: ['heavy'],           min: 120, fuel: 260, chance: 0.8,  money: 200000, need: { rating: 1200, eng: 4 }, look: ['heli', 'salvor'] },
   // with the bay standing: what was in her hold, and where its like is kept
-  { name: 'Iron Rumour',  text: 'The drawings name a yard across the water.',           heli: ['light', 'medium'], min: 60,  fuel: 100, chance: 0.9,  money: 60000,  need: { framebay: 1, int: 4 } },
-  { name: 'Clear Water',  text: 'Their pickets, off the board before we go in.',        heli: ['attack'],          min: 90,  fuel: 200, chance: 0.75, money: 150000, need: { framebay: 1, sec: 4 } },
+  { name: 'Iron Rumor',   text: 'The blueprints point to a shipyard across the water.',           heli: ['light', 'medium'], min: 60,  fuel: 100, chance: 0.9,  money: 60000,  need: { framebay: 1, int: 4 } },
+  { name: 'Clear Water',  text: 'Take out their patrol boats before we go in.',        heli: ['attack'],          min: 90,  fuel: 200, chance: 0.75, money: 150000, need: { framebay: 1, sec: 4 } },
   { name: 'Iron Tide',    text: 'Bring the machine home.',                              heli: ['heavy'],           min: 180, fuel: 400, chance: 0.8,  money: 100000, need: { framebay: 1, avi: 4 }, frame: true },
   // Oil Rush (a base just begun): a well of our own — oil a minute for good
-  { chain: 'rush', name: 'Wildcat',       text: 'The geologists think there is oil under the shoal. Take them out.', heli: ['light', 'medium', 'heavy'], min: 10, fuel: 16, chance: 0.95, money: 500,  need: {} },
-  { chain: 'rush', name: 'Heavy Iron',    text: 'They were right. Their drilling gear has to get there.',            heli: ['light', 'medium', 'heavy'], min: 16, fuel: 26, chance: 0.93, money: 900,  need: { ext: 1 } },
-  { chain: 'rush', name: 'Claim Jumpers', text: 'Somebody else wants the well. Put a team on it and hold it.',       heli: ['light', 'medium', 'heavy'], min: 20, fuel: 32, chance: 0.88, money: 1500, need: { sec: 1 }, team: 2, ground: true, gives: 'the well' },
+  { chain: 'rush', name: 'Wildcat',       text: 'Geologists think there is oil under the shoal. Fly them out there.', heli: ['light', 'medium', 'heavy'], min: 10, fuel: 16, chance: 0.95, money: 500,  need: {} },
+  { chain: 'rush', name: 'Heavy Iron',    text: 'They were right. Now their drilling gear has to get there.',            heli: ['light', 'medium', 'heavy'], min: 16, fuel: 26, chance: 0.93, money: 900,  need: { ext: 1 } },
+  { chain: 'rush', name: 'Claim Jumpers', text: 'Someone else wants the well. Land a team and hold it.',       heli: ['light', 'medium', 'heavy'], min: 20, fuel: 32, chance: 0.88, money: 1500, need: { sec: 1 }, team: 2, ground: true, gives: 'the well' },
   // Drifter: an abandoned platform adrift — a platform over the limit
-  { chain: 'drift', name: 'Adrift',      text: 'A platform nobody owns is loose on the current. Find it.',  heli: ['light', 'medium'], min: 40, fuel: 60,  chance: 0.9,  money: 9000,  need: { rating: 250, int: 2 } },
-  { chain: 'drift', name: 'Lines Aboard', text: 'Put riggers on her and make the tow fast.',                heli: ['medium', 'heavy'], min: 55, fuel: 100, chance: 0.86, money: 18000, need: { eng: 2 }, team: 2, ground: true },
-  { chain: 'drift', name: 'Long Tow',    text: 'Bring her home before the weather has her.',                heli: ['heavy'],           min: 90, fuel: 200, chance: 0.82, money: 30000, need: { eng: 3 }, gives: 'a berth over the limit' },
+  { chain: 'drift', name: 'Adrift',      text: 'A platform with no owner is drifting on the current. Find it.',  heli: ['light', 'medium'], min: 40, fuel: 60,  chance: 0.9,  money: 9000,  need: { rating: 250, int: 2 } },
+  { chain: 'drift', name: 'Lines Aboard', text: 'Put riggers on board and secure the tow lines.',                heli: ['medium', 'heavy'], min: 55, fuel: 100, chance: 0.86, money: 18000, need: { eng: 2 }, team: 2, ground: true },
+  { chain: 'drift', name: 'Long Tow',    text: 'Tow it home before the weather gets it.',                heli: ['heavy'],           min: 90, fuel: 200, chance: 0.82, money: 30000, need: { eng: 3 }, gives: 'room for one extra platform' },
   // Black Flag: the raiders' mother ship — their colours, then a prize boat under their flag
-  { chain: 'flag', name: 'Dark Hull',     text: 'Follow one of the raiders home. Do not be seen.',         heli: ['light'],                    min: 50,  fuel: 80,  chance: 0.88, money: 14000, need: { rating: 350, sec: 2 } },
+  { chain: 'flag', name: 'Dark Hull',     text: 'Follow one of the raiders home. Do not get spotted.',         heli: ['light'],                    min: 50,  fuel: 80,  chance: 0.88, money: 14000, need: { rating: 350, sec: 2 } },
   { chain: 'flag', name: 'Shore Party',   text: 'Their fuel is on a sandbar. Land a team and burn it.',    heli: ['light', 'medium', 'heavy'], min: 60,  fuel: 110, chance: 0.82, money: 26000, need: { sec: 2 }, team: 3, ground: true },
-  { chain: 'flag', name: 'Cut the Line',  text: 'Their supply boats, before they reach her.',              heli: ['attack', 'light', 'heavy'], min: 70,  fuel: 150, chance: 0.78, money: 45000, need: { sec: 3 }, look: [['base', 'corsair'], ['heli', 'corsair'], ['camo', 'corsair']] },
-  { chain: 'flag', name: 'Boarding',      text: 'She is dead in the water. Take her.',                     heli: ['medium', 'heavy'],          min: 100, fuel: 220, chance: 0.74, money: 90000, need: { sec: 4 }, team: 4, ground: true, gives: 'a prize boat' },
+  { chain: 'flag', name: 'Cut the Line',  text: 'Stop their supply boats before they reach the ship.',              heli: ['attack', 'light', 'heavy'], min: 70,  fuel: 150, chance: 0.78, money: 45000, need: { sec: 3 }, look: [['base', 'corsair'], ['heli', 'corsair'], ['camo', 'corsair']] },
+  { chain: 'flag', name: 'Boarding',      text: 'Their ship is dead in the water. Take it.',                     heli: ['medium', 'heavy'],          min: 100, fuel: 220, chance: 0.74, money: 90000, need: { sec: 4 }, team: 4, ground: true, gives: 'a captured boat' },
   // Deep Contact: a submarine hunted down — and a pen for her
-  { chain: 'hunt', name: 'Sound Line',  text: 'Something large passes under the field at night. Lay a line of buoys.', heli: ['medium', 'heavy'],          min: 60,  fuel: 110, chance: 0.88, money: 30000,  need: { rating: 600, int: 3 } },
-  { chain: 'hunt', name: 'Datum',       text: 'The buoys have her. Fix where she is.',                                   heli: ['light', 'medium'],          min: 75,  fuel: 130, chance: 0.84, money: 45000,  need: { int: 4 } },
-  { chain: 'hunt', name: 'Hold Down',   text: 'Keep her under until her air runs out.',                                  heli: ['attack', 'light', 'heavy'], min: 110, fuel: 240, chance: 0.76, money: 80000,  need: { sec: 3 } },
-  { chain: 'hunt', name: 'Surfaced',    text: 'She is up, and nobody is on her bridge. Board her and bring her in.',     heli: ['medium', 'heavy'],          min: 120, fuel: 260, chance: 0.74, money: 120000, need: { sec: 4 }, team: 4, ground: true, gives: 'the submarine' },
+  { chain: 'hunt', name: 'Sound Line',  text: 'Something big passes under the field at night. Drop a line of buoys.', heli: ['medium', 'heavy'],          min: 60,  fuel: 110, chance: 0.88, money: 30000,  need: { rating: 600, int: 3 } },
+  { chain: 'hunt', name: 'Datum',       text: 'The buoys picked her up. Pin down where she is.',                                   heli: ['light', 'medium'],          min: 75,  fuel: 130, chance: 0.84, money: 45000,  need: { int: 4 } },
+  { chain: 'hunt', name: 'Hold Down',   text: 'Keep her underwater until she runs out of air.',                                  heli: ['attack', 'light', 'heavy'], min: 110, fuel: 240, chance: 0.76, money: 80000,  need: { sec: 3 } },
+  { chain: 'hunt', name: 'Surfaced',    text: 'She is up, and there is nobody on the bridge. Board her and bring her in.',     heli: ['medium', 'heavy'],          min: 120, fuel: 260, chance: 0.74, money: 120000, need: { sec: 4 }, team: 4, ground: true, gives: 'the submarine' },
   // Space Elevator: what fell out of the sky, and where it hangs from
-  { chain: 'lift', name: 'Falling Star',  text: 'Something burned across the sky and came down in the sea. Find a piece.', heli: ['light', 'medium'],          min: 50,  fuel: 80,  chance: 0.9,  money: 20000,  need: { rating: 300, int: 2 } },
-  { chain: 'lift', name: 'Loose Thread',  text: 'It is a strand of cable, and it leads to a station left to the gulls.',   heli: ['heavy'],                    min: 70,  fuel: 150, chance: 0.86, money: 40000,  need: { rating: 600, eng: 3 } },
-  { chain: 'lift', name: 'Shepherd',      text: 'Unmanned things still circle the tower. Drive them off.',                 heli: ['attack', 'light', 'heavy'], min: 90,  fuel: 200, chance: 0.76, money: 90000,  need: { rating: 900, sec: 3 } },
-  { chain: 'lift', name: 'Needle\'s Eye', text: 'The only way to the anchor room is down the service shaft. Fly it.',      heli: ['light'],                    min: 60,  fuel: 110, chance: 0.66, money: 120000, need: { avi: 4 } },
-  { chain: 'lift', name: 'Counterweight', text: 'Bring the climber\'s core home. The rest we can build.',                  heli: ['heavy'],                    min: 150, fuel: 340, chance: 0.8,  money: 150000, need: { eng: 4 }, gives: 'the drawings of the elevator' },
+  { chain: 'lift', name: 'Falling Star',  text: 'Something burned across the sky and fell into the sea. Find a piece of it.', heli: ['light', 'medium'],          min: 50,  fuel: 80,  chance: 0.9,  money: 20000,  need: { rating: 300, int: 2 } },
+  { chain: 'lift', name: 'Loose Thread',  text: 'It is a piece of cable, and it leads to an abandoned station.',   heli: ['heavy'],                    min: 70,  fuel: 150, chance: 0.86, money: 40000,  need: { rating: 600, eng: 3 } },
+  { chain: 'lift', name: 'Shepherd',      text: 'Drones still circle the tower. Drive them off.',                 heli: ['attack', 'light', 'heavy'], min: 90,  fuel: 200, chance: 0.76, money: 90000,  need: { rating: 900, sec: 3 } },
+  { chain: 'lift', name: 'Needle\'s Eye', text: 'The only way into the anchor room is down the service shaft. Fly it.',      heli: ['light'],                    min: 60,  fuel: 110, chance: 0.66, money: 120000, need: { avi: 4 } },
+  { chain: 'lift', name: 'Counterweight', text: 'Bring the climber\'s core home. We can build the rest.',                  heli: ['heavy'],                    min: 150, fuel: 340, chance: 0.8,  money: 150000, need: { eng: 4 }, gives: 'the elevator blueprints' },
   // Roll of Honour: what the memorial is raised to
-  { chain: 'names', name: 'Old Hands',  text: 'The crews who worked this field before us. Find who is left.', heli: ['light', 'medium'], min: 60,  fuel: 100, chance: 0.92, money: 20000, need: { rating: 700, med: 2 } },
-  { chain: 'names', name: 'The Bell',   text: 'The bell of the first rig lies where she went down. Raise it.', heli: ['heavy'],           min: 100, fuel: 220, chance: 0.82, money: 40000, need: { eng: 3 } },
-  { chain: 'names', name: 'Last Watch', text: 'Bring them out to see it hung.',                                 heli: ['medium', 'heavy'], min: 80,  fuel: 160, chance: 0.9,  money: 30000, need: { avi: 3 }, gives: 'the memorial' },
+  { chain: 'names', name: 'Old Hands',  text: 'Other crews worked this field before us. Find the ones who are still alive.', heli: ['light', 'medium'], min: 60,  fuel: 100, chance: 0.92, money: 20000, need: { rating: 700, med: 2 } },
+  { chain: 'names', name: 'The Bell',   text: 'The bell of the first rig lies where it sank. Bring it up.', heli: ['heavy'],           min: 100, fuel: 220, chance: 0.82, money: 40000, need: { eng: 3 } },
+  { chain: 'names', name: 'Last Watch', text: 'Fly them out to see it hung.',                                 heli: ['medium', 'heavy'], min: 80,  fuel: 160, chance: 0.9,  money: 30000, need: { avi: 3 }, gives: 'the memorial' },
   // Long Haul (a full command platform): the long way round, again and again — everything a little cheaper and quicker
-  { chain: 'haul', name: 'Long Haul', text: 'A standing order to the far depot: the long way round, through weather.', heli: ['medium', 'heavy'], min: 240, fuel: 520, chance: 0.6, money: 0, need: { command: 3 }, gives: 'costs and times −2 %' },
+  { chain: 'haul', name: 'Long Haul', text: 'A standing order for the far depot: the long way around, through bad weather.', heli: ['medium', 'heavy'], min: 240, fuel: 520, chance: 0.6, money: 0, need: { command: 3 }, gives: 'costs and times −2 %' },
   // Proving Ground (a full command platform; the user, 2026-12-04): every department sits its trial, one a leg — and the base may train its own
-  { chain: 'prove', name: 'Deep Draw',      text: 'A well two miles down that nobody could finish. Finish it.',                      heli: ['medium', 'heavy'],          min: 90,  fuel: 180, chance: 0.82, money: 60000,  need: { command: 3, rating: 1000, ext: 4 } },
-  { chain: 'prove', name: 'Blind Approach', text: 'A deck you cannot see, in weather nobody flies in. Put her down on it.',          heli: ['light', 'medium'],          min: 70,  fuel: 150, chance: 0.7,   money: 70000,  need: { avi: 4 } },
-  { chain: 'prove', name: 'Field Repair',   text: 'A platform is working loose in the swell. Hold her together until the tugs come.', heli: ['heavy'],                    min: 120, fuel: 260, chance: 0.8,   money: 80000,  need: { eng: 4 }, team: 3, ground: true },
+  { chain: 'prove', name: 'Deep Draw',      text: 'A well two miles deep that nobody could finish. Finish it.',                      heli: ['medium', 'heavy'],          min: 90,  fuel: 180, chance: 0.82, money: 60000,  need: { command: 3, rating: 1000, ext: 4 } },
+  { chain: 'prove', name: 'Blind Approach', text: 'A deck you cannot see, in weather nobody flies in. Land on it.',          heli: ['light', 'medium'],          min: 70,  fuel: 150, chance: 0.7,   money: 70000,  need: { avi: 4 } },
+  { chain: 'prove', name: 'Field Repair',   text: 'A platform is breaking loose in the swell. Hold it together until the tugs arrive.', heli: ['heavy'],                    min: 120, fuel: 260, chance: 0.8,   money: 80000,  need: { eng: 4 }, team: 3, ground: true },
   { chain: 'prove', name: 'Cold Read',      text: 'Three words of a signal and half a bearing. Tell us where they are.',             heli: ['light', 'medium'],          min: 80,  fuel: 160, chance: 0.84, money: 70000,  need: { int: 4 } },
-  { chain: 'prove', name: 'All Hands',      text: 'A crew boat has gone over in the dark. Everybody who can carry a stretcher.',     heli: ['medium', 'heavy'],          min: 100, fuel: 220, chance: 0.85, money: 60000,  need: { med: 3 }, team: 2 },
-  { chain: 'prove', name: 'Live Fire',      text: 'The last trial is no drill: their boats are in the lane. Clear it.',              heli: ['attack', 'light', 'heavy'], min: 110, fuel: 240, chance: 0.74, money: 120000, need: { sec: 4 }, gives: 'the training ground' },
+  { chain: 'prove', name: 'All Hands',      text: 'A crew boat flipped over in the dark. We need everyone who can carry a stretcher.',     heli: ['medium', 'heavy'],          min: 100, fuel: 220, chance: 0.85, money: 60000,  need: { med: 3 }, team: 2 },
+  { chain: 'prove', name: 'Live Fire',      text: 'The last test is not a drill: their boats are in the lane. Clear it.',              heli: ['attack', 'light', 'heavy'], min: 110, fuel: 240, chance: 0.74, money: 120000, need: { sec: 4 }, gives: 'the training ground' },
   // Cold Jungle (from Command 2; the user, 2026-12-04 — a nod to a jungle infiltration of the sixties in another game, in tone and in names near it):
   // two long, hard legs, one of Security put down alone each time — and a special operative comes home with the second (OPERATIVES)
-  { chain: 'jungle', name: 'Righteous Mission',      text: 'Rebels deep in a jungle are building a nuclear weapon of a new kind. One of ours goes in alone to bring its designer out.', heli: ['light', 'medium'], min: 360, fuel: 300, chance: 0.6, money: 90000,  need: { command: 2, rating: 600, sec: 3 }, team: 1, ground: true },
-  { chain: 'jungle', name: 'Operation Snake Catcher', text: 'It went wrong, and the weapon is all but ready. One of ours goes back in to end it — and somebody in there has fought them for years.', heli: ['light', 'medium'], min: 600, fuel: 420, chance: 0.5, money: 160000, need: { sec: 4 }, team: 1, ground: true, agent: 'zmeyev' }
+  { chain: 'jungle', name: 'Righteous Mission',      text: 'Rebels deep in the jungle are building a new kind of nuclear weapon. One of ours goes in alone to get its designer out.', heli: ['light', 'medium'], min: 360, fuel: 300, chance: 0.6, money: 90000,  need: { command: 2, rating: 600, sec: 3 }, team: 1, ground: true },
+  { chain: 'jungle', name: 'Operation Snake Catcher', text: 'It went wrong, and the weapon is almost ready. One of ours goes back in to finish the job — and someone in there has been fighting them for years.', heli: ['light', 'medium'], min: 600, fuel: 420, chance: 0.5, money: 160000, need: { sec: 4 }, team: 1, ground: true, agent: 'zmeyev' }
 ];
-/* what a chain is about, and what it gives once flown (the journal: js/ui.js) — the first never tells the second */
+/* what a chain is about, and what it gives once flown (the journal: js/ui.js) — the first never tells the second, and never says the first
+   leg's own text again (the user, 2026-12-04: the two read the same): it is the whole chain in a line */
 const CHAIN_TEXT = {
-  wreck: ['A survey ship went quiet up north. What she carried, and who else wants it.', 'the Iron Frame stands guard over the base'],
-  rush:  ['The geologists think there is oil under the shoal: a well of our own.', `the well: +${RUSH_OIL} oil a minute for good`],
-  drift: ['A platform nobody owns is loose on the current.', 'room for one platform over the limit'],
-  flag:  ['The raiders come from somewhere. Find where, and what they sail from.', 'the Corsair colours, and a prize boat on patrol'],
-  hunt:  ['Something large passes under the field at night.', 'the Submarine pen can be built'],
-  lift:  ['Something burned across the sky and came down in the sea.', 'the Space elevator can be built'],
-  names: ['Crews worked this field before us. Find who is left of them.', 'the Memorial can be built'],
-  haul:  ['A standing order to the far depot: the long way round, again and again.', `every run takes ${Math.round(EASE.step * 100)} % off costs and times, down to −${Math.round((1 - EASE.min) * 100)} %`],
-  prove: ['Every department sits its trial, one after another.', 'the Training ground can be built'],
-  jungle: ['Rebels deep in a jungle are building a nuclear weapon of a new kind. One of ours goes in.', `${OPERATIVES.zmeyev.first} ${OPERATIVES.zmeyev.last} serves with ${DEPTS[DEPT_I[OPERATIVES.zmeyev.d]].name}`]
+  wreck: ['A lost ship, her cargo, and the people who want it. A long hunt with a big prize at the end.', 'the Iron Frame guards the base'],
+  rush:  ['A chance to own an oil well outside the base.', `the well: +${RUSH_OIL} oil per minute, permanently`],
+  drift: ['An abandoned platform could become part of the base.', 'room for one platform over the limit'],
+  flag:  ['Track the raiders back to where they come from and hit them there.', 'the Corsair paint, and a captured boat on patrol'],
+  hunt:  ['Find out what is moving under the base, and catch it.', 'you can now build the Submarine pen'],
+  lift:  ['Wreckage from the sky leads to something much bigger.', 'you can now build the Space elevator'],
+  names: ['Honor the crews who worked this field before you.', 'you can now build the Memorial'],
+  haul:  ['A long, hard supply run you can fly again and again.', `each run cuts costs and build times by ${Math.round(EASE.step * 100)} %, up to −${Math.round((1 - EASE.min) * 100)} %`],
+  prove: ['Six hard tests, one for each department.', 'you can now build the Training ground'],
+  jungle: ['A one-person mission deep in hostile jungle: long, risky, and not over after the first try.', `special operative ${OPERATIVES.zmeyev.first} ${OPERATIVES.zmeyev.last} on your crew`]
 };
 for (const k in CHAINS) { CHAINS[k].legs = []; CHAINS[k].about = CHAIN_TEXT[k][0]; CHAINS[k].gives = CHAIN_TEXT[k][1]; }
 /* Medals (the user, 2026-12-04): records, a row of marks each. A mark is a look's milestone (js/looks.js `need`: the look is its reward)
    or one of `more`, which give nothing but the mark. Nothing of it is stored: SIM.medals reads the counters. */
 const MEDALS = {
-  flown:     { name: 'Aviator',    what: 'contracts flown',   one: 'contract flown', more: [250, 500, 1000, 2000] },
-  platforms: { name: 'Builder',    what: 'platforms standing', one: 'platform standing', more: [20, 40, 80] },
-  repelled:  { name: 'Defender',   what: 'raids held off',    one: 'raid held off', more: [50, 100] },
-  days:      { name: 'Long watch', what: 'days of running',   one: 'day of running', more: [14, 60, 100] },
-  rating:    { name: 'Renown',     what: 'base rating',       more: [1200, 1600, 2500] },
-  earned:    { name: 'Fortune',    what: 'earned in all',     more: [100000, 1000000, 10000000, 100000000] }
+  flown:     { name: 'Aviator',    what: 'contracts completed', one: 'contract completed', more: [250, 500, 1000, 2000] },
+  platforms: { name: 'Builder',    what: 'platforms built', one: 'platform built', more: [20, 40, 80] },
+  repelled:  { name: 'Defender',   what: 'raids stopped',  one: 'raid stopped', more: [50, 100] },
+  days:      { name: 'Veteran',    what: 'days played',      one: 'day played', more: [14, 60, 100] },
+  rating:    { name: 'Reputation', what: 'base rating',       more: [1200, 1600, 2500] },
+  earned:    { name: 'Fortune',    what: 'earned in total',     more: [100000, 1000000, 10000000, 100000000] }
 };
 for (const k in MEDALS) { const at = new Map(MEDALS[k].more.map(v => [v, []]));
   for (const slot in LOOKS) for (const id in LOOKS[slot]) { const n = LOOKS[slot][id].need; if (n && n[k] != null) { if (!at.has(n[k])) at.set(n[k], []); at.get(n[k]).push([slot, id]); } }

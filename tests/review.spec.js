@@ -102,15 +102,15 @@ test('the oil and the fuel in the bar open a card: where it comes from, what is 
   await wp.boot(); await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'rig', lvl: 1, job: null }, { i: 0, j: 1, key: 'refinery', lvl: 1, job: null }); GAME.sync(); UI.refresh(); });
   const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
   await wp.page.click('#bar [data-res="oil"]'); let t = await txt();
-  expect(t).toMatch(/^OIL .*DRAWN \+40 \/ min Drilling rig \+30 Command \+10 To the refineries 2 oil make 1 fuel −24 Left to the stock, then sold \+16 SOLD \$3 each/); expect(t).toContain('KEPT IN STOCK 10 %');
+  expect(t).toMatch(/^OIL .*PUMPED \+40 \/ min Drilling rig \+30 Command \+10 To the refineries 2 oil makes 1 fuel −24 Left over goes to stock, then sold \+16 SOLD \$3 each/); expect(t).toContain('KEPT IN STOCK 10 %');
   expect(await wp.run(() => document.querySelector('#bar [data-res="oil"]').innerText.replace(/\s+/g, ' ')), 'the bar: what is left after the refineries').toContain('+16/min');
-  // the well won in Oil Rush is a line of the sum too: every part of DRAWN is on the card
+  // the well won in Oil Rush is a line of the sum too: every part of PUMPED is on the card
   await wp.run(() => { const S = GAME.S; SIM.chain(S, 'rush', true).step = CHAINS.rush.legs.length; UI.refresh(); UI.draw(); }); t = await txt();
-  if (await wp.run(() => SIM.wellOil(GAME.S))) expect(t).toMatch(/DRAWN \+65 \/ min Drilling rig \+30 Command \+10 Oil Rush well won by the contracts \+25 To the refineries/); else throw new Error('the well is not there: ' + t);
+  if (await wp.run(() => SIM.wellOil(GAME.S))) expect(t).toMatch(/PUMPED \+65 \/ min Drilling rig \+30 Command \+10 Oil Rush well from special contracts \+25 To the refineries/); else throw new Error('the well is not there: ' + t);
   await wp.run(() => { delete GAME.S.chains.rush; UI.refresh(); UI.draw(); });
   await wp.page.click('#bar [data-res="fuel"]'); t = await txt();
-  expect(t).toMatch(/^FUEL .*REFINED \+12 \/ min Refinery takes up to 20 oil \/ min \+10 Command takes up to 4 oil \/ min \+2 SOLD \$9 each/); expect(t).toContain('KEPT IN STOCK 50 %');
-  await wp.page.click('#card [data-act="keepstock"]'); expect(await wp.run(() => GAME.S.sell.fuel), 'not yet: ten seconds after the last click').toBe(0.5); expect(await txt()).toContain('KEPT IN STOCK 75 %'); expect(await txt()).toContain('Now 50 %');
+  expect(t).toMatch(/^FUEL .*REFINED \+12 \/ min Refinery uses up to 20 oil \/ min \+10 Command uses up to 4 oil \/ min \+2 SOLD \$9 each/); expect(t).toContain('KEPT IN STOCK 50 %');
+  await wp.page.click('#card [data-act="keepstock"]'); expect(await wp.run(() => GAME.S.sell.fuel), 'not yet: ten seconds after the last click').toBe(0.5); expect(await txt()).toContain('KEPT IN STOCK 75 %'); expect(await txt()).toContain('Currently 50 %');
   await wp.sim(9); expect(await wp.run(() => GAME.S.sell.fuel)).toBe(0.5); await wp.sim(1.5); expect(await wp.run(() => GAME.S.sell.fuel)).toBe(0.75); expect(await txt()).not.toContain('The new mark');
   // through 0 to 10 %: nothing is sold on the way
   const f0 = await wp.run(() => { GAME.S.res.fuel = SIM.cap(GAME.S).fuel * 0.7; return GAME.S.res.fuel; });
@@ -158,7 +158,7 @@ test('in a browser a SETTINGS button opens a card that steps each setting and ke
   await page.click('#card [data-k="time"]'); await page.click('#card [data-k="cameramode"]'); await page.click('#card [data-k="weather"]'); await page.click('#card [data-k="raids"]'); await page.click('#card [data-k="demo"]');
   expect([await val('time'), await val('cameramode'), await val('weather'), await val('demo')]).toEqual(['06:00', 'ORBIT', 'CLEAR', 'ON']);
   expect(await wp.run(() => [CFG.timeMode, CFG.fixedHour, CFG.camMode, CFG.weather, GAME.S.raid.mode, AUD.demo, CFG.we])).toEqual(['fixed', 6, 'orbit', 'clear', 'off', 124, false]);
-  // kept: a reload has them again (but for what the address itself names: the harness asks for weather=off)
+  // kept: a reload has them again (but for what the address itself names: the harness requires weather=off)
   await wp.reload();
   expect(await wp.run(() => [CFG.timeMode, CFG.fixedHour, CFG.camMode, CFG.weather, AUD.demo])).toEqual(['fixed', 6, 'orbit', 'off', 124]);
 });
@@ -269,7 +269,7 @@ test('a helicopter sent out before a twenty-minute absence is home and paid on r
     GAME.cmd('dispatch', h.id, S.board[0].id); h.c.ok = true; const money = S.res.money, flown = S.ops.flown, t0 = S.t;
     const ev0 = GAME.evN; GAME.step(0.05, Date.now() + 20 * 60e3);
     return { st: h.st, flown: S.ops.flown - flown, paid: S.res.money - money, dt: S.t - t0, launched: GAME.S.helis.filter(x => x.st === 'out').length }; });
-  expect(r.dt).toBeGreaterThan(20 * 60 - 2); expect(r.flown, 'it came home').toBe(1); expect(r.paid).toBeGreaterThanOrEqual(300); expect(['ready', 'out']).toContain(r.st);
+  expect(r.dt).toBeGreaterThan(20 * 60 - 2); expect(r.flown, 'it returned').toBe(1); expect(r.paid).toBeGreaterThanOrEqual(300); expect(['ready', 'out']).toContain(r.st);
   // frames a few seconds apart (a throttled window): the time between them is not lost either
   const d = await wp.run(() => { const S = GAME.S, t0 = S.t, now0 = S.lastSeen; for (let k = 1; k <= 20; k++) GAME.step(0.25, now0 + k * 5000); return S.t - t0; });
   expect(d, 'a hundred seconds of real time').toBeGreaterThan(95);
@@ -350,7 +350,7 @@ test('review 3: a short phone pages the PAINT list; a cut roster comes back; car
   await wp.boot({ we: false });
   await page.setViewportSize({ width: 390, height: 600 }); await wp.run(() => { resize(); UI.refresh(); });
   const fit = () => wp.run(() => { const q = e => e.getBoundingClientRect(), c = q(document.getElementById('card')); return { bot: c.bottom, view: q(document.getElementById('view')).top, top: c.top, bar: q(document.getElementById('bar')).bottom, n: document.querySelectorAll('#card .sw').length, pg: (document.querySelector('#card .pg') || {}).textContent || '', men: document.querySelectorAll('#card [data-act="man"]').length }; });
-  await wp.run(() => { const S = GAME.S; S.ops.flown = 500; S.raid.repelled = 100; S.stats.played = 40 * 86400; UI.open({ type: 'paint', tab: 'heli' }, 0, 0); });   // the medals' looks won: the whole list (not won, they are not listed)
+  await wp.run(() => { const S = GAME.S; S.ops.flown = 500; S.raid.repelled = 100; S.stats.played = 40 * 86400; UI.open({ type: 'paint', tab: 'heli' }, 0, 0); });   // the medals' looks Unlocked: the whole list (not won, they are not listed)
   let r = await fit(); expect(r.bot, JSON.stringify(r)).toBeLessThanOrEqual(r.view + 1); expect(r.top).toBeGreaterThanOrEqual(r.bar); expect(r.n).toBeLessThan(17); expect(r.n).toBeGreaterThanOrEqual(4); expect(r.pg).toMatch(/^1 \/ [2-5]$/);
   const first = await wp.run(() => document.querySelector('#card .sw').dataset.id); await page.click('#card [data-act="ppage"][data-p="1"]');
   expect(await wp.run(() => document.querySelector('#card .sw').dataset.id)).not.toBe(first);
@@ -605,10 +605,10 @@ test('a derrick\'s hoist works: the block rides down and up under the crown on t
 test('the materials card: with a Materials store it tells what is sold and holds the stock kept, 100 % at first; FLIGHTS tells the intel bonus', async ({ wp }) => {
   await wp.boot({ we: false }); const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
   await wp.page.click('#bar [data-res="mat"]'); let t = await txt(); expect(t).toMatch(/^MATERIALS \$12 each/); expect(t).not.toContain('KEPT IN STOCK'); expect(t).not.toContain('Materials store');
-  await wp.run(() => { const S = GAME.S; SIM.at(S, 0, 0).lvl = 3; UI.draw(); }); expect(await txt()).toContain('A Materials store holds far more');
+  await wp.run(() => { const S = GAME.S; SIM.at(S, 0, 0).lvl = 3; UI.draw(); }); expect(await txt()).toContain('A Materials store holds much more');
   await wp.run(() => { const S = GAME.S; S.cells.push({ i: 1, j: 0, key: 'matstore', lvl: 1, job: null }); GAME.sync(); UI.draw(); }); t = await txt();
-  expect(t).toContain('SOLD $6 each'); expect(t).toContain('KEPT IN STOCK 100 %'); expect(t).toMatch(/is kept; what comes over it is sold at once, at half the market price\./);
-  await wp.page.click('#card [data-act="keepstock"]'); t = await txt(); expect(t).toContain('KEPT IN STOCK 25 %'); expect(t).toContain('Now 100 %'); expect(await wp.run(() => SIM.matKeep(GAME.S))).toBe(1);
+  expect(t).toContain('SOLD $6 each'); expect(t).toContain('KEPT IN STOCK 100 %'); expect(t).toMatch(/is kept; anything above that is sold right away, at half the market price\./);
+  await wp.page.click('#card [data-act="keepstock"]'); t = await txt(); expect(t).toContain('KEPT IN STOCK 25 %'); expect(t).toContain('Currently 100 %'); expect(await wp.run(() => SIM.matKeep(GAME.S))).toBe(1);
   await wp.sim(11); expect(await wp.run(() => [SIM.matKeep(GAME.S), GAME.S.sell.mat])).toEqual([0.25, 0.25]); expect(await txt()).not.toContain('The new mark');
   for (let k = 0; k < 3; k++) await wp.page.click('#card [data-act="keepstock"]'); expect(await txt()).toContain('KEPT IN STOCK 100 %');
   // FLIGHTS: what the surveys' intel has added up to
@@ -651,7 +651,7 @@ test('one-only platforms leave the build list once they stand; an attack helicop
   // the Viper under an alert
   const t = await wp.run(() => { const S = GAME.S; S.helis.push({ id: 99, type: 'attack', st: 'ready', t: 0, i: 0, j: 0 }); S.board.push({ id: 9999, kind: 'combat', min: 10, fuel: 10, chance: 0.9, reward: { money: 500 }, exp: 1e15 }); SIM.raidAlert(S, true); UI.open({ type: 'ops' }, 150, 400);
     return { txt: document.getElementById('card').textContent, off: document.querySelector('#card [data-cid="9999"]').disabled }; });
-  expect(t.txt).toContain('standing by for the raid'); expect(t.txt).toContain('held for the raid'); expect(t.off).toBe(true);
+  expect(t.txt).toContain('on standby for the raid'); expect(t.txt).toContain('on standby for the raid'); expect(t.off).toBe(true);
 });
 
 test('in a raid the patrol boats and the quadcopters leave their rounds for the raiders; a boat keeps clear of the platforms; neither turns faster than it can; after it they are back on their rounds', async ({ wp }) => {
@@ -671,7 +671,7 @@ test('in a raid the patrol boats and the quadcopters leave their rounds for the 
   expect(await wp.run(() => GUARDS.list.filter(u => u.st === 'patrol').every(u => Math.abs(Math.hypot(u.g.position.x - u.x, u.g.position.z - u.z) - (u.kind === 'boat' ? 29 : 35 + u.k * 2)) < 6 && (u.kind === 'boat' || Math.abs(u.g.position.y - 44 - u.k * 3) < 3)))).toBe(true);
 });
 
-test('review 7: a boat keeps off a pier, takes no jet and lets go of a mark led too far; fire only within reach; one record reads in the singular; Long Haul is not counted as under way', async ({ wp }) => {
+test('review 7: a boat keeps off a pier, takes no jet and lets go of a mark led too far; fire only within reach; one record reads in the singular; Long Haul is not counted as in progress', async ({ wp }) => {
   await wp.boot({ query: '?raids=cosmetic', we: false });
   await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.cells.push({ i: 1, j: 0, key: 'dock', lvl: 1, job: null }); GAME.sync(); GUARDS.sync(); });
   const r = await wp.run(() => { const P = PLATFORMS.find(p => p.key === 'dock'), o = P.group.position, K = GUARD_RUN.boat, q = P.turn(0, K.pier[0]), u = GUARDS.list[0];
@@ -688,8 +688,8 @@ test('review 7: a boat keeps off a pier, takes no jet and lets go of a mark led 
   expect(r.rocks).toBe(3); expect(r.at[0]).toBeCloseTo(0, 6); expect(r.at[1]).toBeCloseTo(0, 6); expect(r.min, 'never inside the pier circle again').toBeGreaterThanOrEqual(r.at[2] - 0.01);
   expect([r.jet, r.boat, r.let, r.farShot, r.nearShot]).toEqual([null, true, true, 0, 1]);
   const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
-  await wp.run(() => { const S = GAME.S; S.ops.flown = 1; SIM.chain(S, 'haul', true).n = 2; UI.open({ type: 'log', tab: 'medals' }, 150, 400); }); let t = await txt(); expect(t).toContain('1 contract flown'); expect(t).toContain('2 platforms standing');
-  await wp.page.click('#opsBtn'); t = await txt(); expect(t).toContain('JOURNAL QUESTS MEDALS'); expect(t).not.toContain('under way');
+  await wp.run(() => { const S = GAME.S; S.ops.flown = 1; SIM.chain(S, 'haul', true).n = 2; UI.open({ type: 'log', tab: 'medals' }, 150, 400); }); let t = await txt(); expect(t).toContain('1 contract completed'); expect(t).toContain('2 platforms built');
+  await wp.page.click('#opsBtn'); t = await txt(); expect(t).toContain('JOURNAL QUESTS MEDALS'); expect(t).not.toContain('in progress');
 });
 
 test('raiders curve onto their ring and off it, never a turn on the spot; one shot down keeps its way on; the submarine goes under and fires; the prize boat patrols', async ({ wp }) => {

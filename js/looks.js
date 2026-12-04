@@ -28,10 +28,10 @@ const LOOKS = {
     midnight: { name: 'Midnight', need: { days: 7 }, pal: { leg: 0x23272c, white: 0x3b4046, sand: 0x4b5158, orange: 0xdcae1e }, sw: [0x23272c, 0x3b4046, 0xdcae1e] }
   },
   heli: {
-    stock:  { name: 'Fleet colours', free: true, sw: [0x4b5560, 0xd8dcd6, 0x55604a] },
+    stock:  { name: 'Fleet colors', free: true, sw: [0x4b5560, 0xd8dcd6, 0x55604a] },
     rescue: { name: 'Rescue', free: true, C: 0xd8dcd6, C2: 0xc2c7c2, T: 0xc23b2e, sw: [0xd8dcd6, 0xc2c7c2, 0xc23b2e] },
     olive:  { name: 'Olive', need: { flown: 25 }, C: 0x55604a, C2: 0x485240, T: 0x1b1d20, sw: [0x55604a, 0x485240, 0x1b1d20] },
-    sea:    { name: 'Sea grey', need: { repelled: 5 }, C: 0x5f6b78, C2: 0x4f5a66, T: 0xd6d9d2, sw: [0x5f6b78, 0x4f5a66, 0xd6d9d2] },
+    sea:    { name: 'Sea gray', need: { repelled: 5 }, C: 0x5f6b78, C2: 0x4f5a66, T: 0xd6d9d2, sw: [0x5f6b78, 0x4f5a66, 0xd6d9d2] },
     sand:   { name: 'Sand', need: { platforms: 10 }, C: 0xb9a171, C2: 0xa08a5c, T: 0x5a4a2c, sw: [0xb9a171, 0xa08a5c, 0x5a4a2c] },
     black:  { name: 'Night', price: 15000, C: 0x26292d, C2: 0x1e2023, T: 0xdcae1e, sw: [0x26292d, 0x1e2023, 0xdcae1e] },
     yard:   { name: 'Yard yellow', need: { platforms: 6 }, C: 0xd2a021, C2: 0xb98a18, T: 0x1b1d20, sw: [0xd2a021, 0xb98a18, 0x1b1d20] },
@@ -90,7 +90,7 @@ function camoTones(L, hex) {
   const t = L.tone || [0.6, 0.35], ch = k => (hex >> k) & 255, mk = f => (f(ch(16)) << 16) | (f(ch(8)) << 8) | f(ch(0));
   return [hex, L.style === 'weather' ? 0x80503a : mk(v => Math.round(v * t[0])), L.style === 'weather' ? mk(v => Math.round(v * t[0])) : mk(v => Math.round(v + (255 - v) * t[1]))];
 }
-const LOOK_NEED = { platforms: n => `${n} platforms standing`, flown: n => `${n} contracts flown`, repelled: n => `${n} raids held off`, days: n => `${n} ${n === 1 ? 'day' : 'days'} of running`, rating: n => `base rating ${n}` };
+const LOOK_NEED = { platforms: n => `${n} platforms built`, flown: n => `${n} contracts completed`, repelled: n => `${n} raids stopped`, days: n => `${n} ${n === 1 ? 'day' : 'days'} played`, rating: n => `base rating ${n}` };
 
 Object.assign(SIM, {
   lookInit(S) { S.look = { base: 'stock', heli: 'stock', camo: 'none', camoH: 'none', frame: 'stock', got: [] }; },

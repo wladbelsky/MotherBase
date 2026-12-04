@@ -11,7 +11,7 @@ const DOCTRINES = {
   balanced: { name: 'Balanced', w: { rig: 2.0, refinery: 1.6, storage: 1.4, matstore: 0.7, helipad: 1.6, hangar: 0.8, quarters: 1.5, workshop: 1.2, comms: 1.2, medbay: 0.8, defence: 0.8, dock: 1.2, boatyard: 0.5, dronebay: 0.4 } },
   economy:  { name: 'Economy',  w: { rig: 3.0, refinery: 2.2, storage: 1.8, matstore: 0.9, helipad: 1.0, hangar: 0.5, quarters: 1.2, workshop: 1.4, comms: 0.8, medbay: 0.5, defence: 0.4, dock: 1.6, boatyard: 0.3, dronebay: 0.2 } },
   aviation: { name: 'Aviation', w: { rig: 1.6, refinery: 2.0, storage: 1.2, matstore: 0.5, helipad: 3.0, hangar: 2.0, quarters: 1.8, workshop: 1.0, comms: 1.6, medbay: 1.2, defence: 0.6, dock: 1.0, boatyard: 0.4, dronebay: 0.4 } },
-  defence:  { name: 'Defence',  w: { rig: 1.8, refinery: 1.4, storage: 1.2, matstore: 0.5, helipad: 1.6, hangar: 0.8, quarters: 1.6, workshop: 1.0, comms: 1.0, medbay: 1.4, defence: 3.0, dock: 1.0, boatyard: 2.0, dronebay: 2.0 } }
+  defence:  { name: 'Defense',  w: { rig: 1.8, refinery: 1.4, storage: 1.2, matstore: 0.5, helipad: 1.6, hangar: 0.8, quarters: 1.6, workshop: 1.0, comms: 1.0, medbay: 1.4, defence: 3.0, dock: 1.0, boatyard: 2.0, dronebay: 2.0 } }
 };
 
 Object.assign(SIM, {

@@ -68,13 +68,13 @@ test('the PAINT card: swatches, what a locked one asks for, buying one, the base
   await wp.boot();
   await wp.page.click('#paintBtn');
   let c = await wp.run(() => ({ txt: document.getElementById('card').innerText.replace(/\s+/g, ' '), sw: [...document.querySelectorAll('#card .sw')].map(b => [b.dataset.slot + '.' + b.dataset.id, b.disabled, b.className.replace('sw', '').trim()]), on: document.getElementById('paintBtn').classList.contains('on') }));
-  expect(c.on).toBe(true); expect(c.txt).toContain('PAINT SHOP'); expect(c.txt).toContain('COLOUR SCHEME'); expect(c.txt).toContain('CAMOUFLAGE');
+  expect(c.on).toBe(true); expect(c.txt).toContain('PAINT SHOP'); expect(c.txt).toContain('COLOR SCHEME'); expect(c.txt).toContain('CAMOUFLAGE');
   expect(c.sw.find(s => s[0] === 'base.stock')).toEqual(['base.stock', false, 'on']); expect(c.sw.find(s => s[0] === 'base.slate')).toEqual(['base.slate', false, '']);
   expect(c.sw.find(s => s[0] === 'base.coral'), 'a medal\'s look is not listed until it is won').toBe(undefined); expect(c.sw.find(s => s[0] === 'base.desert')).toEqual(['base.desert', true, 'poor locked']);
-  expect(c.txt).not.toContain('platforms standing'); expect(c.txt).toContain('$20.0k');
+  expect(c.txt).not.toContain('platforms built'); expect(c.txt).toContain('$20.0k');
   const open = await wp.run(() => ['base', 'camo'].map(s => Object.keys(LOOKS[s]).filter(id => !LOOKS[s][id].need).length)); expect(open[0]).toBeLessThan(12); expect(open[0]).toBeGreaterThan(4);
   expect([c.sw.filter(s => s[0].startsWith('base.')).length, c.sw.filter(s => s[0].startsWith('camo.')).length]).toEqual(open);
-  await wp.run(() => { GAME.S.ops.flown = 50; UI.draw(); });   // Navy: 50 contracts flown
+  await wp.run(() => { GAME.S.ops.flown = 50; UI.draw(); });   // Navy: 50 contracts completed
   expect(await wp.run(() => { const b = document.querySelector('#card .sw[data-slot="base"][data-id="navy"]'); return b ? [b.disabled, b.className] : null; })).toEqual([false, 'sw']); await wp.run(() => { GAME.S.ops.flown = 0; UI.draw(); });
   await wp.page.click('#card .sw[data-id="arctic"]');
   expect(await wp.run(() => [GAME.S.look.base, PAL.leg, document.querySelector('#card .sw.on[data-slot="base"]').dataset.id])).toEqual(['arctic', 0xe4e7ea, 'arctic']);

@@ -62,7 +62,7 @@ test('a platform\'s card: what it gives, the upgrade with its price or what it s
   await wp.boot();
   await click(wp, 0, 0);
   let txt = await wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
-  expect(txt).toContain('COMMAND level 1'); expect(txt).toContain('+10 oil / min'); expect(txt).toContain('up to 8 platforms'); expect(txt).toContain('LEVEL 2'); expect(txt).toContain('Needs 6 platforms standing');
+  expect(txt).toContain('COMMAND level 1'); expect(txt).toContain('+10 oil / min'); expect(txt).toContain('up to 8 platforms'); expect(txt).toContain('LEVEL 2'); expect(txt).toContain('Needs 6 platforms built');
   expect(await wp.run(() => document.querySelector('#card .act').disabled)).toBe(true);
   // a rig built at once, then upgraded from its card
   await wp.run(() => { GAME.S.res.money = 1e5; GAME.S.res.mat = 1e4; const r = GAME.build(1, 0, 'rig'); __t.sim(r.time + 2); UI.close(); __t.render(); });
@@ -146,7 +146,7 @@ test('CREW: the departments, the roster a page at a time, a department picked, a
   c = await wp.run(() => ({ men: document.querySelectorAll('#card .row.man').length, txt: document.getElementById('card').innerText.replace(/\s+/g, ' ') }));
   expect(c.men).toBe(1); expect(c.txt).toContain('ROSTER — AVIATION'); expect(c.txt).toContain(names[1]);
   await wp.page.click('#card .row.man');
-  expect(await wp.run(() => document.querySelector('#card .more').textContent)).toMatch(/^Operator · Aviation · on (duty|a contract) · aboard since 21 Jun 2026$/);
+  expect(await wp.run(() => document.querySelector('#card .more').textContent)).toMatch(/^Operator · Aviation · on (duty|a contract) · joined 21 Jun 2026$/);
   // DISMISS beside the record: asked once more, then the person is gone and the department has one fewer; not somebody out on a contract
   const gone = await wp.run(() => { const p = SIM.enlist(GAME.S, 1, 1); UI.draw(); return p.id; }), n0 = await wp.run(() => GAME.S.staff.length);   // somebody new, on duty for certain
   await wp.page.click(`#card .row.man[data-id="${gone}"]`); expect(await wp.run(() => [+document.querySelector('#card .who .mini').dataset.id, document.querySelector('#card .who .mini').disabled])).toEqual([gone, false]);
@@ -173,13 +173,13 @@ test('CREW: the departments, the roster a page at a time, a department picked, a
   await wp.sim(8);
   const call = await wp.run(() => SIM.person(SIM.who(GAME.S, GAME.events.find(e => e.type === 'launch').crew[0])).call);
   const radio = await wp.run(() => document.getElementById('radio').innerText);
-  expect(radio).toContain(call + ' is off in the Blackhawk');
+  expect(radio).toContain(call + ' takes off in the Blackhawk');
   await wp.sim(20);
   expect(await wp.run(() => [document.getElementById('hud').classList.contains('away'), getComputedStyle(document.getElementById('radio')).opacity, document.querySelectorAll('#radio div').length])).toEqual([true, '1', 0]);
   await wp.run(() => { GAME.note([{ type: 'dept', d: 2, lvl: 4 }, { type: 'hired', ids: [1] }, { type: 'built', key: 'rig' }]); });
   await wp.sim(6);
   const lines = await wp.run(() => [...document.querySelectorAll('#radio div')].map(d => d.textContent.replace(/^\d\d:\d\d/, '')));
-  expect(lines[0], 'a level gained names the contracts it opens').toBe('Engineering is now level 4. New contracts: Tower section lift.'); expect(lines[1]).toMatch(/^Welcome aboard: .+ “.+” — Extraction\.$/); expect(lines[2]).toBe('Drilling rig is standing.');
+  expect(lines[0], 'a level gained names the contracts it opens').toBe('Engineering is now level 4. New contracts: Tower section lift.'); expect(lines[1]).toMatch(/^Welcome aboard: .+ “.+” — Extraction\.$/); expect(lines[2]).toBe('Drilling rig is built.');
 });
 
 test('back after hours: "while you were away" sums it up and the radio says welcome; the command card holds the autopilot', async ({ wp }) => {
@@ -193,7 +193,7 @@ test('back after hours: "while you were away" sums it up and the radio says welc
   const a = await wp.run(() => ({ hidden: document.getElementById('away').hidden, txt: document.getElementById('away').innerText.replace(/\s+/g, ' '), credited: GAME.away.credited }));
   expect(a.hidden).toBe(false); expect(a.credited).toBe(8 * 3600);
   expect(a.txt).toContain('WHILE YOU WERE AWAY 10h 30m'); expect(a.txt).toMatch(/\+\$[\d.]+k earned/); expect(a.txt).toContain('2 jobs finished — 2 new platforms');
-  expect(a.txt).toContain('1 helicopter came home'); expect(a.txt).toContain('Only the first 8h 00m counted — Comms raises it.');
+  expect(a.txt).toContain('1 helicopter returned'); expect(a.txt).toContain('Only the first 8h 00m counted — a Comms platform raises this limit.');
   await wp.sim(60);
   expect(await wp.run(() => [document.getElementById('away').hidden, document.getElementById('hud').classList.contains('away'), getComputedStyle(document.getElementById('away')).opacity]), 'it waits for somebody to be there').toEqual([false, true, '1']);
   expect(await wp.run(() => RADIO.lines.concat(RADIO.q.map(s => ({ s }))).length), 'said once on the radio').toBe(0);
@@ -266,12 +266,12 @@ test('a helipad\'s card: its helicopters and what can be bought for a free bay; 
   expect(await wp.run(() => document.getElementById('bar').innerText.replace(/\s+/g, ' '))).toContain('FLEET 1 / 1 ready · 1 free');
   await click(wp, 1, 0);
   let c = await wp.run(() => ({ txt: document.getElementById('card').innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('#card [data-act="heli"]')].map(b => [b.dataset.type, b.disabled, b.className.replace('row', '').trim()]) }));
-  expect(c.txt).toContain('bases 1 helicopter'); expect(c.txt).toContain('HELICOPTERS 0 / 1'); expect(c.txt).toContain('needs this platform at level 2');
+  expect(c.txt).toContain('holds 1 helicopter'); expect(c.txt).toContain('HELICOPTERS 0 / 1'); expect(c.txt).toContain('needs this platform at level 2');
   expect(c.rows).toEqual([['light', false, ''], ['medium', false, ''], ['heavy', true, 'locked'], ['attack', true, 'locked']]);
   await wp.page.click('#card [data-act="heli"][data-type="medium"]');
   c = await wp.run(() => ({ helis: GAME.S.helis.map(h => [h.type, h.st, h.i]), money: GAME.S.res.money, txt: document.getElementById('card').innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('#card [data-act="heli"]')].every(b => b.disabled) }));
   expect(c.helis).toEqual([['light', 'ready', 0], ['medium', 'service', 1]]); expect(c.money).toBe(1000);
-  expect(c.txt).toContain('HELICOPTERS 1 / 1'); expect(c.txt).toContain('Puma medium · being made ready'); expect(c.txt).toContain('no free bay — upgrade'); expect(c.rows).toBe(true);
+  expect(c.txt).toContain('HELICOPTERS 1 / 1'); expect(c.txt).toContain('Puma medium · being prepared'); expect(c.txt).toContain('no free bay — upgrade'); expect(c.rows).toBe(true);
   await wp.sim(62);
   expect(await wp.run(() => [GAME.S.helis[1].st, HELIS.list.length, HELIS.list[1].g.visible, RADIO.q.concat(RADIO.lines.map(l => l.s)).some(s => /A new Puma joins the fleet/.test(s)) || GAME.events.some(e => e.type === 'bought')])).toEqual(['ready', 2, true, true]);
   // selling asks once more
@@ -293,11 +293,11 @@ test('DISMANTLE on a platform card asks once more, then the platform is gone and
   await wp.sim(0.3);
   const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
   await wp.run(() => UI.open({ type: 'platform', i: 0, j: 0 })); expect(await txt(), 'not the command platform').not.toContain('DISMANTLE');
-  await wp.run(() => UI.open({ type: 'platform', i: 1, j: 0 })); expect(await txt()).toContain('other platforms hang on it');
+  await wp.run(() => UI.open({ type: 'platform', i: 1, j: 0 })); expect(await txt()).toContain('other platforms connect through it');
   await wp.run(() => UI.open({ type: 'platform', i: 2, j: 0 })); expect(await txt()).toContain('DISMANTLE');
   const before = await wp.run(() => ({ n: PLATFORMS.length, money: GAME.S.res.money }));
-  await wp.page.click('#card [data-act="scrap"]'); expect(await txt()).toContain('TAKE IT DOWN?'); expect(await wp.run(() => GAME.S.cells.length)).toBe(3);
-  await wp.page.click('#card [data-act="keep"]'); expect(await txt()).not.toContain('TAKE IT DOWN?');
+  await wp.page.click('#card [data-act="scrap"]'); expect(await txt()).toContain('DISMANTLE IT?'); expect(await wp.run(() => GAME.S.cells.length)).toBe(3);
+  await wp.page.click('#card [data-act="keep"]'); expect(await txt()).not.toContain('DISMANTLE IT?');
   await wp.page.click('#card [data-act="scrap"]'); await wp.page.click('#card [data-act="scrap"]'); await wp.sim(0.3);
   const after = await wp.run(() => ({ n: PLATFORMS.length, money: GAME.S.res.money, cells: GAME.S.cells.map(c => c.key), card: !document.getElementById('card').hidden, radio: document.getElementById('radio').innerText }));
   expect(after.n).toBe(before.n - 1); expect(after.cells).toEqual(['command', 'rig']); expect(after.money).toBeGreaterThan(before.money); expect(after.card).toBe(false);
@@ -336,7 +336,7 @@ test('a helipad or a hangar at its last level with every bay taken offers no hel
   expect((await rows('helipad', 3, 2))[0]).toBe(4); expect((await rows('helipad', 2, 2))[0], 'full, but a level to go: the rows say so').toBe(4); expect((await rows('hangar', 3, 5))[0]).toBe(4);
 });
 
-test('the training ground\'s card: a department and an order, each stepped by its button; who is on a course and the seats free; CREW says who is on one', async ({ wp }) => {
+test('the training ground\'s card: a department and an order, each stepped by its button; who is in training and the seats free; CREW says who is on one', async ({ wp }) => {
   await wp.boot({ we: false }); const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
   await wp.run(() => { const S = GAME.S; S.ops.auto = false; S.staff = []; for (let g = 1; g <= 3; g++) SIM.enlist(S, 0, g); S.cells.push({ i: 1, j: 0, key: 'academy', lvl: 2, job: null }); GAME.sync(); UI.open({ type: 'platform', i: 1, j: 0 }); });
   let t = await txt(); expect(t).toContain('TRAINING NOBODY BALANCED'); expect(t).toContain('trains 3 at a time'); expect((t.match(/Free seat/g) || []).length).toBe(2); expect(t).toContain('pick a department');
@@ -345,30 +345,30 @@ test('the training ground\'s card: a department and an order, each stepped by it
   await wp.sim(6); await wp.run(() => UI.draw()); t = await txt(); expect(t).toMatch(/EXT · Specialist → Chief/); expect(t).toMatch(/EXT · Operator → Specialist/); expect(t).not.toContain('Free seat');
   for (let k = 0; k < 6; k++) await wp.page.click('#card [data-act="trdept"]'); expect(await wp.run(() => SIM.academy(GAME.S).tr.d), 'round the departments and back to nobody').toBe(null);
   await wp.page.click('#crewBtn'); const id = await wp.run(() => GAME.S.staff.find(p => p.tr).id); await wp.page.click(`#card .row.man[data-id="${id}"]`);
-  expect(await txt()).toContain('on a course'); expect(await wp.run(() => [document.querySelector('#card .who .mini').disabled, !!document.querySelector('#card .dot.training')])).toEqual([true, true]);
+  expect(await txt()).toContain('in training'); expect(await wp.run(() => [document.querySelector('#card .who .mini').disabled, !!document.querySelector('#card .dot.training')])).toEqual([true, true]);
 });
 
 test('the journal: from FLIGHTS; a chain shows what was flown and only the next leg, a finished one all of it and what it gave; the medals', async ({ wp }) => {
   await wp.boot({ we: false }); const txt = () => wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '));
   await wp.page.click('#opsBtn'); expect(await txt()).toContain('JOURNAL QUESTS MEDALS');
-  await wp.page.click('#card [data-act="log"][data-tab="quests"]'); let t = await txt(); expect(t).toMatch(/^JOURNAL special contracts/); expect(t).toContain('No special contract has come yet');
+  await wp.page.click('#card [data-act="log"][data-tab="quests"]'); let t = await txt(); expect(t).toMatch(/^JOURNAL special contracts/); expect(t).toContain('No special contracts yet');
   // Oil Rush two legs in, The Wreck one, Drifter flown out; Black Flag never heard of
   await wp.run(() => { const S = GAME.S; SIM.chain(S, 'rush', true).step = 2; S.saga.step = 1; SIM.chain(S, 'drift', true).step = 3; SIM.chain(S, 'flag', true); UI.draw(); });
   expect(await wp.run(() => [...document.querySelectorAll('#card [data-act="quest"]')].map(b => [b.dataset.id, b.querySelector('.cost').textContent]))).toEqual([['wreck', '1 / 7'], ['rush', '2 / 3'], ['drift', 'DONE']]);
   await wp.page.click('#card [data-act="quest"][data-id="rush"]'); t = await txt();
-  expect(t).toContain('★ OIL RUSH 2 / 3'); expect(t).toContain('The geologists think there is oil under the shoal: a well of our own.');
+  expect(t).toContain('★ OIL RUSH 2 / 3'); expect(t).toContain('A chance to own an oil well outside the base.');
   expect(await wp.run(() => [...document.querySelectorAll('#card .leg')].map(e => [e.className, e.querySelector('b').textContent]))).toEqual([['leg done', '✔ Wildcat'], ['leg done', '✔ Heavy Iron'], ['leg next', '▸ Claim Jumpers']]);
-  expect(t).toContain('$500'); expect(t).toContain('Somebody else wants the well.'); expect(t, 'what it gives is not told before it is flown').not.toContain('oil a minute');
+  expect(t).toContain('$500'); expect(t).toContain('Someone else wants the well.'); expect(t, 'what it gives is not told before it is completed').not.toContain('oil per minute');
   await wp.page.click('#card [data-act="quest"][data-id=""]'); await wp.page.click('#card [data-act="quest"][data-id="wreck"]'); t = await txt();
-  expect(t).toContain('✔ Cold Trail'); expect(t).toContain('Ghost (helicopter camouflage)'); expect(t).toContain('▸ Night Ferry'); expect(t).not.toContain('Broken Tow'); expect(t).toContain('5 more to come after it.'); expect(t).not.toContain('Iron Frame');
+  expect(t).toContain('✔ Cold Trail'); expect(t).toContain('Ghost (helicopter camouflage)'); expect(t).toContain('▸ Night Ferry'); expect(t).not.toContain('Broken Tow'); expect(t).toContain('5 more missions after this one.'); expect(t).not.toContain('Iron Frame');
   await wp.page.click('#card [data-act="quest"][data-id=""]'); await wp.page.click('#card [data-act="quest"][data-id="drift"]'); t = await txt();
-  expect(await wp.run(() => document.querySelectorAll('#card .leg.done').length)).toBe(3); expect(t).toContain('It gave: room for one platform over the limit.'); expect(await wp.run(() => document.querySelectorAll('#card .leg.next').length)).toBe(0);
+  expect(await wp.run(() => document.querySelectorAll('#card .leg.done').length)).toBe(3); expect(t).toContain('Reward: room for one platform over the limit.'); expect(await wp.run(() => document.querySelectorAll('#card .leg.next').length)).toBe(0);
   // the medals: marks won, the next one, the looks they brought — one not won names none
   await wp.run(() => { GAME.S.ops.flown = 30; }); await wp.page.click('#card [data-act="log"][data-tab="medals"]'); t = await txt();
-  expect(await wp.run(() => [...document.querySelectorAll('#card .leg > b')].map(b => b.firstChild.textContent))).toEqual(['Aviator', 'Builder', 'Defender', 'Long watch', 'Renown', 'Fortune']);
-  expect(t).toMatch(/Aviator 2 \/ 11 ★ 30 contracts flown · next at 40 · 2 looks ▾/); expect(t, 'short until one is opened').not.toContain('won:'); expect(await wp.run(() => document.querySelectorAll('#card .leg .prog').length)).toBe(6);
-  await wp.page.click('#card [data-act="medal"][data-k="flown"]'); t = await txt(); expect(t).toContain('won: Blotch (helicopter camouflage) · Olive (helicopter scheme) — the next mark brings another'); expect(t).not.toContain('Navy');
-  await wp.page.click('#card [data-act="medal"][data-k="flown"]'); expect(await txt()).not.toContain('won:');
+  expect(await wp.run(() => [...document.querySelectorAll('#card .leg > b')].map(b => b.firstChild.textContent))).toEqual(['Aviator', 'Builder', 'Defender', 'Veteran', 'Reputation', 'Fortune']);
+  expect(t).toMatch(/Aviator 2 \/ 11 ★ 30 contracts completed · next at 40 · 2 skins ▾/); expect(t, 'short until one is opened').not.toContain('Unlocked:'); expect(await wp.run(() => document.querySelectorAll('#card .leg .prog').length)).toBe(6);
+  await wp.page.click('#card [data-act="medal"][data-k="flown"]'); t = await txt(); expect(t).toContain('Unlocked: Blotch (helicopter camouflage) · Olive (helicopter color scheme) — the next star unlocks another'); expect(t).not.toContain('Navy');
+  await wp.page.click('#card [data-act="medal"][data-k="flown"]'); expect(await txt()).not.toContain('Unlocked:');
   await wp.page.click('#card [data-act="logops"]'); expect(await txt()).toMatch(/^FLIGHT/);
   // a phone: the journal keeps inside the screen
   await wp.page.setViewportSize({ width: 390, height: 780 }); await wp.run(() => { resize(); UI.refresh(); }); await wp.page.click('#card [data-act="log"][data-tab="medals"]');
@@ -389,6 +389,6 @@ test('a special operative in the roster: marked, his record tells who he is, no 
   await wp.page.click('#crewBtn'); await wp.run(() => { UI.card.dept = DEPT_I.sec; UI.draw(); });
   expect(await wp.run(i => { const b = document.querySelector(`#card .row.man[data-id="${i}"] b`); return [b.textContent, b.classList.contains('gold')]; }, id)).toEqual(['★ John Zmeyev “Jack”', true]);
   await wp.page.click(`#card .row.man[data-id="${id}"]`); const t = await txt(); expect(t).toContain('Master · Security · on duty · ★ went into the jungle alone'); expect(await wp.run(() => !!document.querySelector('#card .who .mini'))).toBe(false);
-  await wp.run(() => UI.open({ type: 'log', tab: 'quests', q: 'jungle' }, 150, 400)); const j = await txt(); expect(j).toContain('✔ Operation Snake Catcher'); expect(j).toContain('John Zmeyev joins Security'); expect(j).toContain('It gave: John Zmeyev serves with Security.');
+  await wp.run(() => UI.open({ type: 'log', tab: 'quests', q: 'jungle' }, 150, 400)); const j = await txt(); expect(j).toContain('✔ Operation Snake Catcher'); expect(j).toContain('John Zmeyev joins Security'); expect(j).toContain('Reward: special operative John Zmeyev on your crew.');
   await wp.sim(4); expect(await wp.run(() => document.getElementById('radio').innerText)).toContain('John Zmeyev reports to Security');
 });

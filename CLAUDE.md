@@ -432,6 +432,11 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **Right panel** (collapsible, tabs): Contracts / Helicopters / Departments / Personnel / Log / Save.
 - **Radio feed** at the bottom (as CarrierWallpaper's subtitles), kept above the Windows taskbar (`CFG.hudBottom`).
 - Quiet hints: a mark on BUILD when something is affordable; the first 10 minutes, three tutorial steps in the feed.
+- **How the interface is worded** (the user, 2026-12-04: correct but hard for somebody whose first language is not English — "won:", "It gave:",
+  "platforms standing", "flown"): **American English** (color, defense, armor, refueling) **in plain words** — built, completed, reward,
+  unlocked, damaged, in training — and whole plain sentences; nothing literary or nautical where a common word does, and not childish
+  either. In the journal a chain's line (`CHAINS[id].about`) says what the whole chain is, never its first leg's text again. Code
+  comments and this file are not bound by it.
 - **The interface is in English only** (the user, 2026-12-02: one language for now). HUD scale, a "clean wallpaper" mode (no HUD at all; only with `autopilot: full`).
 - Outside WE: the siblings' settings drawer plus debug parameters `?ts=N`, `?money=`, `?demo=1`.
 
@@ -1135,7 +1140,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=107`.
+  (WE's CEF caches aggressively). Current: `v=108`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

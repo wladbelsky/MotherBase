@@ -27,7 +27,7 @@ const GRADES = ['Deckhand', 'Operator', 'Specialist', 'Chief', 'Master'];
    the roster, `hail` on the radio when they come. A new one is a row here and an `agent` on a leg. **Keys are saved: append only.**
    Nods to other games are welcome in names like these — close, never one to one (CLAUDE.md). */
 const OPERATIVES = {
-  zmeyev: { first: 'John', last: 'Zmeyev', call: 'Jack', d: 'sec', g: 5, tough: true, bio: 'went into the jungle alone and came out with the job done; never laid up', hail: 'A stranger walks off the helicopter out of the jungle: John Zmeyev reports to Security.' }
+  zmeyev: { first: 'John', last: 'Zmeyev', call: 'Jack', d: 'sec', g: 5, tough: true, bio: 'went into the jungle alone and got the job done; never gets wounded', hail: 'A stranger steps off the helicopter, straight from the jungle: John Zmeyev reports to Security.' }
 };
 /* the training ground: s a course takes by the grade held (1 → 2 … 4 → 5; the difficulty scales it), and the order people are taken in —
    the highest grades first, the lowest first, or one and the other in turn */

@@ -8,19 +8,19 @@ const fmtTime = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3
 /* what a module's level gives, as short lines */
 const GIVES = {
   oil: v => `+${v} oil / min`, refine: v => `refines ${v} oil / min`, cap: v => `stores ${fmt(v.oil)} oil · ${fmt(v.fuel)} fuel · ${fmt(v.mat)} materials`,
-  limit: v => `up to ${v} platforms`, bays: v => `bases ${v} ${v === 1 ? 'helicopter' : 'helicopters'}`, staff: v => `houses ${v} people`, speed: v => `builds ×${v} faster`,
-  discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `away time up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
-  guard: v => `defence ${v}`, guard0: v => `defence ${v}: a gun and a patrol boat`, boats: v => `${v} patrol ${v === 1 ? 'boat' : 'boats'} out`, drones: v => `${v} drones up`, frame: v => `the Iron Frame: defence +${v}`, glory: v => `+${v} base rating`, mat_in: v => `+${v} materials / min by ship`, seats: v => `trains ${v} at a time, a grade a course`, hold: v => `sells up to ${fmt(v)} oil to the ship at +${Math.round((SHIP_PREMIUM - 1) * 100)} %`
+  limit: v => `up to ${v} platforms`, bays: v => `holds ${v} ${v === 1 ? 'helicopter' : 'helicopters'}`, staff: v => `room for ${v} people`, speed: v => `builds ×${v} faster`,
+  discount: v => `costs −${Math.round(v * 100)} %`, offline: v => `offline progress up to ${v} h`, tier: v => `contract tier ${v}`, heal: v => `recovery ×${v}`,
+  guard: v => `defense ${v}`, guard0: v => `defense ${v}: a gun and a patrol boat`, boats: v => `${v} patrol ${v === 1 ? 'boat' : 'boats'}`, drones: v => `${v} drones`, frame: v => `the Iron Frame: defense +${v}`, glory: v => `+${v} base rating`, mat_in: v => `+${v} materials / min by ship`, seats: v => `trains ${v} at a time, one grade per course`, hold: v => `sells up to ${fmt(v)} oil to the ship at +${Math.round((SHIP_PREMIUM - 1) * 100)} %`
 };
-const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one may stand', busy: 'Work in progress', max: 'Top level', down: 'Out of action', alert: 'Standing by for the raid', empty: '', unknown: '' };
+const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one allowed', busy: 'Work in progress', max: 'Top level', down: 'Damaged', alert: 'On standby for the raid', empty: '', unknown: '' };
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
 /* a surprise kept back: a module marked secret is not on the list of things to build until what it asks for stands */
 function secretKey(S, k) { return !!DEFS[k].secret && !SIM.count(S, k) && SIM.missing(S, k, 1).length > 0; }
 /* what a special contract's leg brings beside its pay */
-function sagaGives(L) { const k = L.look && (Array.isArray(L.look[0]) ? L.look[0] : L.look); return L.frame ? 'the Iron Frame' : k ? LOOKS[k[0]][k[1]].name + ' paint' : L.gives || 'a lead'; }
+function sagaGives(L) { const k = L.look && (Array.isArray(L.look[0]) ? L.look[0] : L.look); return L.frame ? 'the Iron Frame' : k ? LOOKS[k[0]][k[1]].name + ' paint' : L.gives || 'a clue'; }
 /* an attack helicopter ready but kept for a raid (it cannot be sent out: SIM.canDispatch 'alert'; the user, 2026-12-03: nothing said why): what the cards say of it */
-function heliBusy(S, x) { if (x.st !== 'ready' || !HELI[x.type].combat) return ''; const V = typeof HELIS !== 'undefined' && HELIS.list.find(v => v.id === x.id); return V && (V.ph === 'cap' || V.cap) ? 'up against the raid' : S.raid && S.raid.alert ? 'standing by for the raid' : ''; }
-function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms standing` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : m.what === 'saga' ? `the special contract ${SAGA[m.need - 1].name}` : m.what === 'chain' ? `the special contract ${SAGA[CHAINS[m.id].legs[m.need - 1]].name}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
+function heliBusy(S, x) { if (x.st !== 'ready' || !HELI[x.type].combat) return ''; const V = typeof HELIS !== 'undefined' && HELIS.list.find(v => v.id === x.id); return V && (V.ph === 'cap' || V.cap) ? 'fighting the raid' : S.raid && S.raid.alert ? 'on standby for the raid' : ''; }
+function needText(miss) { return 'Needs ' + miss.map(m => m.what === 'platforms' ? `${m.need} platforms built` : m.what === 'dept' ? `${DEPTS[m.d].name} at level ${m.need}` : m.what === 'saga' ? `the special contract ${SAGA[m.need - 1].name}` : m.what === 'chain' ? `the special contract ${SAGA[CHAINS[m.id].legs[m.need - 1]].name}` : `${DEFS[m.what].name} level ${m.need}`).join(', '); }
 function costHtml(S, c) { const r = S.res, cls = (have, need) => have >= need ? '' : ' class="short"'; return `<span${cls(r.money, c.money)}>$${fmt(c.money)}</span> · <span${cls(r.mat, c.mat)}>${fmt(c.mat)} mat</span>`; }
 
 /* the browser's SETTINGS card (a wallpaper in Wallpaper Engine has its properties there instead): a row a setting,
@@ -58,7 +58,7 @@ const SAVEIO = {
   offer(code) {
     const r = SAVE.importCode(code, s => SIM.valid(s)); if (!r.state) { RADIO.say(this.why(r.error)); return r; }
     const S = r.state, days = Math.floor((S.stats.played + S.stats.offline) / 86400);
-    UI.ask(`<b>IMPORT THIS SAVE?</b><span>${S.cells.length} ${S.cells.length === 1 ? 'platform' : 'platforms'}, $${fmt(S.res.money)}, ${S.staff ? S.staff.length : 0} aboard, ${days} ${days === 1 ? 'day' : 'days'} of running. The game on now is kept as a snapshot.</span>`, 'IMPORT', () => { const q = GAME.importCode(code); RADIO.say(q.state ? 'Save imported.' : this.why(q.error)); UI.close(); UI.setMode(null); });
+    UI.ask(`<b>IMPORT THIS SAVE?</b><span>${S.cells.length} ${S.cells.length === 1 ? 'platform' : 'platforms'}, $${fmt(S.res.money)}, ${S.staff ? S.staff.length : 0} aboard, ${days} ${days === 1 ? 'day' : 'days'} played. Your current game is saved as a backup.</span>`, 'IMPORT', () => { const q = GAME.importCode(code); RADIO.say(q.state ? 'Save imported.' : this.why(q.error)); UI.close(); UI.setMode(null); });
     return r;
   },
   /* the "Save code" property of Wallpaper Engine: a code not seen before is offered (UI.update calls take once the interface is up) */
@@ -94,7 +94,7 @@ const SAVEIO = {
     if (!this.box) { const b = this.box = document.createElement('div'); b.id = 'qrbox'; b.innerHTML = '<canvas></canvas><div class="t"></div><div><button data-a="img">SAVE THE IMAGE</button><button data-a="x">CLOSE</button></div>'; document.body.appendChild(b);
       b.querySelector('[data-a=x]').onclick = () => { b.hidden = true; }; b.querySelector('[data-a=img]').onclick = () => { const a = document.createElement('a'); a.href = b.querySelector('canvas').toDataURL('image/png'); a.download = this.name().replace('.txt', '.png'); a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }; }
     this.paint(q, this.box.querySelector('canvas')); this.box.querySelector('[data-a=img]').hidden = !!CFG.we;
-    this.box.querySelector('.t').textContent = 'Point a phone\u2019s camera at it: the game opens there with this save, and asks before taking it.'; this.box.hidden = false; return q;
+    this.box.querySelector('.t').textContent = 'Point your phone\u2019s camera at it. The game opens there with this save and asks before loading it.'; this.box.hidden = false; return q;
   },
   /* a picture of a code → the save in it, offered */
   async fromImage(src) {
@@ -103,7 +103,7 @@ const SAVEIO = {
       if (typeof BarcodeDetector !== 'undefined') try { const r = await new BarcodeDetector({ formats: ['qr_code'] }).detect(cv); if (r && r[0]) text = r[0].rawValue; } catch (e) { /* our own reader then */ }
       if (!text) text = QR.read(c.getImageData(0, 0, w, h).data, w, h);
     } catch (e) { text = null; }
-    if (!text) { RADIO.say('No save was found in that picture: it wants the QR image as it was saved, or a screenshot of it.'); return { error: 'format' }; }
+    if (!text) { RADIO.say('No save found in that picture. Use the saved QR image or a screenshot of it.'); return { error: 'format' }; }
     return this.offerAny(text);
   },
   pickImage() { if (!this.imgIn) { const i = this.imgIn = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.id = 'saveQr'; i.style.display = 'none'; i.onchange = () => { const f = i.files && i.files[0]; if (f) createImageBitmap(f).then(b => this.fromImage(b), () => RADIO.say('That picture could not be opened.')); }; document.body.appendChild(i); } this.imgIn.value = ''; this.imgIn.click(); },
@@ -116,19 +116,19 @@ const TOUCH_SLOP = 12;   // px a finger may wander and still be a tap
 const BTN_DIM = 20;   // s the bottom buttons are left alone before they go 70 % clear (the pointer over them brings them back)
 const HELLO_SHOW = 180;   // s the welcome to a new base stays once somebody is there
 const AWAY_SHOW = 40, AWAY_IDLE = 300;   // (AWAY_MIN, js/game.js: time away worth a summary;) how long it stays up once somebody is there (the mouse has moved); and with nobody there at all
-const PILOT_NOTE = { off: 'Nothing is done for you.', assist: 'Flights are dispatched for you; you choose what to build.', full: 'The XO builds and upgrades by the doctrine, and flies the contracts.' };
+const PILOT_NOTE = { off: 'Nothing is automatic.', assist: 'Flights are sent out automatically; you choose what to build.', full: 'The XO builds, upgrades and flies contracts, following the doctrine.' };
 /* the raids' line on the command platform's card: the mode, the day's limit, how the base stands */
-const RAID_NOTE = { off: 'Music brings no raids; it only stirs the flare.', cosmetic: 'Raids for show: nothing is ever lost.', losses: 'Raids can knock out a module or a helicopter. Under a raid flights go out a quarter quicker.' };
+const RAID_NOTE = { off: 'Music does not bring raids; it only makes the flare flicker.', cosmetic: 'Raids are just for show: you never lose anything.', losses: 'Raids can damage a module or a helicopter. During a raid, flights are 25 % faster.' };
 function raidHtml(S) {
   const R = S.raid;
   return `<div class="sub">RAIDS<button class="mini${R.mode !== 'off' ? ' on' : ''}" data-act="raids">${R.mode.toUpperCase()}</button></div>` +
     (CFG.we || R.mode === 'off' ? '' : `<div class="sub">AUTO RAIDS<button class="mini${RAID.self ? ' on' : ''}" data-act="autoraid">${RAID.self ? 'ON' : 'OFF'}</button></div>`) +   // a browser has no music of its own to bring them: they may come by themselves
-    `<div class="note">${RAID_NOTE[R.mode]}` + (!CFG.we && R.mode !== 'off' && RAID.self ? ' Raids come by themselves now and then, music or not.' : '') + (R.mode !== 'off' ? `<br>Holds a wave ${Math.round(SIM.repelChance(S) * 100)} % of the time · ${R.repelled} of ${R.waves} held` : '') + '</div>';
+    `<div class="note">${RAID_NOTE[R.mode]}` + (!CFG.we && R.mode !== 'off' && RAID.self ? ' Raids also start on their own from time to time, with or without music.' : '') + (R.mode !== 'off' ? `<br>Stops a wave ${Math.round(SIM.repelChance(S) * 100)} % of the time · ${R.repelled} of ${R.waves} stopped` : '') + '</div>';
 }
-const HELI_ST = { ready: 'ready', out: 'on a sortie', unload: 'unloading', service: 'being made ready', repair: 'under repair', move: 'moving here' };
-const HELI_NOTE = { light: 'fast, light loads, crew pickups', medium: 'the all-rounder', heavy: 'big loads, thirsty', attack: 'escorts; defends the base in a raid' };
+const HELI_ST = { ready: 'ready', out: 'on a mission', unload: 'unloading', service: 'being prepared', repair: 'under repair', move: 'moving here' };
+const HELI_NOTE = { light: 'fast, light loads, crew pickups', medium: 'good at everything', heavy: 'big loads, uses a lot of fuel', attack: 'escorts; defends the base in raids' };
 /* ---- the journal (the user, 2026-12-04): the chains of special contracts begun and flown, and the medals ---- */
-const LOOK_SLOT = { base: 'base scheme', heli: 'helicopter scheme', camo: 'base camouflage', camoH: 'helicopter camouflage', frame: 'Iron Frame armour' };
+const LOOK_SLOT = { base: 'base color scheme', heli: 'helicopter color scheme', camo: 'base camouflage', camoH: 'helicopter camouflage', frame: 'Iron Frame armor' };
 const lookSay = ([slot, id]) => `${LOOKS[slot][id].name} (${LOOK_SLOT[slot]})`;
 const needSay = q => q.what === 'rating' ? `rating ${q.need} (${q.have})` : q.what === 'module' ? `the ${DEFS[q.key].name}` : q.what === 'chain' ? `${CHAINS[q.id].name}` : `${DEPTS[q.d].name} at level ${q.need}`;
 /* what a leg paid: its money, its looks, what else it brought */
@@ -138,16 +138,16 @@ function questSeen(S, id) { const st = SIM.chain(S, id); return !!st && (st.step
 /* what a chain's next leg waits for — never a word of a module still kept secret */
 function questWait(S, id) {
   const st = SIM.chain(S, id), m = SIM.sagaMissing(S, id);
-  if (SIM.sagaBusy(S, id)) return S.board.some(c => c.kind === 'special' && SAGA[c.leg].chain === id) ? 'on the board: see FLIGHTS' : 'being flown now';
-  if (m.some(q => q.what === 'module' && secretKey(S, q.key))) return 'word will come';
-  return m.length ? 'asks for ' + m.map(needSay).join(', ') : S.t < st.at ? 'word is expected in ' + fmtTime(st.at - S.t) : 'on its way';
+  if (SIM.sagaBusy(S, id)) return S.board.some(c => c.kind === 'special' && SAGA[c.leg].chain === id) ? 'available now in FLIGHTS' : 'in progress';
+  if (m.some(q => q.what === 'module' && secretKey(S, q.key))) return 'more to come later';
+  return m.length ? 'requires ' + m.map(needSay).join(', ') : S.t < st.at ? 'next mission in ' + fmtTime(st.at - S.t) : 'coming soon';
 }
 /* the chains: a row each; one picked (c.q): what it is about, every leg flown with what it paid, and the next leg only — the rest is not told.
    A chain flown to its end shows all of it and what it gave. */
 function questsHtml(S, c) {
   const ids = Object.keys(CHAINS).filter(id => questSeen(S, id)); if (c.q && !ids.includes(c.q)) c.q = null;
   if (!c.q) {
-    if (!ids.length) return '<div class="note">No special contract has come yet. They turn up on the FLIGHTS board, marked with a star.</div>';
+    if (!ids.length) return '<div class="note">No special contracts yet. They show up in FLIGHTS, marked with a star.</div>';
     let h = '<div class="list">';
     for (const id of ids) { const C = CHAINS[id], st = SIM.chain(S, id), done = SIM.chainDone(S, id);
       h += `<button class="row" data-act="quest" data-id="${id}"><b>★ ${C.name}</b><span class="what">${C.about}</span><span class="cost${done ? ' gold' : ''}">${C.loop ? '× ' + (st.n || 0) : done ? 'DONE' : st.step + ' / ' + C.legs.length}</span></button>`; }
@@ -157,10 +157,10 @@ function questsHtml(S, c) {
   let h = `<div class="sub">★ ${C.name.toUpperCase()}<span class="pg">${C.loop ? '× ' + (st.n || 0) : done ? 'DONE' : n + ' / ' + C.legs.length}</span><button class="mini" data-act="quest" data-id="">◀ ALL</button></div><div class="note">${C.about}</div>`;
   for (let k = 0; k < n; k++) { const L = SAGA[C.legs[k]]; h += `<div class="leg done"><b>✔ ${L.name}</b><span>${L.text}</span><i>${legGives(L)}</i></div>`; }
   const dark = !done && SIM.sagaMissing(S, c.q).some(q => q.what === 'module' && secretKey(S, q.key));   // the next leg waits for a module still kept secret: not even its name is told
-  if (dark) h += '<div class="leg next"><b>▸ …</b><span>Nothing more has come of it yet.</span><i>word will come</i></div>';
-  else if (!done) { const L = SAGA[C.legs[n]]; h += `<div class="leg next"><b>▸ ${L.name}</b><span>${L.text}</span><i>${C.loop && st.n ? `flown ${st.n} ${st.n === 1 ? 'time' : 'times'} · ` : ''}${questWait(S, c.q)}</i></div>`; }
-  if (done || (C.loop && st.n)) h += `<div class="note"><b class="gold">${C.loop ? 'It gives' : 'It gave'}: ${C.gives}.</b></div>`;
-  else if (C.legs.length - n > 1) h += `<div class="note">${C.legs.length - n - 1} more to come after it.</div>`;
+  if (dark) h += '<div class="leg next"><b>▸ …</b><span>No news yet.</span><i>more to come later</i></div>';
+  else if (!done) { const L = SAGA[C.legs[n]]; h += `<div class="leg next"><b>▸ ${L.name}</b><span>${L.text}</span><i>${C.loop && st.n ? `completed ${st.n} ${st.n === 1 ? 'time' : 'times'} · ` : ''}${questWait(S, c.q)}</i></div>`; }
+  if (done || (C.loop && st.n)) h += `<div class="note"><b class="gold">Reward: ${C.gives}.</b></div>`;
+  else if (C.legs.length - n > 1) h += `<div class="note">${C.legs.length - n - 1} more ${C.legs.length - n - 1 === 1 ? 'mission' : 'missions'} after this one.</div>`;
   return h;
 }
 /* the medals: a record each — its marks won out of all, how far the next is. Short, so that all six fit a phone (the user, 2026-12-04: the
@@ -170,21 +170,21 @@ function medalsHtml(S, c) {
   for (const M of SIM.medals(S)) {
     const got = M.tiers.filter(t => t.got), next = M.tiers.find(t => !t.got), prev = got.length ? got[got.length - 1].need : 0, say = v => (M.k === 'earned' ? '$' : '') + fmt(v);
     const won = got.flatMap(t => t.looks).filter(k => fr || k[0] !== 'frame'), open = c.m === M.k;
-    h += `<button class="leg${next ? '' : ' done'}${open ? ' open' : ''}" data-act="medal" data-k="${M.k}"><b>${M.name}<em>${got.length} / ${M.tiers.length} ★</em></b><span>${say(M.have)} ${M.what}${next ? ' · next at ' + say(next.need) : ' · every mark won'}${won.length ? ` · ${won.length} ${won.length === 1 ? 'look' : 'looks'} ${open ? '▴' : '▾'}` : ''}</span>` +
+    h += `<button class="leg${next ? '' : ' done'}${open ? ' open' : ''}" data-act="medal" data-k="${M.k}"><b>${M.name}<em>${got.length} / ${M.tiers.length} ★</em></b><span>${say(M.have)} ${M.what}${next ? ' · next at ' + say(next.need) : ' · all stars earned'}${won.length ? ` · ${won.length} ${won.length === 1 ? 'skin' : 'skins'} ${open ? '▴' : '▾'}` : ''}</span>` +
       (next ? `<span class="prog"><i style="width:${(clamp((M.have - prev) / Math.max(1, next.need - prev), 0, 1) * 100).toFixed(1)}%"></i></span>` : '') +
-      (open ? `<i>${won.length ? 'won: ' + won.map(lookSay).join(' · ') : 'no look won yet'}${next && next.looks.some(k => fr || k[0] !== 'frame') ? ' — the next mark brings another' : ''}</i>` : '') + '</button>';
+      (open ? `<i>${won.length ? 'Unlocked: ' + won.map(lookSay).join(' · ') : 'No skins unlocked yet'}${next && next.looks.some(k => fr || k[0] !== 'frame') ? ' — the next star unlocks another' : ''}</i>` : '') + '</button>';
   }
   return h;
 }
 /* the training ground's part of its card (the user, 2026-12-04): the department on its courses and the order they are taken in — a button
    each, a click steps it —, who is on a course and for how long yet, the seats still free */
-const TRAIN_DOC = { top: ['BEST FIRST', 'The highest grades go first: a Master the soonest.'], low: ['JUNIORS FIRST', 'The lowest grades go first: the shortest courses.'], even: ['BALANCED', 'One of the highest grades, then one of the lowest, in turn.'] };
+const TRAIN_DOC = { top: ['BEST FIRST', 'The highest grades train first: you get a Master sooner.'], low: ['JUNIORS FIRST', 'The lowest grades train first: the shortest courses.'], even: ['BALANCED', 'One from the highest grades, then one from the lowest, taking turns.'] };
 function trainHtml(S, cell) {
   const T = cell.tr || { d: null, doc: 'even' }, seats = DEFS.academy.seats[cell.lvl - 1], on = S.staff.filter(p => p.tr), more = T.d !== null && SIM.trainPool(S, T.d).length > 0;
   let h = `<div class="sub">TRAINING<button class="mini${T.d !== null ? ' on' : ''}" data-act="trdept">${T.d === null ? 'NOBODY' : DEPTS[T.d].name.toUpperCase()}</button><button class="mini" data-act="trdoc">${TRAIN_DOC[T.doc][0]}</button></div><div class="list">`;
-  for (const p of on) h += `<div class="row heli"><b>${SIM.person(p).name}</b><span class="what">${DEPTS[p.d].key.toUpperCase()} · ${GRADES[p.g - 1]} → ${GRADES[p.g]}${p.w ? ' · in the medbay' : ''}</span><span class="cost">${cell.down || p.w ? 'waits' : fmtTime(p.tr)}</span></div>`;
-  for (let k = on.length; k < seats; k++) h += `<div class="row heli"><b>Free seat</b><span class="what">${T.d === null ? 'pick a department' : more ? 'the next course starts shortly' : 'nobody of ' + DEPTS[T.d].name + ' is left to train'}</span><span class="cost"></span></div>`;
-  return h + `</div><div class="note">${TRAIN_DOC[T.doc][1]} A course ends in a grade (${TRAIN.map((t, g) => fmtTime(SIM.trainTime(S, g + 1))).join(' · ')}); those on one fly no contracts.</div>`;
+  for (const p of on) h += `<div class="row heli"><b>${SIM.person(p).name}</b><span class="what">${DEPTS[p.d].key.toUpperCase()} · ${GRADES[p.g - 1]} → ${GRADES[p.g]}${p.w ? ' · in the medbay' : ''}</span><span class="cost">${cell.down || p.w ? 'waiting' : fmtTime(p.tr)}</span></div>`;
+  for (let k = on.length; k < seats; k++) h += `<div class="row heli"><b>Free seat</b><span class="what">${T.d === null ? 'pick a department' : more ? 'next course starts soon' : 'nobody left to train in ' + DEPTS[T.d].name}</span><span class="cost"></span></div>`;
+  return h + `</div><div class="note">${TRAIN_DOC[T.doc][1]} Each course gives one grade (${TRAIN.map((t, g) => fmtTime(SIM.trainTime(S, g + 1))).join(' · ')}). People in training do not fly contracts.</div>`;
 }
 /* a platform's helicopters on its card: who is based there, and what can be bought for a free bay */
 function fleetHtml(S, cell, sure, moving) {
@@ -193,14 +193,14 @@ function fleetHtml(S, cell, sure, moving) {
   if (moving && hs.some(x => x.id === moving && x.st === 'ready')) { const x = hs.find(x => x.id === moving), sites = SIM.moveSites(S, moving);   // MOVE: where to — the platforms with a free bay for it, the nearest first (eight at most: no scrolling)
     h = `<div class="sub">MOVE THE ${HELI[x.type].name.toUpperCase()} TO<button class="mini" data-act="moveoff">CANCEL</button></div><div class="list">`;
     for (const c of sites.slice(0, 8)) h += `<button class="row" data-act="moveto" data-i="${c.i}" data-j="${c.j}"><b>${DEFS[c.key].name}</b><span class="what">site ${c.i}, ${c.j} · ${SIM.bays(c) - SIM.based(S, c).length} free</span><span class="cost">${fmtTime(SIM.canMoveHeli(S, moving, c.i, c.j).time)}</span></button>`;
-    return h + (sites.length ? '' : '<div class="row heli"><b>No platform has a free bay for it</b><span class="what"></span><span class="cost"></span></div>') + (sites.length > 8 ? `<div class="note">The ${sites.length - 8} farther ones are not listed.</div>` : '') + '</div>'; }
+    return h + (sites.length ? '' : '<div class="row heli"><b>No platform has a free bay for it</b><span class="what"></span><span class="cost"></span></div>') + (sites.length > 8 ? `<div class="note">${sites.length - 8} more farther away are not shown.</div>` : '') + '</div>'; }
   for (const x of hs) { const s = SIM.canSellHeli(S, x.id);   // SELL asks once more: the second click sells
     h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${x.hit ? 'hit, ' : ''}${HELI_ST[x.st]}</span><span class="cost">${x.st === 'ready' ? `<button class="mini" data-act="move" data-id="${x.id}">MOVE</button>` + (s.ok ? `<button class="mini${sure === x.id ? ' on' : ''}" data-act="sell" data-id="${x.id}">${sure === x.id ? 'SURE? ' : 'SELL '}$${fmt(s.money)}</button>` : '') : fmtTime(x.t)}</span></div>`; }
   const full = hs.length >= nb && cell.lvl >= DEFS[cell.key].bays.length;   // every bay taken and no level left to bring more: nothing to offer (the user, 2026-12-04)
   if (cell.key !== 'command' && !full) for (const t in HELI) {
     const r = SIM.canBuyHeli(S, cell.i, cell.j, t), cost = SIM.heliCost(S, t), locked = !r.ok && r.why !== 'cost';
     h += `<button class="row${r.ok ? '' : locked ? ' locked' : ' poor'}" data-act="heli" data-type="${t}"${r.ok ? '' : ' disabled'}><b>+ ${HELI[t].name}</b>` +
-      `<span class="what">${r.why === 'level' ? 'needs this platform at level ' + r.need : r.why === 'full' ? 'no free bay — upgrade' : r.why === 'down' ? 'out of action' : HELI_NOTE[t]}</span><span class="cost">${costHtml(S, cost)}</span></button>`;
+      `<span class="what">${r.why === 'level' ? 'needs this platform at level ' + r.need : r.why === 'full' ? 'no free bay — upgrade' : r.why === 'down' ? 'damaged' : HELI_NOTE[t]}</span><span class="cost">${costHtml(S, cost)}</span></button>`;
   }
   return h + '</div>';
 }
@@ -262,19 +262,19 @@ const UI = {
     e.querySelector('[data-a=y]').onclick = () => { e.hidden = true; fn(); }; e.querySelector('[data-a=n]').onclick = () => { e.hidden = true; };
   },
   /* the WE property "Reset progress" switched on: nothing is reset without this click */
-  askReset() { this.ask('<b>RESET ALL PROGRESS?</b><span>The base starts again from one platform. A snapshot of this game is kept.</span>', 'RESET', () => { this.close(); this.setMode(null); GAME.reset(); this.el.away.hidden = true; this.helloOn = false; this.hello(); RADIO.say('Progress reset — a new base.'); }); },
+  askReset() { this.ask('<b>RESET ALL PROGRESS?</b><span>The base starts over from one platform. A backup of this game is kept.</span>', 'RESET', () => { this.close(); this.setMode(null); GAME.reset(); this.el.away.hidden = true; this.helloOn = false; this.hello(); RADIO.say('Progress reset — a new base.'); }); },
   /* a base just begun (GAME.greeting): what this is and what there is to do, in the box of "while you were away". It stays for HELLO_SHOW s from the
      first mouse movement, or until a click; left unread by nobody at all, it is said again at the next start. */
   hello() {
     if (!GAME.greeting() || !this.el.away.hidden) return;
     const we = CFG.we, L = [
-      'This is your base: one platform out at sea. It works by itself — oil is drawn, made into fuel and sold.',
-      '<b>BUILD</b> — more platforms: rigs for oil, storage, a helipad, quarters for the crew. A click on a platform upgrades it.',
-      '<b>FLIGHTS</b> — helicopters fly contracts for money, materials and people. They are sent out for you; pick one yourself any time.',
-      '<b>CREW</b> — the people brought in fill six departments; their levels quicken the work and open new contracts.',
-      'Tap a number in the top bar to see what is behind it — oil, fuel, the materials market.'].concat(
-      we ? ['<b>RAIDS</b> — music playing on this computer calls raiders in. The wallpaper’s properties set whether they can do harm.'] : [],
-      [`<b>AWAY</b> — the base works on without you, up to ${OFFLINE_H} hours at a time. A Comms platform makes that longer.`]);
+      'This is your base: one platform out at sea. It runs on its own — it pumps oil, turns it into fuel and sells it.',
+      '<b>BUILD</b> — add platforms: rigs for oil, storage, a helipad, quarters for the crew. Click a platform to upgrade it.',
+      '<b>FLIGHTS</b> — helicopters fly contracts for money, materials and people. They are sent out automatically, but you can pick a contract yourself at any time.',
+      '<b>CREW</b> — new people join six departments. Higher department levels speed up work and unlock new contracts.',
+      'Tap a number in the top bar to see the details — oil, fuel, the materials market.'].concat(
+      we ? ['<b>RAIDS</b> — music playing on this computer brings raiders. The wallpaper’s properties set whether they can do damage.'] : [],
+      [`<b>AWAY</b> — the base keeps working without you, up to ${OFFLINE_H} hours at a time. A Comms platform extends that.`]);
     this.el.away.classList.add('hello');
     this.el.away.innerHTML = '<div class="hd"><b>WELCOME ABOARD</b><span>a new base</span><button>×</button></div>' + L.map(s => `<div>${s}</div>`).join('');
     this.awayPlace(); this.el.away.hidden = false; this.awayT = HELLO_SHOW; this.awayIdle = 0; this.awaySeen = false; this.helloOn = true;
@@ -289,11 +289,11 @@ const UI = {
     L.push(`<b>+$${fmt(Math.max(0, g.money))}</b> earned`);
     const st = ['oil', 'fuel', 'mat'].filter(k => Math.abs(g[k]) >= 1).map(k => `${g[k] > 0 ? '+' : '−'}${fmt(Math.abs(g[k]))} ${k === 'mat' ? 'materials' : k}`); if (st.length) L.push(st.join(' · '));
     const jobs = n('built') + n('upgraded'); if (jobs) L.push(`${jobs} ${jobs === 1 ? 'job' : 'jobs'} finished` + (n('built') ? ` — ${n('built')} new ${n('built') === 1 ? 'platform' : 'platforms'}` : ''));
-    const back = n('unloaded'), lost = a.events.filter(e => e.type === 'unloaded' && !e.ok).length; if (back) L.push(`${back} ${back === 1 ? 'helicopter' : 'helicopters'} came home` + (lost ? ` (${lost} damaged)` : ''));
+    const back = n('unloaded'), lost = a.events.filter(e => e.type === 'unloaded' && !e.ok).length; if (back) L.push(`${back} ${back === 1 ? 'helicopter' : 'helicopters'} returned` + (lost ? ` (${lost} damaged)` : ''));
     const sg = n('saga'); if (sg) L.push(`<b>${sg}</b> special ${sg === 1 ? 'contract' : 'contracts'} done`);
-    const ships = n('shipout'); if (ships) L.push(`${ships} supply ${ships === 1 ? 'ship' : 'ships'} called` + (sum('shipout', e => e.money) ? ` — $${fmt(sum('shipout', e => e.money))} for oil` : ''));
-    const crew = sum('hired', e => e.ids.length); if (crew) L.push(`${crew} ${crew === 1 ? 'recruit' : 'recruits'} came aboard`);
-    if (a.capped) L.push(`Only the first ${fmtTime(a.credited)} counted — Comms raises it.`);   // ("Nothing new took off while you were away" stood here otherwise: taken out, the user, 2026-12-04 — it read as news, every time)
+    const ships = n('shipout'); if (ships) L.push(`${ships} supply ${ships === 1 ? 'ship' : 'ships'} visited` + (sum('shipout', e => e.money) ? ` — $${fmt(sum('shipout', e => e.money))} for oil` : ''));
+    const crew = sum('hired', e => e.ids.length); if (crew) L.push(`${crew} new ${crew === 1 ? 'recruit' : 'recruits'} joined`);
+    if (a.capped) L.push(`Only the first ${fmtTime(a.credited)} counted — a Comms platform raises this limit.`);   // ("Nothing new took off while you were away" stood here otherwise: taken out, the user, 2026-12-04 — it read as news, every time)
     this.el.away.innerHTML = `<div class="hd"><b>WHILE YOU WERE AWAY</b><span>${fmtTime(a.away)}</span><button>×</button></div>` + L.map(s => `<div>${s}</div>`).join('');
     this.awayPlace(); this.el.away.hidden = false; this.awayT = AWAY_SHOW; this.awayIdle = 0; this.awaySeen = false;   // somebody there is known by a mouse movement from now on
     RADIO.say(`Welcome back — ${fmtTime(a.away)} away, $${fmt(Math.max(0, g.money))} earned.`);
@@ -458,11 +458,11 @@ const UI = {
       const d = DEFS[cell.key];
       h = head(d.name.toUpperCase(), cell.lvl ? 'level ' + cell.lvl : 'under construction');
       if (cell.lvl) h += '<div class="lines">' + gives(cell.key, cell.lvl).map(s => `<div>${s}</div>`).join('') + '</div>';
-      if (cell.key === 'framebay' && cell.lvl) h += `<div class="note">${S.frame.home ? 'The Iron Frame is home. It stands with the base in every raid.' : 'The cradle is empty. Special contracts will lead to the machine.'}</div>`;
-      if (cell.key === 'dock') { const a = SIM.shipAt(S, cell); if (a) h += `<div class="note">Supply ship: ${a.st === 'moored' ? 'alongside — leaves in ' : 'due in '}${fmtTime(a.left)}</div>`; }
+      if (cell.key === 'framebay' && cell.lvl) h += `<div class="note">${S.frame.home ? 'The Iron Frame is home. It fights for the base in every raid.' : 'The cradle is empty. Special contracts will lead to the machine.'}</div>`;
+      if (cell.key === 'dock') { const a = SIM.shipAt(S, cell); if (a) h += `<div class="note">Supply ship: ${a.st === 'moored' ? 'docked — leaves in ' : 'arrives in '}${fmtTime(a.left)}</div>`; }
       if (cell.down && !cell.job) {
         const r = SIM.canRepair(S, c.i, c.j), cost = SIM.repairCost(S, cell);
-        h += `<div class="note hit">OUT OF ACTION — hit in a raid. It gives nothing until it is repaired.</div><button class="act${r.ok ? '' : ' poor'}" data-act="repair"${r.ok ? '' : ' disabled'}>REPAIR <span class="cost">${costHtml(S, cost)} · ${fmtTime(cost.time)}</span></button>`;
+        h += `<div class="note hit">DAMAGED in a raid. It does nothing until it is repaired.</div><button class="act${r.ok ? '' : ' poor'}" data-act="repair"${r.ok ? '' : ' disabled'}>REPAIR <span class="cost">${costHtml(S, cost)} · ${fmtTime(cost.time)}</span></button>`;
       } else if (cell.job && cell.job.fix) {
         h += `<div class="job"><span>Under repair</span><span>${fmtTime(cell.job.left / SIM.speed(S))}</span></div><div class="prog"><i style="width:${((1 - cell.job.left / cell.job.total) * 100).toFixed(1)}%"></i></div>`;
       } else if (cell.job) {
@@ -479,8 +479,8 @@ const UI = {
       if (d.pier && !cell.job) { const r = SIM.canRotate(S, c.i, c.j);   // the pier's side is the player's to choose
         h += `<div class="sub">PIER TO THE ${['SOUTH', 'EAST', 'NORTH', 'WEST'][cell.r || 0]}<button class="mini" data-act="turn"${r.ok ? '' : ' disabled'}>TURN ↻</button></div>` + (r.ok ? '' : '<div class="note">No other side is free.</div>'); }
       if (!d.unique && !cell.job) { const r = SIM.canDemolish(S, c.i, c.j);   // taking a platform down: asked once more
-        h += r.ok ? `<div class="sub">${c.scrap ? 'TAKE IT DOWN?' : 'PLATFORM'}<button class="mini${c.scrap ? ' on' : ''}" data-act="scrap">${c.scrap ? `YES · +$${fmt(r.back.money)} · ${r.back.mat} mat` : 'DISMANTLE'}</button>${c.scrap ? '<button class="mini" data-act="keep">NO</button>' : ''}</div>`
-          : `<div class="note">Cannot be dismantled: ${r.why === 'helis' ? 'helicopters are based here — sell them first' : r.why === 'cut' ? 'other platforms hang on it' : WHY[r.why] || 'not now'}.</div>`; }
+        h += r.ok ? `<div class="sub">${c.scrap ? 'DISMANTLE IT?' : 'PLATFORM'}<button class="mini${c.scrap ? ' on' : ''}" data-act="scrap">${c.scrap ? `YES · +$${fmt(r.back.money)} · ${r.back.mat} mat` : 'DISMANTLE'}</button>${c.scrap ? '<button class="mini" data-act="keep">NO</button>' : ''}</div>`
+          : `<div class="note">Cannot be dismantled: ${r.why === 'helis' ? 'helicopters are based here — sell them first' : r.why === 'cut' ? 'other platforms connect through it' : WHY[r.why] || 'not now'}.</div>`; }
       if (cell.key === 'command') { const R = SIM.rank(S); h += `<div class="sub">BASE RATING <b class="gold">${fmt(R.pts)}</b> — ${R.name.toUpperCase()}</div>` + (R.next ? `<div class="note">${R.next.name} at ${fmt(R.next.at)}</div>` : ''); }
       if (cell.key === 'command') h += `<div class="sub">AUTOPILOT<button class="mini${S.auto.mode !== 'off' ? ' on' : ''}" data-act="pilot">${S.auto.mode.toUpperCase()}</button><button class="mini" data-act="doc"${S.auto.mode === 'full' ? '' : ' disabled'}>${DOCTRINES[S.auto.doc].name.toUpperCase()}</button></div><div class="note">${PILOT_NOTE[S.auto.mode]}</div>` + raidHtml(S) + '<div class="sub">SAVE<button class="mini" data-act="savecard">EXPORT / IMPORT</button></div>';
     } else if (c.type === 'settings') {
@@ -490,37 +490,37 @@ const UI = {
       h += `<button class="row" data-act="music"><b>MUSIC FROM A FILE</b><span class="cost">${MUSIC.name ? (MUSIC.playing ? '❚❚ ' : '▶ ') + nm.replace(/[<>&]/g, '') : 'CHOOSE…'}</span></button>` + (MUSIC.name ? '<button class="row" data-act="musicpick"><b>ANOTHER FILE</b><span class="cost">CHOOSE…</span></button>' : '');
       h += '<button class="row" data-act="savecard"><b>SAVE</b><span class="cost">EXPORT / IMPORT ▶</span></button>';
       if (APP.on && !APP.installed) h += `<button class="row${APP.ask ? '' : ' locked'}" data-act="install"${APP.ask ? '' : ' disabled'}><b>INSTALL AS AN APP</b><span class="cost">${APP.ask ? 'INSTALL' : 'IN THE BROWSER\'S MENU'}</span></button>`;   // a browser that hands the question over: here; another: its own menu (Add to Home Screen, Install)
-      h += '</div><div class="note">A click steps a setting on. In Wallpaper Engine these are the wallpaper\'s properties; music there is whatever the PC plays.</div>';
+      h += '</div><div class="note">Click a setting to change it. In Wallpaper Engine these are the wallpaper\'s properties; music there is whatever the PC plays.</div>';
     } else if (c.type === 'save') {   // the save out and in: files and the clipboard in a browser, the clipboard and a property in Wallpaper Engine
       const row = (act, a, b) => `<button class="row" data-act="${act}"><b>${a}</b><span class="cost">${b}</span></button>`;
       h = head('SAVE', 'export / import') + '<div class="list">' + (CFG.we ? '' : row('savefile', 'EXPORT TO A FILE', 'DOWNLOAD') + row('loadfile', 'IMPORT FROM A FILE', 'CHOOSE…')) + row('savecopy', 'COPY THE SAVE CODE', 'COPY') + (CFG.we ? '' : row('loadpaste', 'IMPORT A COPIED CODE', 'PASTE')) + row('saveqr', 'SHOW AS A QR CODE', 'SHOW') + (CFG.we ? '' : row('loadqr', 'IMPORT FROM A QR IMAGE', 'CHOOSE…')) + '</div>' +
-        `<div class="note">${CFG.we ? 'To import here: paste a save code into the wallpaper\'s “Save code” property, or pick a saved QR image in “Save QR image”, then confirm on the wallpaper.' : 'A save moves between browsers, the installed app and Wallpaper Engine as a file or as a code.'} Importing keeps the game on now as a snapshot.</div>`;
+        `<div class="note">${CFG.we ? 'To import here: paste a save code into the wallpaper\'s “Save code” property, or pick a saved QR image in “Save QR image”, then confirm on the wallpaper.' : 'A save moves between browsers, the installed app and Wallpaper Engine as a file or as a code.'} Importing saves your current game as a backup first.</div>`;
     } else if (c.type === 'res') {   // oil / fuel: where it comes from, what is sold and for how much, the stock kept
       const F = SIM.flow(S), oil = c.res === 'oil', f = F[c.res], cap = SIM.cap(S)[c.res], n1 = v => v >= 100 ? fmt(v) : String(+v.toFixed(1)), row = (a, b, k) => `<div class="row heli"><b>${a}</b><span class="what">${b || ''}</span><span class="cost">${k}</span></div>`;
-      h = head(oil ? 'OIL' : 'FUEL', `${fmt(S.res[c.res])} / ${fmt(cap)}`) + `<div class="sub">${oil ? 'DRAWN' : 'REFINED'}<span class="pg">+${n1(oil ? f.drawn : f.made)} / min</span></div><div class="list">`;
-      for (const o of f.by) h += row(DEFS[o.key].name + (o.n > 1 ? ' ×' + o.n : ''), oil ? '' : `takes up to ${n1(o.v)} oil / min`, oil ? `+${n1(o.v)}` : `+${n1(o.v / REFINE)}`);
+      h = head(oil ? 'OIL' : 'FUEL', `${fmt(S.res[c.res])} / ${fmt(cap)}`) + `<div class="sub">${oil ? 'PUMPED' : 'REFINED'}<span class="pg">+${n1(oil ? f.drawn : f.made)} / min</span></div><div class="list">`;
+      for (const o of f.by) h += row(DEFS[o.key].name + (o.n > 1 ? ' ×' + o.n : ''), oil ? '' : `uses up to ${n1(o.v)} oil / min`, oil ? `+${n1(o.v)}` : `+${n1(o.v / REFINE)}`);
       if (!f.by.length) h += row(oil ? 'No rig is working' : 'No refinery is working', '', '');
-      if (oil && f.well) h += row('Oil Rush well', 'won by the contracts', `+${n1(f.well)}`);   // every part of the sum is on the card (the user, 2026-12-04: +298 could not be added up from it)
-      if (oil && f.mul > 1) h += row('Extraction', 'the department\'s bonus', `+${Math.round((f.mul - 1) * 100)} %`);
-      if (oil) h += row('To the refineries', `${REFINE} oil make 1 fuel`, `−${n1(f.feed)}`) + row('Left', 'to the stock, then sold', `${f.net < 0 ? '−' : '+'}${n1(Math.abs(f.net))}`);
-      if (!oil && F.oil.drawn < F.fuel.by.reduce((s, o) => s + o.v, 0) && S.res.oil <= 1) h += '</div><div class="note">The refineries could take more oil than is drawn.</div><div class="list">';
+      if (oil && f.well) h += row('Oil Rush well', 'from special contracts', `+${n1(f.well)}`);   // every part of the sum is on the card (the user, 2026-12-04: +298 could not be added up from it)
+      if (oil && f.mul > 1) h += row('Extraction', 'department bonus', `+${Math.round((f.mul - 1) * 100)} %`);
+      if (oil) h += row('To the refineries', `${REFINE} oil makes 1 fuel`, `−${n1(f.feed)}`) + row('Left over', 'goes to stock, then sold', `${f.net < 0 ? '−' : '+'}${n1(Math.abs(f.net))}`);
+      if (!oil && F.oil.drawn < F.fuel.by.reduce((s, o) => s + o.v, 0) && S.res.oil <= 1) h += '</div><div class="note">The refineries could use more oil than you pump.</div><div class="list">';
       h += `</div><div class="sub">SOLD<span class="pg">$${PRICE[c.res]} each</span></div><div class="list">` +
-        row('Now', f.full ? 'the stock is at its mark' : 'filling the stock first', f.full ? `${n1(f.sell)} / min · $${fmt(f.sell * f.price)}` : '—') + row('In all', '', fmt(f.sold)) +
+        row('Now', f.full ? 'stock is at its limit' : 'filling the stock first', f.full ? `${n1(f.sell)} / min · $${fmt(f.sell * f.price)}` : '—') + row('Total', '', fmt(f.sold)) +
         `</div><div class="sub">KEPT IN STOCK<button class="mini on" data-act="keepstock">${Math.round((this.sellPend[c.res] ? this.sellPend[c.res].v : S.sell[c.res]) * 100)} %</button></div>` +
-        `<div class="note">` + (this.sellPend[c.res] ? `Now ${Math.round(S.sell[c.res] * 100)} %. The new mark is set ${SELL_WAIT} s after the last click — nothing is sold until then. ` : '') + `${fmt(f.keep)} of ${fmt(cap)} is kept; what comes over it is sold at once.` + (oil ? ' The supply ship pays more for what it takes.' : ' Helicopters fly on what is kept.') + '</div>';
+        `<div class="note">` + (this.sellPend[c.res] ? `Currently ${Math.round(S.sell[c.res] * 100)} %. The new limit applies ${SELL_WAIT} s after your last click — nothing is sold until then. ` : '') + `${fmt(f.keep)} of ${fmt(cap)} is kept; anything above that is sold right away.` + (oil ? ' The supply ship pays more for what it takes.' : ' Helicopters use the fuel you keep.') + '</div>';
     } else if (c.type === 'market') {
       const f = SIM.flow(S).mat, capM = SIM.cap(S).mat, room = Math.max(0, Math.floor(f.keep - S.res.mat)), max = Math.min(room, Math.floor(S.res.money / PRICE.mat)), pend = this.sellPend.mat;
-      h = head('MATERIALS', `$${PRICE.mat} each`) + `<div class="note">The dock and the helicopters bring them far cheaper.</div><div class="btns">` +
+      h = head('MATERIALS', `$${PRICE.mat} each`) + `<div class="note">The dock and helicopters bring them much cheaper.</div><div class="btns">` +
         [10, 50, 250].map(n => `<button class="act${max >= n ? '' : ' poor'}" data-act="buy" data-n="${n}"${max >= n ? '' : ' disabled'}>+${n}<span class="cost">$${fmt(n * PRICE.mat)}</span></button>`).join('') +
         `<button class="act${max > 0 ? '' : ' poor'}" data-act="buy" data-n="${max}"${max > 0 ? '' : ' disabled'}>MAX<span class="cost">${max}</span></button></div>` +
-        (room <= 0 ? `<div class="note">${f.on && f.share < 1 ? 'The stock is at its mark: more would be sold again at once.' : 'The store is full — build Storage' + (SIM.level(S, 'command') >= 3 ? ' or a Materials store.' : '.')}</div>` : '');
-      if (f.on) h += `<div class="sub">SOLD<span class="pg">$${f.price} each</span></div><div class="list"><div class="row heli"><b>In all</b><span class="what"></span><span class="cost">${fmt(f.sold)}</span></div></div>` +   // a Materials store stands: what the store has no room for is sold
+        (room <= 0 ? `<div class="note">${f.on && f.share < 1 ? 'Stock is at its limit: anything more would be sold right away.' : 'The store is full — build Storage' + (SIM.level(S, 'command') >= 3 ? ' or a Materials store.' : '.')}</div>` : '');
+      if (f.on) h += `<div class="sub">SOLD<span class="pg">$${f.price} each</span></div><div class="list"><div class="row heli"><b>Total</b><span class="what"></span><span class="cost">${fmt(f.sold)}</span></div></div>` +   // a Materials store stands: what the store has no room for is sold
         `<div class="sub">KEPT IN STOCK<button class="mini on" data-act="keepstock">${Math.round((pend ? pend.v : f.share) * 100)} %</button></div>` +
-        `<div class="note">` + (pend ? `Now ${Math.round(f.share * 100)} %. The new mark is set ${SELL_WAIT} s after the last click — nothing is sold until then. ` : '') + `${fmt(f.keep)} of ${fmt(capM)} is kept; what comes over it is sold at once, at half the market price.</div>`;
-      else if (SIM.level(S, 'command') >= 3) h += '<div class="note">A Materials store holds far more, and lets what does not fit be sold.</div>';
+        `<div class="note">` + (pend ? `Currently ${Math.round(f.share * 100)} %. The new limit applies ${SELL_WAIT} s after your last click — nothing is sold until then. ` : '') + `${fmt(f.keep)} of ${fmt(capM)} is kept; anything above that is sold right away, at half the market price.</div>`;
+      else if (SIM.level(S, 'command') >= 3) h += '<div class="note">A Materials store holds much more and lets you sell the extra.</div>';
     } else if (c.type === 'ops') {
-      const O = S.ops, ST = Object.assign({}, HELI_ST, { service: 'refuelling' });
-      h = head('FLIGHT OPERATIONS', `${O.flown} flown` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
+      const O = S.ops, ST = Object.assign({}, HELI_ST, { service: 'refueling' });
+      h = head('FLIGHT OPERATIONS', `${O.flown} completed` + (O.failed ? ` · ${O.failed} failed` : '')) + '<div class="list">';
       for (const x of S.helis) h += `<div class="row heli"><b>${HELI[x.type].name}</b><span class="what">${HELI[x.type].cls} · ${heliBusy(S, x) || ST[x.st]}${x.c ? ' — ' + (x.c.kind === 'special' ? '★ ' + (sagaName(x.c) || 'special contract') : contractName(x.c).toLowerCase()) : ''}</span><span class="cost">${x.st === 'ready' ? '' : fmtTime(x.t)}</span></div>`;
       if (O.intel > 0) h += `</div><div class="note">Intel bonus: charters pay +${Math.round(O.intel * INTEL_PAY * 100)} % (${O.intel} intel from surveys).</div><div class="list">`;   // what +intel has added up to (the user, 2026-12-04)
       h += `</div><div class="sub">CONTRACTS<button class="mini${O.auto ? ' on' : ''}" data-act="auto">AUTO ${O.auto ? 'ON' : 'OFF'}</button><button class="mini" data-act="prio">${O.prio.toUpperCase()}</button></div><div class="list">`;
@@ -528,17 +528,17 @@ const UI = {
         const hs = S.helis.filter(x => x.st === 'ready' && SIM.fits(x, k)).sort((a, b) => (heliBusy(S, a) ? 1 : 0) - (heliBusy(S, b) ? 1 : 0)), x = hs[0], held = !!x && !!heliBusy(S, x), s = x && SIM.sortie(S, x, k), tn = SIM.teamNeed(k), short = SIM.teamShort(S, k), ok = x && S.res.fuel >= s.fuel && !short && !held, can = S.helis.some(x => SIM.fits(x, k));   // short: work on the ground, and its people are not free
         const rw = r => Object.keys(r).map(q => q === 'saga' ? sagaGives(SAGA[r[q]]) : q === 'money' ? '$' + fmt(r[q]) : q === 'mat' ? r[q] + ' mat' : q === 'people' ? r[q] + ' crew' : '+intel').join(' · ');
         h += `<button class="row${ok ? '' : can ? ' poor' : ' locked'}" data-act="fly" data-cid="${k.id}"${ok ? ` data-hid="${x.id}"` : ' disabled'}${k.kind === 'special' ? ` title="${CHAINS[SAGA[k.leg].chain].name}: ${SAGA[k.leg].text.replace(/"/g, '&quot;')}"` : ''}><b${k.kind === 'special' ? ' class="gold"' : k.hot ? ' class="hot"' : ''}>${k.kind === 'special' ? '★ ' + SAGA[k.leg].name : (k.hot ? '<i class="warn"></i>' : '') + contractName(k)}</b>` +
-          `<span class="what">${x ? `${HELI[x.type].name} · ${held ? '<span class="short">held for the raid</span>' : fmtTime(s.time) + ' · ' + Math.round(s.chance * 100) + ' %'}` + (tn ? short ? ` · <span class="short">needs ${tn.n} ${DEPTS[tn.d].key.toUpperCase()} free</span>` : ` · +${tn.n} ${DEPTS[tn.d].key.toUpperCase()}` : '') : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli : k.var && VARIANTS[k.var] && VARIANTS[k.var].heli || ['attack']).map(t => HELI[t].name).join(' or ')}</span>` +
+          `<span class="what">${x ? `${HELI[x.type].name} · ${held ? '<span class="short">on standby for the raid</span>' : fmtTime(s.time) + ' · ' + Math.round(s.chance * 100) + ' %'}` + (tn ? short ? ` · <span class="short">needs ${tn.n} ${DEPTS[tn.d].key.toUpperCase()} free</span>` : ` · +${tn.n} ${DEPTS[tn.d].key.toUpperCase()}` : '') : can ? 'no helicopter ready' : 'needs a ' + (k.kind === 'special' ? SAGA[k.leg].heli : k.var && VARIANTS[k.var] && VARIANTS[k.var].heli || ['attack']).map(t => HELI[t].name).join(' or ')}</span>` +
           `<span class="cost">${rw(s ? s.reward : k.reward)}<br><span${x && !ok ? ' class="short"' : ''}>${s ? s.fuel : k.fuel} fuel</span></span></button>`;
       }
       h += '</div>';
       const going = Object.keys(CHAINS).filter(id => !CHAINS[id].loop && questSeen(S, id) && !SIM.chainDone(S, id)).length;   // what each chain waits for is the journal's to tell (it stood here, a line a chain: too long on a phone)
-      h += `<div class="sub">JOURNAL${going ? `<span class="pg">★ ${going} under way</span>` : ''}<button class="mini" data-act="log" data-tab="quests">QUESTS</button><button class="mini" data-act="log" data-tab="medals">MEDALS</button></div>`;   // the chains begun and flown, the medals (the user, 2026-12-04)
+      h += `<div class="sub">JOURNAL${going ? `<span class="pg">★ ${going} in progress</span>` : ''}<button class="mini" data-act="log" data-tab="quests">QUESTS</button><button class="mini" data-act="log" data-tab="medals">MEDALS</button></div>`;   // the chains begun and flown, the medals (the user, 2026-12-04)
     } else if (c.type === 'log') {
       const med = c.tab === 'medals';
-      h = head('JOURNAL', med ? 'records' : 'special contracts') + `<div class="sub tabs"><button class="mini${med ? '' : ' on'}" data-act="log" data-tab="quests">QUESTS</button><button class="mini${med ? ' on' : ''}" data-act="log" data-tab="medals">MEDALS</button><button class="mini" data-act="logops">◀ FLIGHTS</button></div>` + (med ? medalsHtml(S, c) : questsHtml(S, c));
+      h = head('JOURNAL', med ? 'achievements' : 'special contracts') + `<div class="sub tabs"><button class="mini${med ? '' : ' on'}" data-act="log" data-tab="quests">QUESTS</button><button class="mini${med ? ' on' : ''}" data-act="log" data-tab="medals">MEDALS</button><button class="mini" data-act="logops">◀ FLIGHTS</button></div>` + (med ? medalsHtml(S, c) : questsHtml(S, c));
     } else if (c.type === 'crew') {
-      const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay', training: 'on a course' };
+      const P = S.people, ST = { duty: 'on duty', contract: 'on a contract', medbay: 'in the medbay', training: 'in training' };
       h = head('PERSONNEL', `${P.n} / ${SIM.staffCap(S)}` + (P.reserve ? ` · ${P.reserve} waiting ashore` : '')) + '<div class="list">';
       DEPTS.forEach((d, i) => {
         const n = S.staff.filter(p => p.d === i).length, l = SIM.deptLevel(S, i), pts = SIM.deptPts(S, i), b = d.k * Math.max(0, SIM.deptEff(l) - 1) * 100;
@@ -555,14 +555,14 @@ const UI = {
       // the record of the one picked: in a place of its own that is always there, so the list keeps its length and nobody moves (the user, 2026-12-04:
       // opened in its row, it made the card taller, the pages shorter, and the one clicked went elsewhere, to another page even)
       const who = S.staff.find(p => p.id === c.sel);
-      h += `</div><div class="who">${who ? `<span class="more">${GRADES[who.g - 1]} · ${DEPTS[who.d].name} · ${ST[SIM.status(S, who)]} · ${who.u ? '★ ' + OPERATIVES[who.u].bio : 'aboard since ' + new Date(who.at * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span>${who.u ? '' : `<button class="mini" data-act="fire" data-id="${who.id}"${SIM.status(S, who) === 'duty' ? '' : ' disabled'}>DISMISS</button>`}` : 'Pick a name for the record.'}</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay${S.staff.some(p => p.tr) ? '<span class="dot training"></span>on a course' : ''}</div>`;
+      h += `</div><div class="who">${who ? `<span class="more">${GRADES[who.g - 1]} · ${DEPTS[who.d].name} · ${ST[SIM.status(S, who)]} · ${who.u ? '★ ' + OPERATIVES[who.u].bio : 'joined ' + new Date(who.at * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span>${who.u ? '' : `<button class="mini" data-act="fire" data-id="${who.id}"${SIM.status(S, who) === 'duty' ? '' : ' disabled'}>DISMISS</button>`}` : 'Click a name to see details.'}</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay${S.staff.some(p => p.tr) ? '<span class="dot training"></span>in training' : ''}</div>`;
     }
     else if (c.type === 'paint') {
       const home = !!(S.frame && S.frame.home); if (c.tab === 'frame' && !home) c.tab = 'base';               // the Iron Frame's tab: only once it is here
-      const base = c.tab === 'base', fr = c.tab === 'frame', slots = base ? [['base', 'COLOUR SCHEME'], ['camo', 'CAMOUFLAGE']] : fr ? [['frame', 'ARMOUR']] : [['heli', 'COLOUR SCHEME'], ['camoH', 'CAMOUFLAGE']];
+      const base = c.tab === 'base', fr = c.tab === 'frame', slots = base ? [['base', 'COLOR SCHEME'], ['camo', 'CAMOUFLAGE']] : fr ? [['frame', 'ARMOR']] : [['heli', 'COLOR SCHEME'], ['camoH', 'CAMOUFLAGE']];
       const narrowP = innerWidth <= 760 && slots.length > 1; if (narrowP) slots.splice(c.part ? 0 : 1, 1);   // a phone: the schemes or the camouflage, one list at a time (no scrolling)
       const mainHex = slot => { const L = LOOKS[slot === 'camo' ? 'base' : 'heli'][S.look[slot === 'camo' ? 'base' : 'heli']]; return (L && L.sw[0]) || 0x8a9399; };   // a camouflage's swatch: its tones over the scheme in use
-      h = head('PAINT SHOP', 'looks only') + `<div class="sub">${base ? 'THE BASE' : fr ? 'THE IRON FRAME' : 'THE HELICOPTERS'}<button class="mini${base ? ' on' : ''}" data-act="ptab" data-tab="base">BASE</button><button class="mini${base || fr ? '' : ' on'}" data-act="ptab" data-tab="heli">HELICOPTERS</button>${home ? `<button class="mini${fr ? ' on' : ''}" data-act="ptab" data-tab="frame">IRON FRAME</button>` : ''}</div>`;
+      h = head('PAINT SHOP', 'cosmetic only') + `<div class="sub">${base ? 'THE BASE' : fr ? 'THE IRON FRAME' : 'THE HELICOPTERS'}<button class="mini${base ? ' on' : ''}" data-act="ptab" data-tab="base">BASE</button><button class="mini${base || fr ? '' : ' on'}" data-act="ptab" data-tab="heli">HELICOPTERS</button>${home ? `<button class="mini${fr ? ' on' : ''}" data-act="ptab" data-tab="frame">IRON FRAME</button>` : ''}</div>`;
       for (const [slot, title] of slots) {
         const sts = {}; for (const id in LOOKS[slot]) sts[id] = SIM.lookState(S, slot, id);   // asked once a drawing: each asks for the base's rating
         let ids = Object.keys(LOOKS[slot]).filter(id => S.look[slot] === id || sts[id].why !== 'need'), pg = '';   // a medal's look is not listed until it is won (the user, 2026-12-04): the JOURNAL's medals tell how far it is
@@ -599,7 +599,7 @@ const UI = {
     else if (d.act === 'ppage') { c.pg = (c.pg || 0) + +d.p; this.draw(); }
     else if (d.act === 'man') { c.sel = c.sel === +d.id ? 0 : +d.id; this.draw(); }
     else if (d.act === 'fire') { const p = SIM.who(GAME.S, +d.id); if (p && SIM.status(GAME.S, p) === 'duty') { const n = SIM.person(p), w = GAME.S.people.reserve;   // asked once more: nobody comes back
-      this.ask(`<b>DISMISS ${n.name.toUpperCase()}?</b><span>${GRADES[p.g - 1]}, ${DEPTS[p.d].name}. Gone for good${w ? '; the bunk goes to one of those waiting ashore' : ''}.</span>`, 'DISMISS', () => { if (GAME.cmd('dismiss', p.id).ok && this.card && this.card.type === 'crew') { this.card.sel = 0; this.draw(); } }); } }
+      this.ask(`<b>DISMISS ${n.name.toUpperCase()}?</b><span>${GRADES[p.g - 1]}, ${DEPTS[p.d].name}. This cannot be undone${w ? '; the free bunk goes to someone waiting ashore' : ''}.</span>`, 'DISMISS', () => { if (GAME.cmd('dismiss', p.id).ok && this.card && this.card.type === 'crew') { this.card.sel = 0; this.draw(); } }); } }
     else if (d.act === 'prio') { GAME.cmd('setPrio', PRIOS[(PRIOS.indexOf(GAME.S.ops.prio) + 1) % PRIOS.length]); this.draw(); }
     else if (d.act === 'ptab') { c.tab = d.tab; c.pg = 0; this.draw(); }
     else if (d.act === 'look') { GAME.cmd(SIM.lookState(GAME.S, d.slot, d.id).open ? 'setLook' : 'buyLook', d.slot, d.id); this.draw(); }

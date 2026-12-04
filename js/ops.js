@@ -84,7 +84,7 @@ const VAR_STOCK = 2, VARIANTS = {
   bulk:       { kind: 'supply',  name: 'Bulk materials lift', w: 1,   len: 1.3,  mul: 1.4,  need: { storage: 1 } },
   sister:     { kind: 'supply',  name: 'Sister rig handover', w: 1,   len: 1.0,  mul: 1.3,  need: { rig: 2 } },
   rush:       { kind: 'cash',    name: 'Rush delivery',       w: 1,   len: 0.35, mul: 0.95, risk: -0.03 },
-  pilot:      { kind: 'cash',    name: 'Harbour pilot transfer', w: 1, len: 0.6, mul: 1.0, cabin: true },
+  pilot:      { kind: 'cash',    name: 'Harbor pilot transfer', w: 1, len: 0.6, mul: 1.0, cabin: true },
   geologists: { kind: 'cash',    name: 'Survey team taxi',   w: 1,   len: 0.8,  mul: 1.05, cabin: true },
   buoys:      { kind: 'cash',    name: 'Buoy maintenance',    w: 1,   len: 0.9,  mul: 1.15, cabin: true },
   trawlers:   { kind: 'cash',    name: 'Fishing fleet resupply', w: 1, len: 0.9, mul: 1.1, cabin: true },

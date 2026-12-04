@@ -42,7 +42,7 @@ test('kept as a surprise: the bay is not on the build list, nor the first specia
   const list = async () => { await wp.run(() => { UI.open({ type: 'site', i: 1, j: 0 }); }); return wp.run(() => [...document.querySelectorAll('#card .row b')].map(b => b.textContent)); };
   const ops = async () => { await wp.run(() => { UI.open({ type: 'ops' }); }); return wp.run(() => document.getElementById('card').innerText); };
   expect(await list()).not.toContain('Iron Frame bay'); let t = await ops(); expect(t).not.toContain('★'); expect(t).not.toContain('Cold Trail');
-  // what the bay asks for stands: it is offered like any other module
+  // what the bay requires stands: it is offered like any other module
   await wp.run(() => { const S = GAME.S; SIM.at(S, 0, 0).lvl = 3; SIM.at(S, -1, 0).lvl = 2; });
   expect(await list(), 'and the first special contract done').not.toContain('Iron Frame bay');
   await wp.run(() => { GAME.S.saga.step = 1; }); expect(await list()).toContain('Iron Frame bay'); expect(await list(), 'the memorial comes later still').not.toContain('Memorial');
@@ -53,10 +53,10 @@ test('kept as a surprise: the bay is not on the build list, nor the first specia
   expect(await ops()).toContain('★ ' + 'Cold Trail');
   await wp.run(() => { const S = GAME.S; S.board = S.board.filter(c => c.kind !== 'special'); S.saga.step = 1; });
   const log = () => wp.run(() => { UI.open({ type: 'log', tab: 'quests', q: 'wreck' }, 150, 400); return document.getElementById('card').innerText.replace(/\s+/g, ' '); });   // what a chain waits for is the journal's to tell
-  expect(await ops()).toContain('★ 1 under way'); expect(await log()).toContain('▸ Night Ferry');
+  expect(await ops()).toContain('★ 1 in progress'); expect(await log()).toContain('▸ Night Ferry');
   // a later one that waits for the bay does not name it while the bay is still a secret
-  await wp.run(() => { const S = GAME.S; S.saga.step = 4; SIM.at(S, 0, 0).lvl = 1; }); t = await ops(); expect(t).not.toContain('Iron'); t = await log(); expect(t).not.toContain('Iron Rumour'); expect(t).not.toContain('Iron Frame'); expect(t).toContain('word will come');
-  await wp.run(() => { SIM.at(GAME.S, 0, 0).lvl = 3; }); t = await log(); expect(t).toContain('▸ Iron Rumour'); expect(t).toContain('asks for the Iron Frame bay');
+  await wp.run(() => { const S = GAME.S; S.saga.step = 4; SIM.at(S, 0, 0).lvl = 1; }); t = await ops(); expect(t).not.toContain('Iron'); t = await log(); expect(t).not.toContain('Iron Rumor'); expect(t).not.toContain('Iron Frame'); expect(t).toContain('more to come later');
+  await wp.run(() => { SIM.at(GAME.S, 0, 0).lvl = 3; }); t = await log(); expect(t).toContain('▸ Iron Rumor'); expect(t).toContain('requires the Iron Frame bay');
 });
 
 test('in a raid it sends missiles from its pod on the strong beats; the PAINT card shows its skins only once it is home', async ({ wp }) => {

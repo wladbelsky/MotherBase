@@ -94,7 +94,7 @@ test('the rating is read off the base; it names the rank and opens looks; the li
   rich(S); SIM.at(S, 0, 0).lvl = 2; expect(SIM.canBuild(S, 1, 0, 'beacon').why, 'a late thing').toBe('need');
   expect(DEFS.beacon.secret && DEFS.framebay.secret, 'both kept out of the build list until they can be built').toBe(true);
   SIM.at(S, 0, 0).lvl = 3; for (let k = 0; k < 15; k++) S.cells.push({ i: -1 - k, j: 5, key: 'rig', lvl: 1, job: null });
-  expect(SIM.canBuild(S, 1, 0, 'beacon').miss, 'a full command platform, a grown base — and the chain Roll of Honour flown').toEqual([{ what: 'chain', id: 'names', need: 3 }]);
+  expect(SIM.canBuild(S, 1, 0, 'beacon').miss, 'a full command platform, a grown base — and the chain Roll of Honor completed').toEqual([{ what: 'chain', id: 'names', need: 3 }]);
   S.chains.names = { step: 3, at: 0 }; S.saga.step = 3; S.cells = S.cells.filter(c => c.j !== 5); expect(SIM.canBuild(S, 1, 0, 'beacon').miss).toEqual([{ what: 'platforms', need: 16 }]);
   DEFS.beacon.need[0] = { command: 3, saga: 3 };   // (the rest of this test counts without the crowd)
   const rates = JSON.stringify(SIM.rates(S)), cap = JSON.stringify(SIM.cap(S));
@@ -129,7 +129,7 @@ test('special contracts: one at a time when the base is up to it, a particular h
   ev = SIM.tick(S, r.sortie.time + 30); expect(ev.filter(e => e.type === 'saga')).toEqual([{ type: 'saga', leg: 0, look: SAGA[0].look }]);
   expect(S.saga.step).toBe(1); expect(S.res.money - m1).toBeGreaterThanOrEqual(SAGA[0].money); expect(S.look.got).toContain('camoH.ghost'); expect(SIM.setLook(S, 'camoH', 'ghost').ok).toBe(true);
   expect(SIM.ratingParts(S).special).toBe(80); expect(S.saga.at).toBeGreaterThan(S.t + SAGA_WAIT - 60);
-  SIM.tick(S, SAGA_WAIT + 60); expect(S.board.some(c => c.kind === 'special'), 'the next asks for more').toBe(false); expect(SIM.sagaMissing(S).length).toBeGreaterThan(0);
+  SIM.tick(S, SAGA_WAIT + 60); expect(S.board.some(c => c.kind === 'special'), 'the next requires more').toBe(false); expect(SIM.sagaMissing(S).length).toBeGreaterThan(0);
   // the last one done: no more offered
   S.saga.step = SAGA.length; S.saga.at = 0; SIM.tick(S, 60); expect(S.board.some(c => c.kind === 'special')).toBe(false); expect(SIM.sagaMissing(S)).toEqual([]);
 });
@@ -191,7 +191,7 @@ test('an upgrade keeps the module working, costs more each level, stops at three
   expect(SIM.tick(S, r.time - 5)).toEqual([]);
   expect(jobs(SIM.tick(S, 10))).toEqual([{ type: 'upgraded', i: 1, j: 0, key: 'rig', lvl: 2 }]);
   expect(SIM.rates(S).oil).toBe(90);
-  expect(SIM.upgrade(S, 1, 0).why, 'the third level asks for Extraction at level 3').toBe('need');
+  expect(SIM.upgrade(S, 1, 0).why, 'the third level requires Extraction at level 3').toBe('need');
   S.staff.forEach(p => { p.d = 0; p.g = 3; });
   SIM.upgrade(S, 1, 0); finish(SIM, S);
   expect(SIM.upgrade(S, 1, 0).why).toBe('max');
@@ -206,7 +206,7 @@ test('an upgrade keeps the module working, costs more each level, stops at three
   expect(t).toBeLessThan(j.time); expect(t).toBeGreaterThan(j.time / 1.2);
 });
 
-test('progression difficulty scales costs, times and thresholds — never income, never a job under way', () => {
+test('progression difficulty scales costs, times and thresholds — never income, never a job in progress', () => {
   const { SIM, PROGRESSION } = load();
   const at = name => { const S = quiet(SIM, 1); SIM.setProgression(S, name); return S; };
   const std = at('standard'), rel = at('relaxed'), mar = at('marathon');
@@ -404,9 +404,9 @@ test('away: what is in the air comes home and is paid, nothing new takes off', (
 
 test('the fleet follows what stands; recruits fill the quarters, the rest wait in reserve', () => {
   const { SIM } = load(), S = quiet(SIM, 2); rich(S);
-  SIM.build(S, 1, 0, 'helipad'); expect(S.helis.length, 'a site bases nothing').toBe(1); expect(SIM.canBuyHeli(S, 1, 0, 'medium').why).toBe('unknown');
+  SIM.build(S, 1, 0, 'helipad'); expect(S.helis.length, 'a site holds nothing').toBe(1); expect(SIM.canBuyHeli(S, 1, 0, 'medium').why).toBe('unknown');
   finish(SIM, S); expect(S.helis.map(h => h.type), 'a helipad comes empty').toEqual(['light']);
-  // helicopters are bought for free bays: a helipad bases as many as it has pads
+  // helicopters are bought for free bays: a helipad holds as many as it has pads
   expect([SIM.bays(SIM.at(S, 0, 0)), SIM.bays(SIM.at(S, 1, 0)), SIM.allBays(S)]).toEqual([1, 1, 2]);
   expect(SIM.canBuyHeli(S, 0, 0, 'light').why, 'the command platform has its own').toBe('full');
   expect(SIM.canBuyHeli(S, 1, 0, 'heavy')).toMatchObject({ ok: false, why: 'level', need: 2 }); expect(SIM.canBuyHeli(S, 1, 0, 'attack').need).toBe(3);
@@ -419,7 +419,7 @@ test('the fleet follows what stands; recruits fill the quarters, the rest wait i
   rich(S); SIM.upgrade(S, 1, 0); finish(SIM, S); rich(S); expect(SIM.bays(SIM.at(S, 1, 0))).toBe(2); expect(S.helis.length, 'an upgrade brings a bay, not a helicopter').toBe(2);
   expect(SIM.buyHeli(S, 1, 0, 'light').ok).toBe(true); expect(S.helis.map(h => h.type).sort()).toEqual(['light', 'light', 'medium']); expect(S.helis[2].slot).toBe(1);
   SIM.setProgression(S, 'marathon'); expect(SIM.heliCost(S, 'heavy')).toEqual({ money: 30000, mat: 500 }); SIM.setProgression(S, 'standard');
-  rich(S); expect(SIM.upgrade(S, 1, 0).miss, 'a third level asks for its department').toEqual([{ what: 'dept', d: 1, need: 3 }]);
+  rich(S); expect(SIM.upgrade(S, 1, 0).miss, 'a third level requires its department').toEqual([{ what: 'dept', d: 1, need: 3 }]);
   S.staff.filter(p => p.d !== 1).forEach(p => { p.d = 1; p.g = 3; });                                   // everybody into Aviation: 2 + 3 × 3 = 11 points, level 3
   expect(SIM.deptLevel(S, 'avi')).toBe(3);
   SIM.upgrade(S, 1, 0); finish(SIM, S); rich(S); expect(SIM.buyHeli(S, 1, 0, 'attack').ok).toBe(true); expect(S.helis.filter(h => h.i === 1).map(h => h.type)).toEqual(['medium', 'light', 'attack']);
@@ -711,7 +711,7 @@ test('the Materials store: from Command 3, any number, materials only; one stand
   S.cells = S.cells.filter(c => c.key !== 'matstore'); expect(SIM.matSold(S)).toBe(false); expect(SIM.matKeep(S)).toBe(1);
 });
 
-test('under a raid flights go out a quarter quicker and may be hit, within the same daily budget; the attack helicopter stays', () => {
+test('under a raid flights flights are 25 % faster and may be hit, within the same daily budget; the attack helicopter stays', () => {
   const L0 = load(), { SIM, RAID_RUSH, RAID_FLAK } = L0, S = quiet(SIM, 14), h = S.helis[0]; wreckOnly(L0.CHAINS);
   const c = { id: 1, kind: 'supply', min: 10, fuel: 16, chance: 0.9, reward: { mat: 30 } };
   const t0 = SIM.sortie(S, { type: 'medium' }, c); SIM.raidAlert(S, true); const t1 = SIM.sortie(S, { type: 'medium' }, c);
@@ -799,7 +799,7 @@ test('contracts come under many names: each a kind with its own length, pay and 
   for (const v in VARIANTS) { expect(CONTRACTS[VARIANTS[v].kind], v).toBeTruthy(); expect(VARIANTS[v].kind, v).not.toBe('special'); expect(VARIANTS[v].name.length, v).toBeGreaterThan(3); }
   expect(new Set(Object.values(VARIANTS).map(v => v.name)).size, 'no two alike').toBe(Object.keys(VARIANTS).length);
   const draw = n => { const seen = {}; for (let k = 0; k < n; k++) { const c = SIM.offer(S); seen[c.var || c.kind] = c; expect(c.min).toBeGreaterThanOrEqual(2); expect(c.chance).toBeLessThanOrEqual(0.98); expect(Object.values(c.reward).every(x => x >= 1), JSON.stringify(c)).toBe(true); if (c.var) expect(VARIANTS[c.var].kind).toBe(c.kind); } return seen; };
-  // a new game: only what asks for nothing, and nothing bound to a helicopter it does not have (it has a light one)
+  // a new game: only what requires nothing, and nothing bound to a helicopter it does not have (it has a light one)
   let seen = draw(600); const open = Object.keys(VARIANTS).filter(v => !VARIANTS[v].need && (!VARIANTS[v].heli || VARIANTS[v].heli.includes('light')) && VARIANTS[v].kind !== 'combat');
   expect(Object.keys(seen).filter(k => VARIANTS[k]).sort()).toEqual(open.sort()); for (const k of ['supply', 'cash', 'recruit', 'recon']) expect(seen[k], 'the stock contract still comes up: ' + k).toBeTruthy();
   expect(seen.vip.reward.money / seen.vip.min).toBeGreaterThan(seen.courier.reward.money / seen.courier.min);
@@ -881,7 +881,7 @@ test('review: the dispatcher saves fuel up for a special contract instead of fly
   const { SIM, SAGA } = load(), S = quiet(SIM, 34); S.ops.auto = true; S.cells.push({ i: 1, j: 0, key: 'storage', lvl: 1, job: null });
   const sp = { id: S.ops.nextId++, kind: 'special', leg: 0, min: SAGA[0].min, fuel: SAGA[0].fuel, chance: 1, reward: { money: 15000, saga: 0 }, exp: 1e15 }, ch = () => ({ id: S.ops.nextId++, kind: 'cash', min: 2, fuel: 6, chance: 1, reward: { money: 50 }, exp: 1e15 });
   const need = SIM.sortie(S, S.helis[0], sp).fuel; S.board = [sp, ch()]; S.res.fuel = need - 5; S.sell.fuel = 1;
-  SIM.autoDispatch(S, []); expect(S.helis[0].st, 'short of the special contract\'s fuel: nothing else is flown').toBe('ready'); expect(S.res.fuel).toBe(need - 5);
+  SIM.autoDispatch(S, []); expect(S.helis[0].st, 'short of the special contract\'s fuel: nothing else is completed').toBe('ready'); expect(S.res.fuel).toBe(need - 5);
   S.res.fuel = need + 1; SIM.autoDispatch(S, []); expect(S.helis[0].c.kind).toBe('special');
   // no special contract on the board: flown as before; one no store could ever fuel holds nothing back
   const B = quiet(SIM, 35); B.ops.auto = true; B.board = [ch()]; B.res.fuel = 10; SIM.autoDispatch(B, []); expect(B.helis[0].st).toBe('out');
@@ -1081,7 +1081,7 @@ const strong = (SIM, S) => { for (let k = 1; k < 9; k++) S.cells.push({ i: k, j:
 /* fly a chain to its end by hand: each leg put on the board, flown, landed */
 const flyChain = (SIM, S, CHAINS, id) => { for (const leg of CHAINS[id].legs) { const ev = []; SIM.chain(S, id, true); SIM.sagaDone(S, leg, ev); } };
 
-test('Oil Rush: a base just begun is offered it, three legs, the last asks for a team on the ground; the well then gives oil for good', () => {
+test('Oil Rush: a base just begun is offered it, three legs, the last requires a team on the ground; the well then gives oil for good', () => {
   const { SIM, SAGA, CHAINS, RUSH_OIL } = load(), S = quiet(SIM, 21);
   expect(CHAINS.rush.legs.map(l => SAGA[l].name)).toEqual(['Wildcat', 'Heavy Iron', 'Claim Jumpers']);
   SIM.tick(S, 300); expect(S.board.some(c => c.kind === 'special'), 'not in the first minutes').toBe(false);
@@ -1098,7 +1098,7 @@ test('Oil Rush: a base just begun is offered it, three legs, the last asks for a
   expect(SIM.ratingParts(S).special, 'side legs count for less than the first chain').toBe(90);
 });
 
-test('the chains run side by side, each one contract at a time; what each gives: a platform over the limit, a prize boat and its colours, the modules it opens', () => {
+test('the chains run side by side, each one contract at a time; what each gives: a platform over the limit, a captured boat and its colours, the modules it opens', () => {
   const { SIM, SAGA, CHAINS, DEFS, LOOKS, PRIZE_GUARD } = load(), S = quiet(SIM, 22); strong(SIM, S); SIM.at(S, 0, 0).lvl = 3; S.stats.spent = 5e6;
   for (const id in CHAINS) SIM.chain(S, id, true).at = 0;
   SIM.tick(S, 5); const on = S.board.filter(c => c.kind === 'special').map(c => SAGA[c.leg].chain).sort();
@@ -1169,10 +1169,10 @@ test('the training ground: Proving Ground tries every department; its seats take
     SIM.tick(S, SIM.trainTime(S, 1) - 30); expect(p.g).toBe(1); const ev = SIM.tick(S, 60); expect(p.g).toBe(2); expect(ev.some(e => e.type === 'promoted' && e.id === p.id)).toBe(true); expect(ext(S)).toBe('22345');
     expect(on(S), 'the next junior, at once or on the next beat').toEqual([2]);
     const A = base(1, 'low'), B = base(1, 'low'); SIM.tick(A, 40000); for (let k = 0; k < 4000; k++) SIM.tick(B, 10); expect(ext(B)).toBe(ext(A)); expect(B.staff.map(p => p.tr || 0)).toEqual(A.staff.map(p => p.tr || 0)); }
-  // those on a course fly nothing and are taken along on nothing
+  // those in training fly nothing and are taken along on nothing
   { const S = base(3, 'top'), avi = S.staff.filter(p => p.d === DEPT_I.avi); SIM.setTrain(S, DEPT_I.avi, 'top'); SIM.tick(S, 10); expect(avi.every(p => p.tr > 0)).toBe(true);
     expect(SIM.crewFor(S, { type: 'heavy' }), 'hired hands fly it').toEqual([]); }
-  // the order changed: those on a course finish it, the free seats go to the new department; nobody: no new course
+  // the order changed: those in training finish it, the free seats go to the new department; nobody: no new course
   { const S = base(2, 'low'); SIM.tick(S, 10); SIM.setTrain(S, null, undefined); SIM.tick(S, SIM.trainTime(S, 2) + 20); expect(on(S)).toEqual([]); expect(ext(S)).toBe('23345'); expect(SIM.academy(S).tr.doc).toBe('low'); }
   // knocked out: the courses wait; dismantled: they are gone, with no grade
   { const S = base(1, 'low'), p = S.staff[0]; SIM.tick(S, 10); const t = p.tr; SIM.at(S, 1, 0).down = true; SIM.tick(S, 5000); expect(p.tr).toBe(t); delete SIM.at(S, 1, 0).down; SIM.tick(S, 10); expect(p.tr).toBeLessThan(t);
@@ -1223,7 +1223,7 @@ test('special operatives: one comes with his leg, once, under his own name, what
   expect(SIM.valid(S)).toBe(true); const T = JSON.parse(JSON.stringify(S)); T.staff.find(p => p.u).u = 'ghost'; expect(SIM.valid(T)).toBe(false);
 });
 
-test('review 7: a save is checked by own keys and whole numbers; a look won at a milestone is kept when its counter falls; a job teaches nobody on a course', () => {
+test('review 7: a save is checked by own keys and whole numbers; a look won at a milestone is kept when its counter falls; a job teaches nobody in training', () => {
   const L = load(), { SIM, DEPT_I, LOOKS, CHAINS } = L; wreckOnly(CHAINS);
   // names every object inherits pass a truthy lookup: not here
   { const S = quiet(SIM, 71); S.cells.push({ i: 1, j: 0, key: 'academy', lvl: 1, job: null }); SIM.setTrain(S, 0, 'low'); SIM.recruit(S, 'zmeyev', []); expect(SIM.valid(S)).toBe(true);
@@ -1231,13 +1231,13 @@ test('review 7: a save is checked by own keys and whole numbers; a look won at a
     for (const d of ['length', 'map', '1', 1.5, -1, 6]) expect(bad(T => { T.cells[1].tr.d = d; }), 'tr.d ' + d).toBe(false);
     for (const u of ['constructor', 'toString', '__proto__', 5]) expect(bad(T => { T.staff[0].u = u; }), 'u ' + u).toBe(false);
     for (const d of ['length', '0', 2.5]) expect(bad(T => { T.staff[0].d = d; }), 'p.d ' + d).toBe(false); expect(bad(T => { T.cells[1].tr.n = 'x'; })).toBe(false); }
-  // Yard yellow is won at 6 platforms standing: one dismantled later, it is still ours — and its mark stays won
+  // Yard yellow is won at 6 platforms built: one dismantled later, it is still ours — and its mark stays won
   { const S = quiet(SIM, 72), need = LOOKS.heli.yard.need.platforms; for (let k = 1; k < need; k++) S.cells.push({ i: k, j: 0, key: 'rig', lvl: 1, job: null });
     expect(SIM.lookState(S, 'heli', 'yard').open).toBe(true); expect(S.look.got).toEqual([]); SIM.tick(S, 10); expect(S.look.got).toContain('heli.yard');
     S.cells.pop(); expect(SIM.lookStat(S).platforms).toBe(need - 1); expect(SIM.lookState(S, 'heli', 'yard').open, 'kept').toBe(true);
     const m = SIM.medals(S).find(m => m.k === 'platforms'); expect(m.tiers.find(t => t.looks.some(k => k.join('.') === 'heli.yard')).got).toBe(true); expect(m.have).toBe(need - 1);
     expect(S.look.got.some(k => LOOKS[k.split('.')[0]][k.split('.')[1]].price || LOOKS[k.split('.')[0]][k.split('.')[1]].special), 'only milestones are given so').toBe(false); }
-  // the one on a course is passed over by a job's lesson
+  // the one in training is passed over by a job's lesson
   { const S = quiet(SIM, 73); S.staff = []; const a = SIM.enlist(S, DEPT_I.eng, 1); a.tr = 3000; for (let k = 0; k < 200; k++) SIM.staffJob(S, 'workshop', []); expect(a.g).toBe(1);
     const b = SIM.enlist(S, DEPT_I.eng, 1); for (let k = 0; k < 200 && b.g === 1; k++) SIM.staffJob(S, 'workshop', []); expect(b.g).toBeGreaterThan(1); expect(a.g).toBe(1); }
 });

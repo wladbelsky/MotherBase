@@ -16,7 +16,7 @@ test('silence brings nothing; five seconds of music arm the base and a wave come
   let s = await state(wp); expect(s).toMatchObject({ phase: 'wave', alert: true, waves: 1 }); expect(s.n).toBeGreaterThanOrEqual(2); expect(s.t).toBeLessThan(1.1);
   expect(await wp.run(() => { UI.refresh(); return [document.querySelector('#bar .alert').textContent, RADIO.q.concat(RADIO.lines.map(l => l.s)).some(x => /Raid alert/.test(x))]; })).toEqual(['RAID', true]);
   expect(await wp.run(() => { const S = GAME.S, h = S.helis[0], c = { id: 1, kind: 'supply', min: 10, fuel: 16, chance: 0.9, reward: { mat: 30 } }; return [SIM.sortie(S, { type: 'medium' }, c).time, PLATFORMS[0].navMats.some(m => m.userData.alarm && m.opacity > 0 || m.userData.alarm), NAV_MATS.filter(m => m.userData.alarm).length]; }), 'a raid for show hurries nobody; the alarm beacons are there').toEqual([600, true, 1]);
-  expect(await wp.run(() => { const S = GAME.S, c = { id: 1, kind: 'supply', min: 10, fuel: 16, chance: 0.9, reward: { mat: 30 } }; S.raid.mode = 'losses'; const t = SIM.sortie(S, { type: 'medium' }, c).time; S.raid.mode = 'cosmetic'; return t; }), 'with losses on, flights go out a quarter quicker').toBe(450);
+  expect(await wp.run(() => { const S = GAME.S, c = { id: 1, kind: 'supply', min: 10, fuel: 16, chance: 0.9, reward: { mat: 30 } }; S.raid.mode = 'losses'; const t = SIM.sortie(S, { type: 'medium' }, c).time; S.raid.mode = 'cosmetic'; return t; }), 'with losses on, flights flights are 25 % faster').toBe(450);
   await wp.sim(0.5); expect(await wp.run(() => { let lit = 0; for (let k = 0; k < 20; k++) { __t.sim(0.1); if (NAV_MATS.find(m => m.userData.alarm).userData.obj.visible) lit++; } return lit; }), 'the beacons blink').toBeGreaterThan(3);
   let inFrame = 0;   // the base's own gun and boat shoot them down now: seen at some moment, not at a fixed one
   for (let k = 0; k < 22; k++) { await wp.sim(1); inFrame = Math.max(inFrame, await wp.run(() => RAID.list.filter(e => e.g.visible).filter(e => { const v = e.g.position.clone().project(camera); return Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; }).length)); }
@@ -67,14 +67,14 @@ test('the guns answer on the beat; a breach is seen before the module smokes; re
   expect(await wp.run(() => [PLATFORMS.find(p => p.key === 'rig').down, FX.smoke.live.length > 0])).toEqual([true, true]);
   const p = await wp.run(() => { const v = new V3(0, MAIN_Y, GRID).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });
   await wp.page.mouse.click(p.x, p.y);
-  expect(await wp.run(() => document.getElementById('card').innerText)).toMatch(/OUT OF ACTION[\s\S]*REPAIR/);
+  expect(await wp.run(() => document.getElementById('card').innerText)).toMatch(/DAMAGED[\s\S]*REPAIR/);
   await wp.page.click('#card [data-act="repair"]');
   expect(await wp.run(() => [SIM.at(GAME.S, 0, 1).job.fix, document.getElementById('card').innerText.includes('Under repair')])).toEqual([true, true]);
   await wp.sim(70);
   expect(await wp.run(() => [SIM.at(GAME.S, 0, 1).down, PLATFORMS.find(p => p.key === 'rig').down, GAME.events.some(e => e.type === 'repaired')])).toEqual([undefined, false, true]);
   // the settings on the command platform's card
   await wp.page.mouse.click(30, 300); const c0 = await wp.run(() => { const v = new V3(0, MAIN_Y, 0).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }); await wp.page.mouse.click(c0.x, c0.y);
-  expect(await wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '))).toMatch(/RAIDS LOSSES .*go out a quarter quicker.*Holds a wave \d+ % of the time · 1 of 2 held/);
+  expect(await wp.run(() => document.getElementById('card').innerText.replace(/\s+/g, ' '))).toMatch(/RAIDS LOSSES .*flights are 25 % faster.*Stops a wave \d+ % of the time · 1 of 2 stopped/);
   expect(await wp.run(() => [document.querySelector('#card [data-act="raidmax"]'), /A DAY|losses today/.test(document.getElementById('card').innerText)]), 'no daily limit to set or read').toEqual([null, false]);
   await wp.page.click('#card [data-act="raids"]');
   expect(await wp.run(() => GAME.S.raid.mode)).toBe('off');

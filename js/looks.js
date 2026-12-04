@@ -24,6 +24,7 @@ const LOOKS = {
     flagship: { name: 'Flagship', need: { rating: 800 }, pal: { leg: 0x1f3a5c, white: 0xf2f2ee, sand: 0xd6d9d2, orange: 0xc9a23a, olive: 0x2b4a6e }, sw: [0x1f3a5c, 0xf2f2ee, 0xc9a23a] },
     ember:    { name: 'Ember', special: true, pal: { leg: 0x2a2624, white: 0x4a4440, sand: 0x5a524c, orange: 0xff5a1f, olive: 0x3a3430, green: 0xff5a1f }, sw: [0x2a2624, 0x4a4440, 0xff5a1f] },
     corsair:  { name: 'Corsair', special: true, pal: { leg: 0x17181a, white: 0x8a211d, sand: 0x6e1a17, orange: 0xe6dfcf, olive: 0x26272a, green: 0xe6dfcf }, sw: [0x17181a, 0x8a211d, 0xe6dfcf] },
+    pink:     { name: 'Flamingo', price: 50000, pal: { leg: 0xd9689a, white: 0xf5b3cf, sand: 0xe88fb6, orange: 0xf7f2ee, olive: 0xb8517f }, sw: [0xd9689a, 0xf5b3cf, 0xf7f2ee] },
     midnight: { name: 'Midnight', need: { days: 7 }, pal: { leg: 0x23272c, white: 0x3b4046, sand: 0x4b5158, orange: 0xdcae1e }, sw: [0x23272c, 0x3b4046, 0xdcae1e] }
   },
   heli: {

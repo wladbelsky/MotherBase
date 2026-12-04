@@ -464,10 +464,12 @@ const UI = {
       h += `</div><div class="sub">ROSTER — ${c.dept == null ? 'ALL' : DEPTS[c.dept].name.toUpperCase()}<button class="mini" data-act="page" data-p="-1">◀</button><span class="pg">${c.page + 1} / ${pages}</span><button class="mini" data-act="page" data-p="1">▶</button></div><div class="list">`;
       for (const p of all.slice(c.page * per, (c.page + 1) * per)) {
         const n = SIM.person(p), st = SIM.status(S, p);
-        h += `<button class="row man" data-act="man" data-id="${p.id}"><b>${n.name} <i>“${n.call}”</i></b><span class="cost"><span class="gr">${'›'.repeat(p.g)}</span>${DEPTS[p.d].key.toUpperCase()}<span class="dot ${st}"></span></span>` +
-          (c.sel === p.id ? `<span class="more">${GRADES[p.g - 1]} · ${DEPTS[p.d].name} · ${ST[st]} · aboard since ${new Date(p.at * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span>` : '') + '</button>';
+        h += `<button class="row man${c.sel === p.id ? ' sel' : ''}" data-act="man" data-id="${p.id}"><b>${n.name} <i>“${n.call}”</i></b><span class="cost"><span class="gr">${'›'.repeat(p.g)}</span>${DEPTS[p.d].key.toUpperCase()}<span class="dot ${st}"></span></span></button>`;
       }
-      h += `</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay</div>`;
+      // the record of the one picked: in a place of its own that is always there, so the list keeps its length and nobody moves (the user, 2026-12-04:
+      // opened in its row, it made the card taller, the pages shorter, and the one clicked went elsewhere, to another page even)
+      const who = S.staff.find(p => p.id === c.sel);
+      h += `</div><div class="who">${who ? `<span class="more">${GRADES[who.g - 1]} · ${DEPTS[who.d].name} · ${ST[SIM.status(S, who)]} · aboard since ${new Date(who.at * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span>` : 'Pick a name for the record.'}</div><div class="legend"><span class="dot"></span>on duty<span class="dot contract"></span>on a contract<span class="dot medbay"></span>in the medbay</div>`;
     }
     else if (c.type === 'paint') {
       const home = !!(S.frame && S.frame.home); if (c.tab === 'frame' && !home) c.tab = 'base';               // the Iron Frame's tab: only once it is here
@@ -503,8 +505,8 @@ const UI = {
     else if (d.act === 'buy') { GAME.buy(+d.n); this.draw(); }
     else if (d.act === 'fly') { GAME.dispatch(+d.hid, +d.cid); this.draw(); }
     else if (d.act === 'auto') { GAME.cmd('setAuto', !GAME.S.ops.auto); this.draw(); }
-    else if (d.act === 'dept') { c.dept = c.dept === +d.d ? null : +d.d; c.page = 0; this.draw(); }
-    else if (d.act === 'page') { c.page += +d.p; this.draw(); }
+    else if (d.act === 'dept') { c.dept = c.dept === +d.d ? null : +d.d; c.page = 0; c.sel = 0; this.draw(); }
+    else if (d.act === 'page') { c.page += +d.p; c.sel = 0; this.draw(); }   // the record is of somebody on the page shown
     else if (d.act === 'cpage') { c.cp = (c.cp || 0) + +d.p; this.cardHtml = null; this.draw(); }
     else if (d.act === 'ppart') { c.part = !c.part; c.pg = 0; this.draw(); }
     else if (d.act === 'ppage') { c.pg = (c.pg || 0) + +d.p; this.draw(); }

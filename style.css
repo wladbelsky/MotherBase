@@ -95,7 +95,7 @@ body.hud-radio #hud > :not(#radio):not(#ask), body.hud-none #hud > :not(#ask) { 
 #card .row.man .gr { color: rgb(var(--ui)); letter-spacing: -.1em; margin-right: .5em; }
 #card .dot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-left: .5em; background: #7dffa0; }
 #card .dot.contract { background: #ffc24a; } #card .dot.medbay { background: #ff6a55; }
-#card .row.man .more { grid-column: 1 / span 2; opacity: .7; font-size: .88em; }
+#card .who { padding: .35em .8em 0; opacity: .7; font-size: .88em; line-height: 1.3; min-height: 2.6em; box-sizing: content-box; }   /* two lines kept, whoever is picked */
 #card .legend { padding: .4em .8em .5em; font-size: .85em; opacity: .7; } #card .legend .dot { margin: 0 .35em 0 .8em; } #card .legend .dot:first-child { margin-left: 0; }
 #card .sub .pg { opacity: .8; letter-spacing: .03em; }
 /* the radio feed (js/radio.js): it stays when the rest fades */

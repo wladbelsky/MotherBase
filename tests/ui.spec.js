@@ -135,6 +135,12 @@ test('CREW: the departments, the roster a page at a time, a department picked, a
   expect(c.men).toBeGreaterThanOrEqual(5); expect(c.pg).toBe('1 / ' + Math.ceil(44 / c.men)); expect(c.top).toBeGreaterThanOrEqual(40); expect(c.gap).toBeGreaterThan(0);
   await wp.page.click('#card [data-act="page"][data-p="1"]');
   expect(await wp.run(() => document.querySelector('#card .pg').textContent)).toMatch(/^2 \//);
+  // a person opened: the record comes up under the list; the page, its rows and the card's height stay as they were
+  const look = () => wp.run(() => ({ pg: document.querySelector('#card .pg').textContent, ids: [...document.querySelectorAll('#card .row.man')].map(b => b.dataset.id).join(), h: Math.round(document.getElementById('card').getBoundingClientRect().height), sel: (document.querySelector('#card .row.man.sel') || { dataset: {} }).dataset.id || null, more: !!document.querySelector('#card .who .more') }));
+  const b0 = await look(); expect(b0.more, 'another page: nobody picked').toBe(false);
+  await wp.page.click('#card .row.man:nth-of-type(3)');
+  const b1 = await look(); expect(b1.more).toBe(true); expect(b1.sel).toBe(b0.ids.split(',')[2]);
+  expect([b1.pg, b1.ids, b1.h]).toEqual([b0.pg, b0.ids, b0.h]);
   await wp.page.click('#bar [data-res="crew"]');
   await wp.page.click('#crewBtn');
   expect(await wp.run(() => document.getElementById('card').hidden)).toBe(true);

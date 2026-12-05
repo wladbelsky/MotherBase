@@ -863,7 +863,7 @@ test('review: a state with a helicopter or a contract the game does not know is 
   let S = ok(); S.helis[0].type = 'zeppelin'; expect(SIM.valid(S)).toBe(false);
   S = ok(); S.helis[0].st = 'lost'; expect(SIM.valid(S)).toBe(false);
   S = ok(); S.board[0].kind = 'heist'; expect(SIM.valid(S)).toBe(false);
-  S = ok(); S.board.push({ id: 99, kind: 'special', leg: 42, min: 1, fuel: 1, chance: 1, reward: {}, exp: 1 }); expect(SIM.valid(S)).toBe(false);
+  S = ok(); S.board.push({ id: 99, kind: 'special', leg: 999, min: 1, fuel: 1, chance: 1, reward: {}, exp: 1 }); expect(SIM.valid(S)).toBe(false);
   S = ok(); S.t = null; expect(SIM.valid(S)).toBe(false);
   S = ok(); S.board[0].var = 'gone-in-a-later-version'; expect(SIM.valid(S), 'an unknown variant is only a name').toBe(true);
 });
@@ -1207,7 +1207,7 @@ test('special operatives: one comes with his leg, once, under his own name, what
   for (const k in OPERATIVES) { const O = OPERATIVES[k]; expect(DEPT_I[O.d], k).toBeGreaterThanOrEqual(0); expect(O.g >= 1 && O.g <= GRADES.length).toBe(true); for (const t of [O.first, O.last, O.call, O.bio, O.hail]) expect(typeof t === 'string' && t.length > 2 && !/[<>]/.test(t), k).toBe(true); }
   for (const Lg of SAGA) if (Lg.agent) expect(OPERATIVES[Lg.agent], Lg.name).toBeTruthy();
   // the chain: the last legs of the list, from Command 2, one of Security put down each time, long and likely to fail
-  const legs = CHAINS.jungle.legs.map(i => SAGA[i]); expect(CHAINS.jungle.legs).toEqual([SAGA.length - 2, SAGA.length - 1]); expect(legs.map(l => l.name)).toEqual(['Righteous Mission', 'Operation Snake Catcher']);
+  const legs = CHAINS.jungle.legs.map(i => SAGA[i]); expect(CHAINS.jungle.legs).toEqual([CHAINS.prove.legs[5] + 1, CHAINS.prove.legs[5] + 2]); expect(legs.map(l => l.name)).toEqual(['Righteous Mission', 'Operation Snake Catcher']);
   expect(legs.map(l => [l.team, l.ground, 'sec' in l.need])).toEqual([[1, true, true], [1, true, true]]); expect(legs[0].need.command).toBe(2); for (const l of legs) { expect(l.min).toBeGreaterThanOrEqual(360); expect(l.chance).toBeLessThanOrEqual(0.6); expect(l.chance).toBeGreaterThanOrEqual(0.5); }
   expect(SIM.teamNeed({ kind: 'special', leg: CHAINS.jungle.legs[0] })).toEqual({ d: DEPT_I.sec, n: 1, must: true });
   // flown: the first leg brings nobody, the second brings him — and only once
@@ -1241,4 +1241,28 @@ test('review 7: a save is checked by own keys and whole numbers; a look won at a
   // the one in training is passed over by a job's lesson
   { const S = quiet(SIM, 73); S.staff = []; const a = SIM.enlist(S, DEPT_I.eng, 1); a.tr = 3000; for (let k = 0; k < 200; k++) SIM.staffJob(S, 'workshop', []); expect(a.g).toBe(1);
     const b = SIM.enlist(S, DEPT_I.eng, 1); for (let k = 0; k < 200 && b.g === 1; k++) SIM.staffJob(S, 'workshop', []); expect(b.g).toBeGreaterThan(1); expect(a.g).toBe(1); }
+});
+
+test('a special operative for every department but Security: each chain brings its own on its last leg, once; Old Frequency waits for Cold Jungle, House Call for Old Frequency', () => {
+  const L = load(), { SIM, OPERATIVES, CHAINS, SAGA, DEPT_I } = L; wreckOnly(CHAINS);
+  const want = { whale: ['starling', 'ext'], wing: ['faulk', 'avi'], amber: ['varga', 'avi'], unsung: ['nakase', 'avi'], ace: ['byers', 'avi'], scott: ['braun', 'eng'], radio: ['ingram', 'int'], house: ['paramore', 'med'] };
+  expect(CHAINS.whale.legs[0], 'new legs after those that were there').toBe(CHAINS.jungle.legs[1] + 1);
+  const depts = new Set(Object.values(OPERATIVES).map(O => O.d)); expect([...depts].sort()).toEqual(['avi', 'eng', 'ext', 'int', 'med', 'sec']);
+  const texts = new Set(SAGA.map(l => l.text)); expect(texts.size, 'no two legs read the same').toBe(SAGA.length);
+  for (const id in want) {
+    const [key, d] = want[id], legs = CHAINS[id].legs.map(i => SAGA[i]); expect(legs.length, id).toBeGreaterThanOrEqual(2);
+    expect(legs.map(l => l.agent || null), id).toEqual([...legs.slice(1).map(() => null), key]); expect(OPERATIVES[key].d).toBe(d); expect(OPERATIVES[key].tough, 'no powers of their own').toBeFalsy();
+    expect(Object.keys(legs[0].need)[0], id + ': its department first, so a team is of it').toBe(d); expect(CHAINS[id].about).not.toBe(legs[0].text); expect(CHAINS[id].gives).toContain(OPERATIVES[key].last);
+    const S = quiet(SIM, 80), c = SIM.chain(S, id, true); let ev = [];
+    for (let k = 0; k < legs.length - 1; k++) SIM.sagaDone(S, CHAINS[id].legs[k], ev); expect(S.staff.some(p => p.u === key), id + ': not before the last leg').toBe(false);
+    SIM.sagaDone(S, CHAINS[id].legs[legs.length - 1], ev = []); const p = S.staff.find(p => p.u === key);
+    expect([c.step, SIM.chainDone(S, id), p && p.d, p && p.g], id).toEqual([legs.length, true, DEPT_I[d], 5]); expect(ev.find(e => e.type === 'operative').key).toBe(key); expect(SIM.valid(S)).toBe(true);
+  }
+  // the radio team comes after Zmeyev, and the doctor after the radio man
+  const S = quiet(SIM, 81); for (const d of ['int', 'med']) while (SIM.deptLevel(S, DEPT_I[d]) < 3) SIM.enlist(S, DEPT_I[d], 5);
+
+  const ratingOk = m => m.filter(x => x.what !== 'rating');
+  expect(ratingOk(SIM.sagaMissing(S, 'radio'))).toEqual([{ what: 'chain', id: 'jungle', need: 2, have: 0 }]);
+  SIM.chain(S, 'jungle', true).step = 2; expect(ratingOk(SIM.sagaMissing(S, 'radio'))).toEqual([]);
+  expect(ratingOk(SIM.sagaMissing(S, 'house'))).toEqual([{ what: 'chain', id: 'radio', need: 2, have: 0 }]);
 });

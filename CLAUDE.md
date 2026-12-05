@@ -788,6 +788,19 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   (`jungle`: Righteous Mission, 6 h, 60 %; Operation Snake Catcher, 10 h, 50 % — from Command 2, rating 600, Security 3 then 4, one of
   Security put down alone each time; rebels in an unnamed jungle building a nuclear weapon of a new kind) — a nod to a jungle
   infiltration in another game, in tone and in names near it.
+  **Eight more, one for every department but Security** (the user, 2026-12-05, who picked each from offered nods; **no powers of their
+  own** — not `tough`, nothing but the name, the grade (Master) and the bio). Each chain's last leg brings its operative; its first
+  leg's `need` names its department first (so a `team` is of it):
+  | chain | legs | asks for | operative | a nod to |
+  |---|---|---|---|---|
+  | `whale` The White Whale | The Doubloon, Gam at Sea, The Chase (4 h, a team of 2 EXT ashore) | rating 500; Ext 3, 3, 4 | Owen Starling, "First Mate" (Extraction) | Moby-Dick's first mate |
+  | `wing` One Wing | Mercenary's Contract, One Wing Home, Old Buddy | rating 300; Avi 2, 3, 3 + Sec 2 | Lenny Faulk, "Solo" (Aviation) | an air-combat series: the partner home on one wing |
+  | `amber` Amber Squadron | Amber Noses, The Rival, Last Sortie | rating 500; Avi 3, 3 + Int 2, 4 | Ilse Varga, "Amber Four" (Aviation) | the same: the enemy aces with painted noses |
+  | `unsung` Unsung Run | Dead Dogs, Demons of the Tale, The Ghosts Fly | rating 800; Avi 4, 4 + Int 3, 5 | Kay Nakase, "Blade" (Aviation) | the same: the squadron in disgrace |
+  | `ace` Infinity One | Standing Stones, The Ribbon, Endless Loop (4 h, 60 %) | rating 1200; Avi 5, 5 + Sec 4, 6 | Morgan Byers, "Infinity" (Aviation) | the same: the lone ace known by his emblem |
+  | `scott` Great Scott | Clock Tower, Lightning Rod (a team of 2 ENG ashore), One Point Two | rating 500; Eng 3, 3, 4 | Emmet Braun, "Doc" (Engineering) | a time-travel film's inventor |
+  | `radio` Old Frequency | Frequency 140.96, Ghost Signal (one of INT ashore) | Cold Jungle flown, Int 3, 4 | Sig Ingram, "Sigint" (Intel) | the jungle game's radio team |
+  | `house` House Call | Field Dressing, Movie Night (2 of MED ashore) | Old Frequency flown, Med 3, 4 | Clara Paramore, "Medic" (Medical) | the same team's doctor |
 - **FLIGHTS and the radio name the special contract a helicopter is out on** (`sagaName` in `js/ops.js`).
 - **The journal** (the user, 2026-12-04; the card `log`, opened by QUESTS / MEDALS at the foot of FLIGHTS; `questsHtml`, `medalsHtml` in
   `js/ui.js`). **QUESTS**: a row a chain the player has had word of (`questSeen`: a leg flown, or one on the board or in the air);
@@ -1142,7 +1155,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=111`.
+  (WE's CEF caches aggressively). Current: `v=112`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

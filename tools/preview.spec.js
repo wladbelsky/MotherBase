@@ -338,7 +338,7 @@ test('guard chase', async ({ wp }) => {
 // the journal: a chain under way, one flown out, the medals — on a wide screen and on a phone
 test('ui journal', async ({ wp, page }) => {
   await wp.boot({ query: '?hour=13&az=130', we: false });
-  await wp.run(() => { const S = GAME.S; S.ops.auto = false; SIM.chain(S, 'rush', true).step = 3; S.saga.step = 3; SIM.chain(S, 'drift', true).step = 3; SIM.chain(S, 'flag', true).step = 2; SIM.chain(S, 'lift', true).step = 1; SIM.chain(S, 'haul', true).n = 4;
+  await wp.run(() => { const S = GAME.S; S.ops.auto = false; SIM.chain(S, 'rush', true).step = 3; S.saga.step = 3; SIM.chain(S, 'drift', true).step = 3; SIM.chain(S, 'flag', true).step = 2; SIM.chain(S, 'lift', true).step = 1; SIM.chain(S, 'haul', true).n = 4; SIM.chain(S, 'whale', true).step = 2; SIM.sagaDone(S, CHAINS.whale.legs[2], []); SIM.chain(S, 'unsung', true).step = 1;
     S.ops.flown = 130; S.stats.earned = 2.4e6; S.stats.played = 9 * 86400; S.raid.repelled = 12; for (let k = 0; k < 9; k++) S.cells.push({ i: 1 + k, j: 0, key: 'rig', lvl: 1, job: null }); GAME.sync(); });
   fs.mkdirSync('test-results', { recursive: true });
   const shots = async tag => {
@@ -346,6 +346,8 @@ test('ui journal', async ({ wp, page }) => {
     await wp.run(() => UI.open({ type: 'log', tab: 'quests' }, 150, innerHeight - 120)); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-list${tag}.jpg`);
     await wp.run(() => { UI.card.q = 'wreck'; UI.draw(); }); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-chain${tag}.jpg`);
     await wp.run(() => { UI.card.q = 'drift'; UI.draw(); }); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-done${tag}.jpg`);
+    await wp.run(() => { UI.card.q = 'whale'; UI.draw(); }); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-whale${tag}.jpg`);
+    await wp.run(() => { UI.card.q = 'unsung'; UI.draw(); }); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-unsung${tag}.jpg`);
     await wp.run(() => { UI.card.tab = 'medals'; UI.card.q = null; UI.draw(); }); await wp.sim(0.3); await wp.snap(`test-results/ui-journal-medals${tag}.jpg`);
   };
   await shots('');

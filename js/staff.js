@@ -27,7 +27,16 @@ const GRADES = ['Deckhand', 'Operator', 'Specialist', 'Chief', 'Master'];
    the roster, `hail` on the radio when they come. A new one is a row here and an `agent` on a leg. **Keys are saved: append only.**
    Nods to other games are welcome in names like these — close, never one to one (CLAUDE.md). */
 const OPERATIVES = {
-  zmeyev: { first: 'John', last: 'Zmeyev', call: 'Jack', d: 'sec', g: 5, tough: true, bio: 'went into the jungle alone and got the job done; never gets wounded', hail: 'A stranger steps off the helicopter, straight from the jungle: John Zmeyev reports to Security.' }
+  zmeyev: { first: 'John', last: 'Zmeyev', call: 'Jack', d: 'sec', g: 5, tough: true, bio: 'went into the jungle alone and got the job done; never gets wounded', hail: 'A stranger steps off the helicopter, straight from the jungle: John Zmeyev reports to Security.' },
+  // eight more (the user, 2026-12-05): one a department's chain — Extraction, four for Aviation, Engineering, Intel, Medical; no powers of their own
+  starling: { first: 'Owen', last: 'Starling', call: 'First Mate', d: 'ext', g: 5, bio: 'first mate on the hunt for the white whale; brought the whole crew home', hail: 'The first mate of the whale hunt comes aboard: Owen Starling reports to Extraction.' },
+  faulk:    { first: 'Lenny', last: 'Faulk', call: 'Solo', d: 'avi', g: 5, bio: 'mercenary pilot who once flew home on one wing; changed sides and came back', hail: 'An old mercenary climbs out of the cockpit: Lenny Faulk reports to Aviation.' },
+  varga:    { first: 'Ilse', last: 'Varga', call: 'Amber Four', d: 'avi', g: 5, bio: 'wingman of an enemy ace squadron; came over to us after her leader fell', hail: 'A pilot in an enemy flight suit steps down from the helicopter: Ilse Varga reports to Aviation.' },
+  nakase:   { first: 'Kay', last: 'Nakase', call: 'Blade', d: 'avi', g: 5, bio: 'flew with a squadron the records say never existed; always brings her flight home', hail: 'The last of the ghost squadron lands with us: Kay Nakase reports to Aviation.' },
+  byers:    { first: 'Morgan', last: 'Byers', call: 'Infinity', d: 'avi', g: 5, bio: 'nobody knows his face, only the emblem on his helmet: a loop with no end', hail: 'A pilot with a loop on his helmet comes aboard without a word: Morgan Byers reports to Aviation.' },
+  braun:    { first: 'Emmet', last: 'Braun', call: 'Doc', d: 'eng', g: 5, bio: 'wild-haired inventor who got the power for his machine out of a lightning bolt', hail: 'An inventor with wild white hair unloads his crates: Emmet Braun reports to Engineering.' },
+  ingram:   { first: 'Sig', last: 'Ingram', call: 'Sigint', d: 'int', g: 5, bio: 'ran the radio for a team that no longer exists; knows every frequency by heart', hail: 'The voice from the old frequency is here in person: Sig Ingram reports to Intel.' },
+  paramore: { first: 'Clara', last: 'Paramore', call: 'Medic', d: 'med', g: 5, bio: 'field doctor of the same old team; tells you the plot of a film on every call', hail: 'The doctor from the coast hospital comes aboard with a box of films: Clara Paramore reports to Medical.' }
 };
 /* the training ground: s a course takes by the grade held (1 → 2 … 4 → 5; the difficulty scales it), and the order people are taken in —
    the highest grades first, the lowest first, or one and the other in turn */

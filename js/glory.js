@@ -32,7 +32,16 @@ const CHAINS = {
   names: { name: 'Roll of Honor', first: 1800, wait: 2700 },
   haul:  { name: 'Long Haul', first: 3600, wait: 86400, loop: true },
   prove: { name: 'Proving Ground', first: 1800, wait: 2700 },
-  jungle: { name: 'Cold Jungle', first: 3600, wait: 5400 }
+  jungle: { name: 'Cold Jungle', first: 3600, wait: 5400 },
+  // a special operative for every department but Security (the user, 2026-12-05): nods in tone and in names near them, never one to one
+  whale: { name: 'The White Whale', first: 3600, wait: 3600 },
+  wing:  { name: 'One Wing', first: 3600, wait: 3600 },
+  amber: { name: 'Amber Squadron', first: 3600, wait: 3600 },
+  unsung: { name: 'Unsung Run', first: 3600, wait: 3600 },
+  ace: { name: 'Infinity One', first: 3600, wait: 5400 },
+  scott: { name: 'Great Scott', first: 3600, wait: 3600 },
+  radio: { name: 'Old Frequency', first: 3600, wait: 3600 },
+  house: { name: 'House Call', first: 3600, wait: 3600 }
 };
 /* chain: its key (none: 'wreck'); heli: the types that may fly it; need: { rating, <dept key>: level, <module key>:
    level, <chain key>: legs done }; look: [slot, id] or a list of them; team: how many of the need's department go
@@ -86,7 +95,37 @@ const SAGA = [
   // Cold Jungle (from Command 2; the user, 2026-12-04 — a nod to a jungle infiltration of the sixties in another game, in tone and in names near it):
   // two long, hard legs, one of Security put down alone each time — and a special operative comes home with the second (OPERATIVES)
   { chain: 'jungle', name: 'Righteous Mission',      text: 'Rebels deep in the jungle are building a new kind of nuclear weapon. One of ours goes in alone to get its designer out.', heli: ['light', 'medium'], min: 360, fuel: 300, chance: 0.6, money: 90000,  need: { command: 2, rating: 600, sec: 3 }, team: 1, ground: true },
-  { chain: 'jungle', name: 'Operation Snake Catcher', text: 'It went wrong, and the weapon is almost ready. One of ours goes back in to finish the job — and someone in there has been fighting them for years.', heli: ['light', 'medium'], min: 600, fuel: 420, chance: 0.5, money: 160000, need: { sec: 4 }, team: 1, ground: true, agent: 'zmeyev' }
+  { chain: 'jungle', name: 'Operation Snake Catcher', text: 'It went wrong, and the weapon is almost ready. One of ours goes back in to finish the job — and someone in there has been fighting them for years.', heli: ['light', 'medium'], min: 600, fuel: 420, chance: 0.5, money: 160000, need: { sec: 4 }, team: 1, ground: true, agent: 'zmeyev' },
+  // The White Whale (Extraction; a nod to Moby-Dick: the first mate who argues with his captain)
+  { chain: 'whale', name: 'The Doubloon',  text: 'An old rig captain nailed a gold coin to his derrick. It goes to whoever finds the field nobody has ever tapped. Fly his geologists out.', heli: ['light', 'medium'], min: 60, fuel: 100, chance: 0.88, money: 40000, need: { ext: 3, rating: 500 }, team: 2 },
+  { chain: 'whale', name: 'Gam at Sea',    text: 'Other crews have seen signs of it. Fly out and talk to every ship you meet.', heli: ['light', 'medium'], min: 90, fuel: 160, chance: 0.84, money: 50000, need: { ext: 3 } },
+  { chain: 'whale', name: 'The Chase',     text: 'Three days on its trail. The captain will not turn back. His first mate wants everyone home alive. Bring them home.', heli: ['medium', 'heavy'], min: 240, fuel: 400, chance: 0.6, money: 120000, need: { ext: 4 }, team: 2, ground: true, agent: 'starling' },
+  // One Wing (Aviation; a nod to an air-combat game: the mercenary partner who came home on one wing)
+  { chain: 'wing', name: 'Mercenary\'s Contract', text: 'A mercenary pilot is selling his services along the coast. Fly as his escort and see what he is worth.', heli: ['attack', 'light', 'medium'], min: 50, fuel: 90, chance: 0.88, money: 30000, need: { avi: 2, rating: 300 } },
+  { chain: 'wing', name: 'One Wing Home',  text: 'His plane lost a wing in a fight. Lead him back to a deck in one piece.', heli: ['light', 'medium'], min: 70, fuel: 120, chance: 0.8, money: 40000, need: { avi: 3 } },
+  { chain: 'wing', name: 'Old Buddy',      text: 'He changed sides, and now he wants to come back. Meet him where he says and bring him in.', heli: ['attack', 'light', 'heavy'], min: 120, fuel: 220, chance: 0.66, money: 70000, need: { avi: 3, sec: 2 }, agent: 'faulk' },
+  // Amber Squadron (Aviation; a nod to the same series: the enemy aces with painted noses)
+  { chain: 'amber', name: 'Amber Noses',   text: 'Fighters with amber-painted noses fly over the shipping lane. Stay low and count them.', heli: ['light', 'medium'], min: 60, fuel: 110, chance: 0.86, money: 50000, need: { avi: 3, rating: 500 } },
+  { chain: 'amber', name: 'The Rival',     text: 'Their leader went down in the sea. His wingman bailed out next to him. Get to her first.', heli: ['light', 'medium', 'heavy'], min: 90, fuel: 170, chance: 0.76, money: 70000, need: { avi: 3, int: 2 } },
+  { chain: 'amber', name: 'Last Sortie',   text: 'She asks to fly one more time, this time with us. Fly her to the old airfield to collect her plane.', heli: ['medium', 'heavy'], min: 150, fuel: 280, chance: 0.7, money: 100000, need: { avi: 4 }, agent: 'varga' },
+  // Unsung Run (Aviation; a nod to the same series: the squadron in disgrace that became a legend)
+  { chain: 'unsung', name: 'Dead Dogs',    text: 'A squadron in disgrace flies the jobs nobody else wants. Fly one of them with them.', heli: ['attack', 'light', 'heavy'], min: 80, fuel: 150, chance: 0.82, money: 60000, need: { avi: 4, rating: 800 } },
+  { chain: 'unsung', name: 'Demons of the Tale', text: 'Their own side has declared them dead. Fly them out under false names.', heli: ['medium', 'heavy'], min: 120, fuel: 220, chance: 0.74, money: 90000, need: { avi: 4, int: 3 } },
+  { chain: 'unsung', name: 'The Ghosts Fly', text: 'One last flight to end a war nobody will ever hear about. Take them up.', heli: ['attack', 'light', 'heavy'], min: 180, fuel: 340, chance: 0.66, money: 150000, need: { avi: 5 }, agent: 'nakase' },
+  // Infinity One (Aviation; a nod to the same series: the lone ace known only by his emblem)
+  { chain: 'ace', name: 'Standing Stones', text: 'A ring of giant guns on a hill shoots down anything that flies. Map them from as low as you dare.', heli: ['light', 'medium'], min: 90, fuel: 170, chance: 0.78, money: 90000, need: { avi: 5, rating: 1200 } },
+  { chain: 'ace', name: 'The Ribbon',    text: 'One pilot with a loop painted on his helmet is going in alone. Keep his way out open.', heli: ['attack', 'light', 'heavy'], min: 150, fuel: 280, chance: 0.7, money: 130000, need: { avi: 5, sec: 4 } },
+  { chain: 'ace', name: 'Endless Loop',  text: 'The guns are silent, and he did not come back. Fly in after him.', heli: ['light', 'medium'], min: 240, fuel: 420, chance: 0.6, money: 200000, need: { avi: 6 }, agent: 'byers' },
+  // Great Scott (Engineering; a nod to a time-travel film: the inventor, the clock tower and the lightning)
+  { chain: 'scott', name: 'Clock Tower',   text: 'On an abandoned rig, a tower clock stopped the night lightning struck it. An inventor wants it. Bring it to him.', heli: ['heavy'], min: 70, fuel: 140, chance: 0.86, money: 45000, need: { eng: 3, rating: 500 } },
+  { chain: 'scott', name: 'Lightning Rod', text: 'A storm is coming. Put a crew on the tower to run his cable to the top before the strike.', heli: ['medium', 'heavy'], min: 90, fuel: 170, chance: 0.76, money: 70000, need: { eng: 3 }, team: 2, ground: true },
+  { chain: 'scott', name: 'One Point Two', text: 'The strike worked, and his machine needs more power than any rig makes. Fly him and his machine out to us.', heli: ['heavy'], min: 150, fuel: 300, chance: 0.74, money: 100000, need: { eng: 4 }, agent: 'braun' },
+  // Old Frequency (Intel; a nod to the radio team of the jungle game Cold Jungle recalls — after it)
+  { chain: 'radio', name: 'Frequency 140.96', text: 'Someone keeps calling Zmeyev on an old frequency. Find the transmitter.', heli: ['light', 'medium'], min: 80, fuel: 150, chance: 0.84, money: 60000, need: { int: 3, jungle: 2 } },
+  { chain: 'radio', name: 'Ghost Signal',  text: 'It is a young technician, alone in a dead listening post, still running the radio for a team that is gone. Bring him in.', heli: ['light', 'medium'], min: 120, fuel: 220, chance: 0.74, money: 90000, need: { int: 4 }, team: 1, ground: true, agent: 'ingram' },
+  // House Call (Medical; the same team's doctor — after Old Frequency)
+  { chain: 'house', name: 'Field Dressing', text: 'Sigint says the team\'s doctor stayed at a field hospital on the coast. Fly medicine in and see if she is still there.', heli: ['medium', 'heavy'], min: 90, fuel: 170, chance: 0.84, money: 60000, need: { med: 3, radio: 2 }, team: 2 },
+  { chain: 'house', name: 'Movie Night',   text: 'She will come, but not before the last film of the night is over. Bring the whole hospital out.', heli: ['medium', 'heavy'], min: 150, fuel: 280, chance: 0.76, money: 90000, need: { med: 4 }, team: 2, ground: true, agent: 'paramore' }
 ];
 /* what a chain is about, and what it gives once flown (the journal: js/ui.js) — the first never tells the second, and never says the first
    leg's own text again (the user, 2026-12-04: the two read the same): it is the whole chain in a line */
@@ -100,7 +139,15 @@ const CHAIN_TEXT = {
   names: ['Honor the crews who worked this field before you.', 'you can now build the Memorial'],
   haul:  ['A long, hard supply run you can fly again and again.', `each run takes another ${Math.round(EASE.step * 100)} % off costs and build times, with no limit`],
   prove: ['Six hard tests, one for each department.', 'you can now build the Training ground'],
-  jungle: ['A one-person mission deep in hostile jungle: long, risky, and not over after the first try.', `special operative ${OPERATIVES.zmeyev.first} ${OPERATIVES.zmeyev.last} on your crew`]
+  jungle: ['A one-person mission deep in hostile jungle: long, risky, and not over after the first try.', `special operative ${OPERATIVES.zmeyev.first} ${OPERATIVES.zmeyev.last} on your crew`],
+  whale: ['A legend of a huge oil field that nobody can find, and a captain who will not stop looking.', `special operative ${OPERATIVES.starling.first} ${OPERATIVES.starling.last} on your crew`],
+  wing:  ['A mercenary pilot with a bad reputation and a good story.', `special operative ${OPERATIVES.faulk.first} ${OPERATIVES.faulk.last} on your crew`],
+  amber: ['Enemy aces over the shipping lane, and one of them who wants out.', `special operative ${OPERATIVES.varga.first} ${OPERATIVES.varga.last} on your crew`],
+  unsung: ['A squadron that officially does not exist, and its last war.', `special operative ${OPERATIVES.nakase.first} ${OPERATIVES.nakase.last} on your crew`],
+  ace: ['A wall of guns that nothing gets past, and the one pilot who tries.', `special operative ${OPERATIVES.byers.first} ${OPERATIVES.byers.last} on your crew`],
+  scott: ['An inventor, a stopped clock, and a storm on the way.', `special operative ${OPERATIVES.braun.first} ${OPERATIVES.braun.last} on your crew`],
+  radio: ['An old radio frequency that should be silent. Somebody is still on it.', `special operative ${OPERATIVES.ingram.first} ${OPERATIVES.ingram.last} on your crew`],
+  house: ['The old team had a doctor. Find out what happened to her.', `special operative ${OPERATIVES.paramore.first} ${OPERATIVES.paramore.last} on your crew`]
 };
 for (const k in CHAINS) { CHAINS[k].legs = []; CHAINS[k].about = CHAIN_TEXT[k][0]; CHAINS[k].gives = CHAIN_TEXT[k][1]; }
 /* Medals (the user, 2026-12-04): records, a row of marks each. A mark is a look's milestone (js/looks.js `need`: the look is its reward)

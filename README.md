@@ -33,7 +33,8 @@ It is entertainment in the style of a video game, not a model of anything real.
 - **A long game.** A base rating with ranks, a memorial that costs a fortune (it boosts every department), and
   **chains of special contracts** (★ in FLIGHTS) for every stage of the game. Each chain has its own reward: a well
   that gives oil permanently, one platform over the limit, a captured boat, a submarine with its pen, a space
-  elevator that delivers materials without a ship — and something big at the end of the first chain. The JOURNAL
+  elevator that delivers materials without a ship, special operatives with names of their own (one or more for every
+  department) — and something big at the end of the first chain. The JOURNAL
   tracks the chains and your achievements. From time to time the board offers a **rare contract** (a red warning
   triangle): it pays several times more and disappears quickly.
 - **Weather**, day and night, rough seas in a storm.

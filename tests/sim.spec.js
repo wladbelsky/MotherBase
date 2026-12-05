@@ -1131,7 +1131,8 @@ test('the space elevator lands materials all the time; the memorial lifts every 
   SIM.sagaDone(S, c.leg, []); S.board = S.board.filter(x => x !== c); expect(S.chains.haul).toMatchObject({ step: 0, n: 1 }); expect(S.chains.haul.at).toBeGreaterThan(S.t + 80000);
   expect(SIM.ease(S)).toBeCloseTo(1 - EASE.step, 6); expect(SIM.cost(S, 'rig', 1, true).money).toBeLessThan(c0); expect(SIM.time(S, 'rig', 1, true)).toBeLessThan(t0);
   SIM.tick(S, 3600); expect(S.board.some(c => c.kind === 'special'), 'not again within the day').toBe(false);
-  S.chains.haul.n = 500; expect(SIM.ease(S), 'never under the floor').toBe(EASE.min); expect(SIM.chainDone(S, 'haul')).toBe(false);
+  S.chains.haul.n = 40; expect(SIM.ease(S), 'no floor: 2 % of what is left, each run').toBeCloseTo(Math.pow(0.98, 40), 9); expect(SIM.ease(S)).toBeLessThan(0.6);
+  S.chains.haul.n = 500; expect(SIM.ease(S), 'never nothing').toBeGreaterThan(0); expect(SIM.cost(S, 'rig', 1, true).money).toBeGreaterThan(0); expect(SIM.time(S, 'rig', 1, true)).toBeGreaterThan(0); expect(SIM.chainDone(S, 'haul')).toBe(false);
   // an old save has no chains: they are made when first looked at
   delete S.chains; expect(SIM.chainStep(S, 'rush')).toBe(0); expect(SIM.limit(S)).toBeGreaterThan(0); SIM.tick(S, 5); expect(S.chains.rush).toBeTruthy(); expect(SIM.valid(JSON.parse(JSON.stringify(S)))).toBe(true);
 });

@@ -19,8 +19,8 @@ const RANKS = [[0, 'Outpost'], [120, 'Station'], [300, 'Field base'], [600, 'Sea
 const SAGA_WAIT = 1800, SAGA_RETRY = 900;
 /* what the chains give for good: oil a minute from the well of Oil Rush; platforms over the limit from Drifter; what
    the prize boat of Black Flag adds to the defence; Long Haul — every one flown takes EASE.step off what things
-   cost and how long they take, down to EASE.min of the progression's own */
-const RUSH_OIL = 25, DRIFT_LIMIT = 1, PRIZE_GUARD = 2, EASE = { step: 0.02, min: 0.6 };
+   still cost and how long they still take (compounded: no floor, never nothing; the user, 2026-12-05) */
+const RUSH_OIL = 25, DRIFT_LIMIT = 1, PRIZE_GUARD = 2, EASE = { step: 0.02 };
 /* first: s of game time before a chain's first leg may come; wait: s between two of its legs */
 const CHAINS = {
   wreck: { name: 'The Wreck', first: SAGA_WAIT, wait: SAGA_WAIT },
@@ -98,7 +98,7 @@ const CHAIN_TEXT = {
   hunt:  ['Find out what is moving under the base, and catch it.', 'you can now build the Submarine pen'],
   lift:  ['Wreckage from the sky leads to something much bigger.', 'you can now build the Space elevator'],
   names: ['Honor the crews who worked this field before you.', 'you can now build the Memorial'],
-  haul:  ['A long, hard supply run you can fly again and again.', `each run cuts costs and build times by ${Math.round(EASE.step * 100)} %, up to −${Math.round((1 - EASE.min) * 100)} %`],
+  haul:  ['A long, hard supply run you can fly again and again.', `each run takes another ${Math.round(EASE.step * 100)} % off costs and build times, with no limit`],
   prove: ['Six hard tests, one for each department.', 'you can now build the Training ground'],
   jungle: ['A one-person mission deep in hostile jungle: long, risky, and not over after the first try.', `special operative ${OPERATIVES.zmeyev.first} ${OPERATIVES.zmeyev.last} on your crew`]
 };
@@ -156,7 +156,7 @@ Object.assign(SIM, {
   /* the leg (an index into SAGA) a chain offers next, -1: none left */
   chainLeg(S, id) { const C = CHAINS[id]; return C.loop ? C.legs[0] : C.legs[this.chainStep(S, id)] === undefined ? -1 : C.legs[this.chainStep(S, id)]; },
   /* Long Haul: what is left of costs and times (1: nothing flown yet) */
-  ease(S) { const c = this.chain(S, 'haul'); return Math.max(EASE.min, 1 - EASE.step * (c && c.n || 0)); },
+  ease(S) { const c = this.chain(S, 'haul'); return Math.pow(1 - EASE.step, c && c.n || 0); },
   /* is a chain's contract on the board or in the air? */
   sagaBusy(S, id) { return S.board.some(c => c.kind === 'special' && SAGA[c.leg].chain === id) || S.helis.some(h => h.c && h.c.kind === 'special' && h.c.reward && SAGA[h.c.reward.saga] && SAGA[h.c.reward.saga].chain === id); },
   /* what a chain's next leg still asks for: [{ what: 'rating' | 'dept' | 'module' | 'chain', … }] ([]: it can be offered) */

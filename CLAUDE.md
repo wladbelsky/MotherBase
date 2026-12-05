@@ -767,7 +767,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   | `names` Roll of Honour | Old Hands, The Bell, Last Watch | rating 700, Med 2, Eng 3, Avi 3 | the memorial can be built |
   | `prove` Proving Ground | Deep Draw, Blind Approach, Field Repair (a team of 3 ENG on the ground), Cold Read, All Hands, Live Fire — a leg a department | Command 3, rating 1000; Ext 4, Avi 4, Eng 4, Int 4, Med 3, Sec 4 | the module `academy` can be built |
   | `jungle` Cold Jungle | Righteous Mission, Operation Snake Catcher (one of SEC on the ground each; 6 h and 10 h, 60 % and 50 %) | Command 2, rating 600; Sec 3, Sec 4 | the special operative John Zmeyev joins Security |
-  | `haul` Long Haul (`loop`) | one leg that comes round again | Command 3; once flown, again in `wait` 24 h of game time | long (240 min) and hard (60 %): each one flown takes `EASE.step` 2 % off costs and times, down to `EASE.min` 0.6 (`SIM.ease`, applied in `SIM.prog` — the one place those are scaled) |
+  | `haul` Long Haul (`loop`) | one leg that comes round again | Command 3; once flown, again in `wait` 24 h of game time | long (240 min) and hard (60 %): each one flown takes `EASE.step` 2 % off what costs and times still are — compounded, with no floor (the user, 2026-12-05: the 40 % cap went; never nothing) (`SIM.ease`, applied in `SIM.prog` — the one place those are scaled) |
   A module opened by a chain names it in its `need` (`{ lift: 5 }`; `missing` → `{ what: 'chain', id, need }`). The
   rating counts a side chain's leg for `RATING.side` 30 (the first chain's 80). The dispatcher counts a special
   contract `SPECIAL_WORTH` beside its pay (Long Haul pays nothing) and saves fuel for the dearest on the board. In
@@ -1142,7 +1142,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=110`.
+  (WE's CEF caches aggressively). Current: `v=111`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

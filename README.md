@@ -56,6 +56,9 @@ Everything works with clicks (Wallpaper Engine does not pass the keyboard or the
   Wallpaper Engine.
 
 ## Wallpaper Engine properties
+On the first start the wallpaper asks what you want from it — to play, to watch, or something in between — and
+lists the properties to set for that.
+
 | Property | What it does |
 |---|---|
 | Camera zoom / mode / angle / rotation | static, orbit or drift |

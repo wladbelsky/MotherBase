@@ -353,3 +353,11 @@ test('ui journal', async ({ wp, page }) => {
   await shots('');
   await page.setViewportSize({ width: 390, height: 780 }); await wp.run(() => { resize(); UI.refresh(); }); await wp.sim(0.5); await shots('-phone');
 });
+
+test('ui hello question', async ({ wp, page }) => {
+  await wp.boot({ query: '?hour=13&az=130', hello: true });
+  fs.mkdirSync('test-results', { recursive: true });
+  const shots = async tag => { for (const k of ['ask', 'play', 'mid', 'watch']) { await wp.run(k => UI.helloShow(k), k); await wp.sim(0.3); await wp.snap(`test-results/ui-hello-${k}${tag}.jpg`); } };
+  await shots('');
+  await page.setViewportSize({ width: 390, height: 780 }); await wp.run(() => { resize(); UI.refresh(); UI.awayPlace(); }); await wp.sim(0.5); await shots('-phone');
+});

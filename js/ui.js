@@ -13,6 +13,23 @@ const GIVES = {
   guard: v => `defense ${v}`, guard0: v => `defense ${v}: a gun and a patrol boat`, boats: v => `${v} patrol ${v === 1 ? 'boat' : 'boats'}`, drones: v => `${v} drones`, sub: () => 'a submarine: dives and fires in a raid', frame: v => `the Iron Frame: defense +${v}`, glory: v => `+${v} base rating`,
   morale: v => `every department's bonus +${Math.round(v * 100)} %`, mat_in: v => `+${v} materials / min by ship`, mat_up: v => `+${v} materials / min, no ship needed`, seats: v => `trains ${v} at a time, one grade per course`, hold: v => `sells up to ${fmt(v)} oil to the ship at +${Math.round((SHIP_PREMIUM - 1) * 100)} %`
 };
+/* Wallpaper Engine's question before the welcome (UI.helloShow): an answer, and the properties that give it — named as project.json names them */
+const HELLO_WANT = {
+  play:  { name: 'I WANT TO PLAY', set: [
+    ['Autopilot', 'Off, or Assist: flights (the default) — you decide what to build'],
+    ['Hide the interface when the mouse is idle', 'off, to keep the numbers on screen'],
+    ['Music brings raids', 'With losses (the default) — raids can damage the base, so defense matters'],
+    ['Progression', 'Standard, or Long for a slower game']] },
+  mid:   { name: 'SOMEWHERE IN BETWEEN', set: [
+    ['Autopilot', 'Full: + building — the base grows by itself, and you can still build and pick contracts'],
+    ['Autopilot doctrine', 'what the autopilot spends money on first'],
+    ['Music brings raids', 'For show, if you do not want to lose anything while music plays']] },
+  watch: { name: 'I WANT TO WATCH', set: [
+    ['Autopilot', 'Full: + building — the base builds and flies on its own'],
+    ['Interface', 'None, or Radio feed only to keep the radio messages'],
+    ['Music brings raids', 'For show — you still see the fights, but nothing is lost'],
+    ['Camera', 'Orbit or Drift, for a view that slowly moves']] }
+};
 const WHY = { taken: 'Occupied', apart: 'Not next to a platform', pier: 'A pier is in the way', limit: 'Platform limit reached — upgrade Command', unique: 'Only one allowed', busy: 'Work in progress', max: 'Top level', down: 'Damaged', alert: 'On standby for the raid', empty: '', unknown: '' };
 function gives(key, lvl) { const d = DEFS[key], out = []; for (const f in GIVES) if (d[f] && f !== 'slots') out.push(GIVES[f](d[f][lvl - 1])); return out; }
 /* a surprise kept back: a module marked secret is not on the list of things to build until what it asks for stands */
@@ -238,7 +255,11 @@ const UI = {
     for (const b of document.querySelectorAll('#view button')) b.onclick = e => { e.stopPropagation(); const v = b.dataset.v, P = { l: [-1, 0], r: [1, 0], u: [0, 1], d: [0, -1] }[v]; if (P) viewStep(P[0], P[1]); else if (v === 'set') { if (this.card && this.card.type === 'settings') this.close(); else { this.setMode(null); this.open({ type: 'settings' }, innerWidth, 0); } } else if (v === 'home') viewHome(); else viewZoom(v === 'in' ? 1 : -1); this.roam(); };
     addEventListener('mousemove', () => { this.idle = 0; this.awaySeen = true; if (this.hidden) { this.hidden = false; this.el.hud.classList.remove('away'); } });
     this.el.paint.onclick = e => { e.stopPropagation(); if (this.card && this.card.type === 'paint') this.close(); else { this.setMode(null); this.open({ type: 'paint', tab: 'base' }, 0, 0); } };
-    this.el.away.onclick = e => { e.stopPropagation(); this.awayT = 0; this.el.away.hidden = true; this.helloRead(); };
+    this.el.away.onclick = e => { e.stopPropagation();
+      if (this.helloOn && this.helloStep !== 'hello') {   // Wallpaper Engine's question (UI.hello): only its buttons do anything; × skips it
+        const b = e.target.closest('[data-hello]'), k = b ? b.dataset.hello : e.target.closest('.hd button') ? 'done' : null; if (!k) return;
+        if (k === 'done') GAME.introDone(); this.helloShow(k === 'done' ? 'hello' : k === 'back' ? 'ask' : k); return; }
+      this.awayT = 0; this.el.away.hidden = true; this.helloRead(); };
     const flush = () => { for (const k in this.sellPend) { if (this.sellPend[k].game === GAME.S.created) GAME.cmd('setSell', k, this.sellPend[k].v); delete this.sellPend[k]; } };   // the page going away: a mark still waiting is put to the game now, not lost
     addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
     this.dims = [{ el: $('btns'), t: 0 }, { el: $('view'), t: 0 }];
@@ -266,8 +287,19 @@ const UI = {
   askReset() { this.ask('<b>RESET ALL PROGRESS?</b><span>The base starts over from one platform. A backup of this game is kept.</span>', 'RESET', () => { this.close(); this.setMode(null); GAME.reset(); this.el.away.hidden = true; this.helloOn = false; this.hello(); RADIO.say('Progress reset — a new base.'); }); },
   /* a base just begun (GAME.greeting): what this is and what there is to do, in the box of "while you were away". It stays for HELLO_SHOW s from the
      first mouse movement, or until a click; left unread by nobody at all, it is said again at the next start. */
-  hello() {
-    if (!GAME.greeting() || !this.el.away.hidden) return;
+  hello() { if (GAME.greeting() && this.el.away.hidden) this.helloShow(CFG.we && !GAME.introSeen() ? 'ask' : 'hello'); },
+  /* In Wallpaper Engine only, once for this storage (the user, 2026-12-06): first a question — what is this wallpaper for? — and for each answer the
+     properties to set (HELLO_WANT); DONE goes on to the welcome. A browser has none of those properties: the welcome only. */
+  helloShow(step) {
+    const e = this.el.away, was = this.helloOn && !e.hidden; this.helloStep = step; e.classList.add('hello');
+    if (step !== 'hello') {
+      const W = HELLO_WANT[step], btn = (k, t) => `<button data-hello="${k}">${t}</button>`;
+      e.innerHTML = W ? `<div class="hd"><b>${W.name}</b><span>Wallpaper Engine properties</span><button>×</button></div><div>Open this wallpaper's properties in Wallpaper Engine and set:</div>` +
+          W.set.map(([p, v]) => `<div class="set"><b>${p}</b> → ${v}</div>`).join('') + '<div>You can change any of these later.</div><div class="picks">' + btn('back', '◀ BACK') + btn('done', 'DONE') + '</div>'
+        : '<div class="hd"><b>WELCOME ABOARD</b><span>one question first</span><button>×</button></div><div>What do you expect from this wallpaper?</div><div class="picks">' +
+          Object.keys(HELLO_WANT).map(k => btn(k, HELLO_WANT[k].name)).join('') + '</div>';
+      this.awayPlace(); e.hidden = false; this.awayT = Infinity; if (!was) { this.awayIdle = 0; this.awaySeen = false; } this.helloOn = true; return;   // no time limit while it waits for an answer (nobody there at all: AWAY_IDLE still puts it away, unanswered)
+    }
     const we = CFG.we, L = [
       'This is your base: one platform out at sea. It runs on its own — it pumps oil, turns it into fuel and sells it.',
       '<b>BUILD</b> — add platforms: rigs for oil, storage, a helipad, quarters for the crew. Click a platform to upgrade it.',
@@ -276,13 +308,12 @@ const UI = {
       'Tap a number in the top bar to see the details — oil, fuel, the materials market.'].concat(
       we ? ['<b>RAIDS</b> — music playing on this computer brings raiders. The wallpaper’s properties set whether they can do damage.'] : [],
       [`<b>AWAY</b> — the base keeps working without you, up to ${OFFLINE_H} hours at a time. A Comms platform extends that.`]);
-    this.el.away.classList.add('hello');
-    this.el.away.innerHTML = '<div class="hd"><b>WELCOME ABOARD</b><span>a new base</span><button>×</button></div>' + L.map(s => `<div>${s}</div>`).join('');
-    this.awayPlace(); this.el.away.hidden = false; this.awayT = HELLO_SHOW; this.awayIdle = 0; this.awaySeen = false; this.helloOn = true;
+    e.innerHTML = '<div class="hd"><b>WELCOME ABOARD</b><span>a new base</span><button>×</button></div>' + L.map(s => `<div>${s}</div>`).join('');
+    this.awayPlace(); e.hidden = false; this.awayT = HELLO_SHOW; if (!was) { this.awayIdle = 0; this.awaySeen = false; } this.helloOn = true;
   },
   awayPlace() { const b = this.el.bar.getBoundingClientRect(), h = this.el.hud.getBoundingClientRect(); if (b.height) this.el.away.style.top = Math.round(b.bottom - h.top + 8) + 'px'; },   // under the bar, however many rows a narrow screen folds it into
   helloOff() { if (this.helloOn) { this.el.away.hidden = true; this.awayT = 0; this.helloRead(); } },   // another game is taken over (an import): this welcome was not for it
-  helloRead() { if (!this.helloOn) return; this.helloOn = false; this.el.away.classList.remove('hello'); GAME.greeted(); },
+  helloRead() { if (!this.helloOn) return; this.helloOn = false; this.helloStep = null; this.el.away.classList.remove('hello'); GAME.greeted(); },
   /* "while you were away": what the time away brought, shown once on return (a click or AWAY_SHOW s put it away) */
   welcome(a) {
     if (!a || a.credited < AWAY_MIN || this.helloOn) return;   // a welcome still up stays: a new base has little to sum up, and the welcome was not read yet
@@ -307,6 +338,7 @@ const UI = {
     if (SAVEIO.qrPend) { const p = SAVEIO.qrPend; SAVEIO.qrPend = null; SAVEIO.qrProp(p); }
     for (const k in this.sellPend) { const p = this.sellPend[k]; if (p.game !== GAME.S.created) delete this.sellPend[k];   // another game since (an import, a reset): not its mark
       else if ((p.t -= dt) <= 0) { GAME.cmd('setSell', k, p.v); delete this.sellPend[k]; if (this.card && (this.card.type === 'res' || this.card.type === 'market')) this.draw(); } }
+    if (this.helloOn && this.helloStep === 'hello' && !this.awaySeen && CFG.we && !GAME.introSeen()) this.helloShow('ask');   // Wallpaper Engine known only now (its properties came after the start): the question first
     if (this.awayT > 0 && this.awaySeen && (this.awayT -= dt) <= 0) { this.el.away.hidden = true; this.helloRead(); }   // counted from the first mouse movement: somebody is there to read it
     else if (this.awayT > 0 && !this.awaySeen && (this.awayIdle = (this.awayIdle || 0) + dt) > AWAY_IDLE) { this.awayT = 0; this.el.away.hidden = true; }   // nobody came: it does not stay on the wallpaper for ever
     this.idle += dt; if (!this.hidden && CFG.we && CFG.hudHide > 0 && this.idle > CFG.hudHide && !this.mode && !this.card) { this.hidden = true; this.el.hud.classList.add('away'); }

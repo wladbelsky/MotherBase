@@ -382,6 +382,13 @@ scheme). A prestige / "new field" loop is not in the first version; the save sch
   `GAME.greet` / `greeting` / `greeted`): a new game and a reset set it, a click or `HELLO_SHOW` s with somebody there
   clear it, a reload unread says it again, an imported save is never greeted. The box stands under the bar
   (`awayPlace`). The test harness puts it away at boot unless `boot({ hello: true })`.
+  **In Wallpaper Engine a question comes first** (the user, 2026-12-06; never in a browser, which has none of those properties): "What do
+  you expect from this wallpaper?" — I WANT TO PLAY / SOMEWHERE IN BETWEEN / I WANT TO WATCH (`HELLO_WANT` in `js/ui.js`, `UI.helloShow`
+  with the step). Each answer lists the WE properties to set, by the names `project.json` gives them (a test holds them to it), with ◀ BACK
+  and DONE; DONE (or × at any step) goes on to the welcome. Asked **once for this storage**, not once a base (`mb.intro`,
+  `GAME.introSeen` / `introDone`): a reset or a reload with the welcome unread brings the welcome only. While it waits there is no time
+  limit (nobody there at all: `AWAY_IDLE` still puts it away, unanswered). Wallpaper Engine known only once its properties came (`CFG.we`
+  after the start): a welcome not yet looked at turns into the question. Sheets: `-g "ui hello question"`.
 - The roster is view-only: pages of 10–12, a click filters by department; nobody can be moved. A click on a name
   shows that person's record in a place of its own under the list (`.who`, two lines always kept; the row is
   marked), never inside the row: there it made the card taller and the pages shorter, and the one clicked moved
@@ -1155,7 +1162,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=112`.
+  (WE's CEF caches aggressively). Current: `v=113`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

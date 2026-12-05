@@ -8,6 +8,7 @@ const tick = wp => wp.run(() => UI.refresh());
 test('a new base is welcomed once: said again after a reload unread, gone for good on a click, back after a reset; a save brought in is not greeted', async ({ wp, page }) => {
   await wp.boot({ hello: true });
   const box = () => wp.run(() => { const a = document.getElementById('away'); return { on: !a.hidden, txt: a.hidden ? '' : a.innerText.replace(/\s+/g, ' '), w: a.getBoundingClientRect().width, right: a.getBoundingClientRect().right, left: a.getBoundingClientRect().left }; });
+  await page.click('#away [data-hello="mid"]'); await page.click('#away [data-hello="done"]');   // Wallpaper Engine's question first (its own test below)
   let b = await box(); expect(b.on).toBe(true); expect(b.txt).toMatch(/^WELCOME ABOARD a new base/); for (const w of ['BUILD', 'FLIGHTS', 'CREW', 'RAIDS', 'up to 8 hours']) expect(b.txt).toContain(w);
   expect(b.left).toBeGreaterThanOrEqual(0); expect(b.right).toBeLessThanOrEqual(1280);
   expect(await wp.run(() => document.getElementById('away').getBoundingClientRect().top - document.getElementById('bar').getBoundingClientRect().bottom), 'under the bar').toBeGreaterThanOrEqual(4);
@@ -422,4 +423,34 @@ test('every effect a module has is a line on its card (the space elevator had no
   expect(r.lift).toEqual(['+30 materials / min, no ship needed']);
   expect(r.mem).toEqual(['+700 base rating', "every department's bonus +30 %"]);
   expect(r.sub).toContain('a submarine: dives and fires in a raid');
+});
+
+test('Wallpaper Engine asks first what the wallpaper is for: each answer names the properties to set, DONE goes on to the welcome; asked once; a browser gets the welcome only', async ({ wp, page }) => {
+  await wp.boot({ hello: true });
+  const box = () => wp.run(() => { const a = document.getElementById('away'), r = a.getBoundingClientRect(); return { on: !a.hidden, txt: a.hidden ? '' : a.innerText.replace(/\s+/g, ' '), left: r.left, right: r.right, bottom: r.bottom }; });
+  let b = await box(); expect(b.txt).toMatch(/^WELCOME ABOARD one question first/); expect(b.txt).toContain('What do you expect from this wallpaper?');
+  expect(await wp.run(() => [...document.querySelectorAll('#away [data-hello]')].map(x => x.textContent))).toEqual(['I WANT TO PLAY', 'SOMEWHERE IN BETWEEN', 'I WANT TO WATCH']);
+  await page.click('#away > div:nth-child(2)'); expect((await box()).txt, 'a click beside the buttons does nothing').toContain('What do you expect');
+  await page.mouse.move(300, 500); await wp.sim(400); expect((await box()).on, 'no time limit while somebody is there').toBe(true);
+  // every property named is one the wallpaper has, under its own name
+  const names = await wp.run(() => Object.values(HELLO_WANT).flatMap(w => w.set.map(s => s[0]))), props = Object.values(require('../project.json').general.properties).map(p => p.text);
+  for (const n of names) expect(props.some(t => t === n || t.startsWith(n + ' (')), n).toBe(true);
+  await page.click('#away [data-hello="play"]'); b = await box(); expect(b.txt).toMatch(/^I WANT TO PLAY/); for (const w of ['Autopilot → Off', 'Progression', 'DONE']) expect(b.txt).toContain(w);
+  await page.click('#away [data-hello="back"]'); await page.click('#away [data-hello="watch"]'); b = await box(); for (const w of ['I WANT TO WATCH', 'Interface → None', 'For show', 'Camera → Orbit']) expect(b.txt).toContain(w);
+  await page.click('#away [data-hello="back"]'); await page.click('#away [data-hello="mid"]'); expect((await box()).txt).toContain('Autopilot → Full: + building');
+  await page.click('#away [data-hello="done"]'); b = await box(); expect(b.txt).toMatch(/^WELCOME ABOARD a new base/); expect(b.txt).toContain('BUILD');
+  // the welcome unread over a reload: said again, without the question
+  await wp.run(() => GAME.save(Date.now(), true)); await wp.reload(); await wp.sim(0.2); b = await box(); expect(b.txt).toMatch(/^WELCOME ABOARD a new base/);
+  await page.click('#away'); await wp.run(() => { UI.askReset(); }); await page.click('#ask [data-a="y"]'); expect((await box()).txt, 'a base begun again: asked once was enough').toMatch(/^WELCOME ABOARD a new base/);
+  // × on the question skips it
+  await wp.run(() => { localStorage.removeItem('mb.intro'); UI.helloOff(); GAME.greet(); UI.hello(); }); expect((await box()).txt).toContain('one question first');
+  await page.click('#away .hd button'); expect((await box()).txt).toMatch(/^WELCOME ABOARD a new base/);
+  // a phone-sized window: the buttons stay inside it
+  await page.setViewportSize({ width: 375, height: 812 }); await wp.run(() => { localStorage.removeItem('mb.intro'); UI.helloOff(); GAME.greet(); UI.hello(); UI.helloShow('watch'); });
+  b = await box(); expect(b.left).toBeGreaterThanOrEqual(0); expect(b.right).toBeLessThanOrEqual(375); expect(b.bottom).toBeLessThanOrEqual(812);
+});
+
+test('a browser gets the welcome only: no question, nothing about Wallpaper Engine properties or raids', async ({ wp }) => {
+  await wp.boot({ hello: true, we: false });
+  const t = await wp.run(() => document.getElementById('away').innerText.replace(/\s+/g, ' ')); expect(t).toMatch(/^WELCOME ABOARD a new base/); expect(t).not.toContain('RAIDS'); expect(t).not.toContain('question');
 });

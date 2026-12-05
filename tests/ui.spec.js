@@ -412,3 +412,14 @@ test('FLIGHTS: a helicopter clicked is the one that flies the next contract — 
   await wp.page.click('#card [data-act="pick"][data-id="91"]'); await wp.page.click('#card [data-act="fly"][data-cid="501"]');
   expect(await wp.run(() => [GAME.S.helis.find(h => h.id === 91).st, GAME.S.helis[0].st, UI.card.heli])).toEqual(['out', 'ready', 0]); expect(await txt()).not.toContain('Pick a contract');
 });
+
+test('every effect a module has is a line on its card (the space elevator had none: the user, 2026-12-05)', async ({ wp }) => {
+  await wp.boot({ we: false });
+  const r = await wp.run(() => { const skip = ['money', 'mat', 'time', 'need', 'slots'], out = [];
+    for (const k in DEFS) for (const f in DEFS[k]) if (Array.isArray(DEFS[k][f]) && !skip.includes(f) && !GIVES[f]) out.push(k + '.' + f);
+    return { out, lift: gives('elevator', 2), mem: gives('beacon', 3), sub: gives('subpen', 1) }; });
+  expect(r.out).toEqual([]);
+  expect(r.lift).toEqual(['+30 materials / min, no ship needed']);
+  expect(r.mem).toEqual(['+700 base rating', "every department's bonus +30 %"]);
+  expect(r.sub).toContain('a submarine: dives and fires in a raid');
+});

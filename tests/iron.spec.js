@@ -70,3 +70,32 @@ test('in a raid it sends missiles from its pod on the strong beats; the PAINT ca
   for (let k = 0; k < 60 && !fired; k++) { await wp.sim(2); fired = await wp.run(() => window.__fired || 0); }
   expect(fired, 'a missile left the pod').toBeGreaterThan(0); expect(await wp.run(() => RAID.stats.shots + RAID.missiles.length >= 0)).toBe(true);
 });
+
+test('in a raid it walks the row to the raiders, over and under the gangways; a drone that comes near is drawn into its swat and knocked down by the fist; the raid over, it walks home', async ({ wp }) => {
+  await wp.boot(); await base(wp); await wp.run(() => { GAME.S.frame.home = true; GAME.cmd('setRaids', 'cosmetic'); }); await wp.sim(1);
+  await wp.run(() => { AUD.demo = 124; }); await wp.sim(8); await wp.run(() => { if (RAID.phase !== 'wave') { RAID.cool = 0; RAID.wait = 0.1; } });
+  for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
+  // one drone, circling the far rig (2, 0), that nothing else can bring down
+  const id = await wp.run(() => { RAID.size = 1; for (const e of RAID.list) if (e.st !== 'off') RAID.drop(e);
+    RAID.plan.loss = null; RAID.pend = null; const d = RAID.pool.find(e => e.kind === 'drone' && e.st === 'off');
+    Object.assign(d, { st: 'orbit', T: PLATFORMS.find(P => P.i === 2 && P.j === 0), hp: 1e9, a: 0, dir: 1, r: 60, ring: 60, s: 0, t: 0, fireT: 0, smoke: 0, breach: false, tag: 'it' });
+    d.g.visible = true; RAID.place(d, 0); if (!RAID.list.includes(d)) RAID.list.push(d);
+    window.__hit = null; const kill = RAID.kill.bind(RAID); RAID.kill = x => { if (x.tag === 'it' && !window.__hit) { IRON.F.fore[1].updateMatrixWorld(true); window.__hit = { fist: +new THREE.Box3().setFromObject(IRON.F.fore[1]).distanceToPoint(x.g.position).toFixed(1), by: IRON.strike >= 0 ? 'swat' : 'other' }; } kill(x); };
+    return d.kind; });
+  expect(id).toBe('drone');
+  let v, far = -76, held = 0, n = 0; const seen = { vault: 0, duck: 0 };
+  for (; n < 400; n++) {
+    await wp.sim(0.5); v = await see(wp); const s = await wp.run(() => [IRON.mode, RAID.list.some(e => e.tag === 'it' && e.held), window.__hit]);
+    expect(v.z, 'it keeps to its line').toBeCloseTo(34, 3); far = Math.max(far, v.x); if (s[1]) held++;
+    for (const gx of [0, 76]) if (Math.abs(v.x - gx) < 2.5) { const over = v.low > 26.5, under = v.top < 22.6; expect(over || under, `at the gangway x=${gx}`).toBe(true); seen[over ? 'vault' : 'duck']++; }
+    if (n === 4) expect(s[0], 'a raid: it hunts').toBe('hunt');
+    if (s[2]) break;
+  }
+  const hit = await wp.run(() => window.__hit);
+  expect(far, 'out along the row towards the far rig').toBeGreaterThan(76 + 30); expect(seen.vault + seen.duck, 'gangways taken on the way').toBeGreaterThanOrEqual(2);
+  expect(held, 'the drone was held in the swat').toBeGreaterThan(0); expect(hit, 'knocked down by the fist, not beside it').toEqual({ fist: expect.any(Number), by: 'swat' }); expect(hit.fist).toBeLessThan(12);
+  // the raid over: home, facing along its row
+  await wp.run(() => { AUD.demo = 0; RAID.end(); });
+  for (n = 0; n < 400; n++) { await wp.sim(0.5); v = await see(wp); if (v.mode === 'stand') break; }
+  expect([v.mode, Math.round(v.x), Math.round(v.z)]).toEqual(['stand', -76, 34]);
+});

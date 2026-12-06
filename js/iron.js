@@ -8,17 +8,24 @@
      elsewhere a plain walk; out as far as IRON_REACH cells or the last cell before a dock (its pier and ship are in
      the way), a turn, and back the same way, the gangways taken again. Strides run on from cell to cell (the phase
      is handed over). It walks now and then by itself (IRON_REST), and in when it first comes home.
-   - A raid: it stays at (or comes back to) its stand, turns to the raiders, sends a missile from the pod on a strong
-     low beat and swats what comes within reach.
+   - A raid (`mode: 'hunt'`; the user, 2026-12-06: it only turned on the spot and its swats hit the air): it goes along
+     the same line, a move at a time, to the stop nearest the raider it is after (`stops`: its stand, the cells' ends),
+     turning to where it goes first, and fights from there — a missile from the pod on a strong low beat (boats first:
+     the fist is for what flies), a swat at a drone or a helicopter that comes within IRON_GRAB: the raider is held
+     (`e.held`: RAID leaves it alone) and drawn in over the wind-up to where the fist comes down (IRON_FIST), knocked
+     out of the air at the blow. A boat within IRON_STOMP of it is trodden under. The raid over, it walks home.
    - Its feet leave foam where they go in, a vault burns on its jets and comes down in a ring of spray.
    - Its skin: S.look.frame (LOOKS.frame) — the model is built again when it changes. */
-const IRON_OFF = 34, IRON_REACH = 4, IRON_REST = [300, 600], IRON_TURN = 3.5, IRON_ARM = 62;
+const IRON_OFF = 34, IRON_REACH = 4, IRON_REST = [300, 600], IRON_TURN = 3.5, IRON_GRAB = 70, IRON_STOMP = 20, IRON_NEAR = 45, IRON_YAW = 0.9;
+/* the swat (FRAME.pose 'strike', measured): the fist comes down through its arc at `hit` s; at h m over the sea it is
+   lerp(fwd[0], fwd[1]) m ahead of the hips as h goes from low[0] to low[1], `side` m to the right; what it can reach: y[0]–y[1] */
+const IRON_FIST = { hit: 1.88, fwd: [26, 8], low: [25, 60], side: -2.5, y: [30, 58] };
 const _ip = new V3(), _iq = new V3(), _ir = new V3();
 const IRON = {
-  g: null, F: null, skin: null, mode: 'none', t: 0, rest: 90, trip: null, yaw: 0, s: 0, y: 0, air: false, strike: -1, podUp: 0, foamT: 0, seed: 1,
+  g: null, F: null, skin: null, mode: 'none', t: 0, rest: 90, trip: null, hunt: null, hold: null, yaw: 0, s: 0, y: 0, air: false, strike: -1, podUp: 0, foamT: 0, seed: 1,
   bay() { return PLATFORMS.find(P => P.key === 'framebay' && P.lvl > 0 && P.stage == null) || null; },
   here() { return GAME.on ? !!(GAME.S.frame && GAME.S.frame.home) : true; },
-  drop() { if (!this.g) return; this.g.traverse(o => { const k = NAV_MATS.indexOf(o.material); if (k >= 0) NAV_MATS.splice(k, 1); }); this.g.removeFromParent(); disposeTree(this.g); this.g = this.F = null; this.mode = 'none'; this.trip = null; },
+  drop() { this.letGo(); if (!this.g) return; this.g.traverse(o => { const k = NAV_MATS.indexOf(o.material); if (k >= 0) NAV_MATS.splice(k, 1); }); this.g.removeFromParent(); disposeTree(this.g); this.g = this.F = null; this.mode = 'none'; this.trip = this.hunt = null; },
   make(skin) { const L = LOOKS.frame[skin] || {}; this.g = buildFrame(L.hull != null ? L : null); this.F = this.g.userData.F; this.skin = skin; this.g.rotation.order = 'YXZ'; scene.add(this.g); },
   /* the bay's own axes on the grid once it is turned: along its row (ux, uz), out to its sea side (wx, wz) */
   axes(B) { const r = B.r || 0, c = [1, 0, -1, 0][r], s = [0, 1, 0, -1][r]; return [c, -s, s, c]; },
@@ -48,10 +55,38 @@ const IRON = {
     this.trip = { dir, legs, n: 0, t: 0, ph: 0, face: from === 'far' ? -1 : 1 }; this.mode = 'trip'; this.s = from === 'far' ? half + cells.length * FRAME.LEN : 0;
     return true;
   },
-  /* a strong low beat in a raid: a missile from the pod at a raider (RAID calls this) */
+  /* ---- a raid: out along the line to where the raiders are ---- */
+  /* the stops on the line, signed (+: the row's +u way): its stand, then the end of each cell either way (s = ±(LEN/2 + n·LEN)) */
+  stopAt(i) { return i === 0 ? 0 : Math.sign(i) * (FRAME.LEN / 2 + (Math.abs(i) - 1) * FRAME.LEN); },
+  stopOf(s) { const a = Math.abs(s); return a < FRAME.LEN / 4 ? 0 : Math.sign(s) * (1 + Math.round((a - FRAME.LEN / 2) / FRAME.LEN)); },
+  /* set out on a raid from where it is (s signed); ph: the stride's phase it is in */
+  huntOn(B, s, ph) { this.hunt = { p: this.plan(B, 1), m: this.plan(B, -1), leg: null, ph: ph || 0, e: null, look: 0 }; this.mode = 'hunt'; this.trip = null; this.s = s; },
+  /* the move from stop i one stop towards sgn: { kind, from, sgn, len, dur } */
+  huntLeg(i, sgn) {
+    const j = i + sgn, outer = Math.abs(j) > Math.abs(i) ? j : i, k = Math.abs(outer);   // the outer of the two stops: the cell between them is that side's cells[k - 2] (k 1: the half walk off the stand)
+    let kind = k === 1 ? 'walk' : (outer > 0 ? this.hunt.p : this.hunt.m)[k - 2]; if (kind !== 'walk') kind = this.rnd() < 0.5 ? 'vault' : 'duck';   // a gangway: over or under, drawn each time
+    const v = FRAME.stride(FRAME.A) / FRAME.WALK, len = k === 1 ? FRAME.LEN / 2 : FRAME.LEN;
+    return { kind, from: this.stopAt(i), sgn, len, t: 0, dur: kind === 'walk' ? len / v : FRAME.dur(kind) };
+  },
+  /* the farthest stop either way: [lowest, highest] */
+  huntSpan() { const H = this.hunt; return [-(H.m.length + 1), H.p.length + 1]; },
+  /* the raider to go after: the nearest one in the frame that is not a jet (they are the missiles' and the guns'), kept a while */
+  huntPick(px, pz, dt) {
+    const H = this.hunt; if (H.e && (H.e.st !== 'in' && H.e.st !== 'orbit')) H.e = null;
+    if (H.e && (H.look -= dt) > 0) return H.e;
+    let e = null, bd = 1e18; for (const x of RAID.inFrame()) { if (x.kind === 'jet') continue; const d = (x.g.position.x - px) ** 2 + (x.g.position.z - pz) ** 2; if (d < bd) { bd = d; e = x; } }
+    H.e = e; H.look = 2.5; return e;
+  },
+  /* a swat begun at e: it is held, and drawn in to where the fist comes down */
+  grab(e) { this.letGo(); e.held = true; this.hold = { e, x: e.g.position.x, y: e.g.position.y, z: e.g.position.z }; this.strike = 0; },
+  letGo() { if (this.hold) { this.hold.e.held = false; this.hold = null; } },
+  /* where the fist meets something h m over the sea, the machine at (px, pz) facing yaw */
+  fist(px, pz, yaw, h, out) { const K = IRON_FIST, f = lerp(K.fwd[0], K.fwd[1], clamp((h - K.low[0]) / (K.low[1] - K.low[0]), 0, 1)), c = Math.cos(yaw), sn = Math.sin(yaw); return out.set(px + c * f + sn * K.side, h, pz - sn * f + c * K.side); },
+  /* a strong low beat in a raid: a missile from the pod at a raider (RAID calls this) — a boat if there is one: the fist is for what flies */
   onBeat(k) {
-    if (!this.g || !this.g.visible || k < 1.5 || this.air) return; const live = RAID.inFrame(); if (!live.length || RAID.missiles.length > 6) return;
-    this.F.pod.getWorldPosition(_ip); RAID.missile(_ip, pick(live), null, false); this.podUp = 1.2;
+    if (!this.g || !this.g.visible || k < 1.5 || this.air) return; const live = RAID.inFrame().filter(e => !e.held); if (!live.length || RAID.missiles.length > 6) return;
+    const boats = live.filter(e => e.kind === 'boat');
+    this.F.pod.getWorldPosition(_ip); RAID.missile(_ip, pick(boats.length ? boats : live), null, false); this.podUp = 1.2;
     FX.flame.spawn(_ip, { s0: 3, s1: 0.6, life: 0.22, a0: 0.9, color: 0xffd9a0 }); FX.smoke.spawn(_ip, { s0: 2, s1: 9, life: 2.2, a0: 0.45, color: 0xd8dde0, v: _iq.set(0, 2, 0), drag: 0.3 });
   },
   splash(x, z, n, r) { for (let k = 0; k < n; k++) { const a = Math.random() * TAU, v = rand(0.5, 1) * r; FX.foam.emit(x + Math.cos(a) * rand(0, 2.5), z + Math.sin(a) * rand(0, 2.5), Math.cos(a) * v, Math.sin(a) * v, rand(2.5, 6)); } },
@@ -60,28 +95,66 @@ const IRON = {
     const B = this.bay(); if (B) { if (B.parts === undefined) B.parts = B.group.getObjectByName('ironparts') || null; if (B.parts) B.parts.visible = this.here(); }   // its spares lie about the bay once it is home
     const want = B && this.here() ? (GAME.on ? GAME.S.look.frame : 'stock') : null;
     if (!want) { this.drop(); return; }
-    if (this.g && this.skin !== want) { const keep = { mode: this.mode, trip: this.trip, s: this.s }; this.drop(); this.make(want); Object.assign(this, keep); }
+    if (this.g && this.skin !== want) { const keep = { mode: this.mode, trip: this.trip, hunt: this.hunt, s: this.s }; this.drop(); this.make(want); Object.assign(this, keep); }
     if (!this.g) { this.make(want); this.mode = 'stand'; this.rest = rand(40, 90); this.s = 0; this.seed = (B.i * 7919) ^ (B.j * 104729) ^ 0x51ed27; }
-    if (this.br !== (B.r || 0)) { if (this.br != null && this.trip) { this.mode = 'stand'; this.trip = null; this.s = 0; this.rest = rand(IRON_REST[0], IRON_REST[1]); } this.br = B.r || 0; }   // the bay turned under a walk: that walk was planned for the other row — it is back at its stand
+    if (this.br !== (B.r || 0)) { if (this.br != null && (this.trip || this.hunt)) { this.letGo(); this.strike = -1; this.mode = 'stand'; this.trip = this.hunt = null; this.s = 0; this.rest = rand(IRON_REST[0], IRON_REST[1]); } this.br = B.r || 0; }   // the bay turned under a walk: that walk was planned for the other row — it is back at its stand
     if (this.arrive) { this.arrive = false; this.go(0, 'far'); }
     if (!GAME.on && !this.did && typeof QS !== 'undefined' && QS.get('iron') === 'go') { this.did = true; this.go(0); }   // a layout's walk, for the sheets
-    const F = this.F, [ux, uz, wx, wz] = this.axes(B), th = (B.r || 0) * Math.PI / 2, hx = B.group.position.x + wx * IRON_OFF, hz = B.group.position.z + wz * IRON_OFF, raid = GAME.on && GAME.S.raid.alert;
-    let o = { x: 0, y: 0, jets: false }, face = 1, dirx = this.trip ? this.trip.dir : 1, moving = 0;
+    const F = this.F, [ux, uz, wx, wz] = this.axes(B), th = (B.r || 0) * Math.PI / 2, hx = B.group.position.x + wx * IRON_OFF, hz = B.group.position.z + wz * IRON_OFF;
+    const raid = (GAME.on || this.drill) && RAID.phase === 'wave';   // the whole raid on the screen, not only while the sirens sound (S.raid.alert: a wave's first RAID_LEN s)
+    let o = { x: 0, y: 0, jets: false }, dirx = this.trip ? this.trip.dir : 1, moving = 0;
     this.t += dt;
+    if (raid && this.mode === 'stand') this.huntOn(B, 0, 0);
     if (this.mode === 'trip') {
       const T = this.trip; let L = T.legs[T.n]; T.t += dt;
-      while (L && T.t >= L.dur) { if (L.kind !== 'turn') T.ph = FRAME.pose(F, L.kind, L.dur, T.ph).ph; else T.face = L.to; T.t -= L.dur; L = T.legs[++T.n]; }
-      if (!L) { this.mode = 'stand'; this.trip = null; this.s = 0; this.rest = rand(IRON_REST[0], IRON_REST[1]); }
-      else if (L.kind === 'turn') { o = FRAME.pose(F, 'idle', this.t); this.s = L.a; const u = smoothstep(0, 1, T.t / L.dur), from = T.face > 0 ? 0 : Math.PI, to = L.to > 0 ? 0 : Math.PI; this.yaw = th + (dirx > 0 ? 0 : Math.PI) + from + (to - from) * u; face = 0; }
-      else { o = FRAME.pose(F, L.kind, T.t, T.ph); const x = L.kind === 'walk' ? o.x : o.x + FRAME.LEN / 2; this.s = L.a + L.sgn * x; this.yaw = th + (dirx > 0 ? 0 : Math.PI) + (L.sgn > 0 ? 0 : Math.PI); moving = 1; }
+      while (L && T.t >= L.dur) { if (L.kind !== 'turn') T.ph = FRAME.pose(F, L.kind, L.dur, T.ph).ph; else T.face = L.to; T.t -= L.dur; L = T.legs[++T.n];
+        if (L && raid) { this.huntOn(B, T.dir * L.a, T.ph); L = null; break; } }   // a raid begun while it walked: from the end of this move on it goes where the raiders are
+      if (this.mode === 'trip') {
+        if (!L) { this.mode = 'stand'; this.trip = null; this.s = 0; this.rest = rand(IRON_REST[0], IRON_REST[1]); }
+        else if (L.kind === 'turn') { o = FRAME.pose(F, 'idle', this.t); this.s = L.a; const u = smoothstep(0, 1, T.t / L.dur), from = T.face > 0 ? 0 : Math.PI, to = L.to > 0 ? 0 : Math.PI; this.yaw = th + (dirx > 0 ? 0 : Math.PI) + from + (to - from) * u; }
+        else { o = FRAME.pose(F, L.kind, T.t, T.ph); const x = L.kind === 'walk' ? o.x : o.x + FRAME.LEN / 2; this.s = L.a + L.sgn * x; this.yaw = th + (dirx > 0 ? 0 : Math.PI) + (L.sgn > 0 ? 0 : Math.PI); moving = 1; }
+      }
+      dirx = this.trip ? this.trip.dir : 1;
+    }
+    if (this.mode === 'hunt') {
+      const H = this.hunt, px0 = hx + ux * this.s, pz0 = hz + uz * this.s;
+      if (H.leg) {   // a move under way is finished, whatever the raiders do meanwhile
+        const L = H.leg; L.t += dt;
+        if (L.t >= L.dur) { H.ph = FRAME.pose(F, L.kind, L.dur, H.ph).ph; this.s = L.from + L.sgn * L.len; H.leg = null; o = FRAME.pose(F, 'idle', this.t); }
+        else { o = FRAME.pose(F, L.kind, L.t, H.ph); this.s = L.from + L.sgn * (L.kind === 'walk' ? o.x : o.x + FRAME.LEN / 2); this.yaw = th + (L.sgn > 0 ? 0 : Math.PI); moving = 1; }
+      } else {
+        const e = raid ? this.huntPick(px0, pz0, dt) : null, [lo, hi] = this.huntSpan(), here = this.stopOf(this.s);
+        let go = raid ? here : 0;
+        if (e && !this.hold) { const se = (e.g.position.x - hx) * ux + (e.g.position.z - hz) * uz; if (Math.abs(se - this.s) > IRON_NEAR) go = clamp(this.stopOf(se), lo, hi); }
+        if (this.strike >= 0) {   // a swat: the raider held is drawn in to where the fist comes down, and knocked out of the air at the blow
+          const was = this.strike, h = this.hold; this.strike += dt; o = FRAME.pose(F, 'strike', this.strike);
+          if (h && (h.e.st === 'in' || h.e.st === 'orbit')) {
+            const yy = clamp(h.y, IRON_FIST.y[0], IRON_FIST.y[1]), P = this.fist(px0, pz0, this.yaw, yy, _iq), u = smoothstep(0.15, IRON_FIST.hit, this.strike);
+            this.yaw += clamp(angleWrap(Math.atan2(-(P.z - pz0), P.x - px0) - this.yaw), -IRON_YAW * 2 * dt, IRON_YAW * 2 * dt) * (1 - u);
+            const g = h.e.g, ox = g.position.x, oz = g.position.z; g.position.set(lerp(h.x, P.x, u), lerp(h.y, P.y, u), lerp(h.z, P.z, u));
+            if (dt > 0) { h.e.wx = (g.position.x - ox) / dt; h.e.wz = (g.position.z - oz) / dt; g.rotation.y += angleWrap(Math.atan2(-(P.z - h.z), P.x - h.x) - g.rotation.y) * Math.min(1, dt * 3); }
+            if (was < IRON_FIST.hit && this.strike >= IRON_FIST.hit) {
+              const c = Math.cos(this.yaw), sn = Math.sin(this.yaw), x = h.e; this.letGo(); x.wx = c * 34; x.wz = -sn * 34; RAID.kill(x); x.vy = -10;   // flung ahead and down, into the sea
+              FX.flame.spawn(_ir.copy(g.position), { s0: 6, s1: 1, life: 0.35, a0: 1, color: 0xffd9a0 }); for (let k = 0; k < 10; k++) FX.smoke.spawn(_ir, { s0: 2, s1: 8, life: 1.2, a0: 0.5, color: 0xd8dde0, v: _ip.set(rand(-8, 8), rand(-2, 6), rand(-8, 8)), drag: 0.6 });
+            }
+          } else this.letGo();   // shot down by somebody else, or gone, before the blow
+          if (this.strike >= 5) { this.strike = -1; this.letGo(); }
+        } else if (go !== here) {   // to the next stop that way: turn to it first, then the move
+          const sgn = go > here ? 1 : -1, head = th + (sgn > 0 ? 0 : Math.PI), d = angleWrap(head - this.yaw);
+          if (Math.abs(d) > 0.06) { this.yaw += clamp(d, -IRON_YAW * dt, IRON_YAW * dt); o = FRAME.pose(F, 'idle', this.t); }
+          else { this.yaw = head; this.s = this.stopAt(here); H.leg = this.huntLeg(here, sgn); o = FRAME.pose(F, 'idle', this.t); }
+        } else {   // where it wants to be: face the raider, swat one that comes within reach
+          o = FRAME.pose(F, 'idle', this.t);
+          const aim = e ? Math.atan2(-(e.g.position.z - pz0), e.g.position.x - px0) : th; this.yaw += clamp(angleWrap(aim - this.yaw), -IRON_YAW * dt, IRON_YAW * dt);
+          if (e && e.kind !== 'boat' && !e.breach && (e.g.position.x - px0) ** 2 + (e.g.position.z - pz0) ** 2 < IRON_GRAB * IRON_GRAB && Math.abs(angleWrap(aim - this.yaw)) < 0.6) this.grab(e);
+          if (!raid && here === 0) { this.mode = 'stand'; this.hunt = null; this.s = 0; this.rest = rand(IRON_REST[0], IRON_REST[1]); }   // home after the raid
+        }
+      }
+      // a boat under its feet is trodden under
+      if (raid && !this.air) { const px = hx + ux * this.s, pz = hz + uz * this.s; for (const b of RAID.alive()) if (b.kind === 'boat' && !b.held && (b.g.position.x - px) ** 2 + (b.g.position.z - pz) ** 2 < IRON_STOMP * IRON_STOMP) { RAID.kill(b); this.splash(b.g.position.x, b.g.position.z, 90, 8); } }
     }
     if (this.mode === 'stand') {
-      // in a raid: face the nearest raider, swat it if it is within reach; otherwise wait for the next walk
-      let e = null, bd = 1e9; if (raid) for (const x of RAID.alive()) { const d = (x.g.position.x - hx) ** 2 + (x.g.position.z - hz) ** 2; if (d < bd) { bd = d; e = x; } }
-      if (e) { const a = Math.atan2(-(e.g.position.z - hz), e.g.position.x - hx); this.yaw += angleWrap(a - this.yaw) * Math.min(1, dt * 1.2); if (bd < IRON_ARM * IRON_ARM && this.strike < 0) this.strike = 0; }
-      else this.yaw += angleWrap(th - this.yaw) * Math.min(1, dt * 0.8);
-      if (this.strike >= 0) { const was = this.strike; this.strike += dt; o = FRAME.pose(F, 'strike', this.strike); if (was < 2 && this.strike >= 2 && e && bd < IRON_ARM * IRON_ARM) RAID.hurt(e, 99); if (this.strike >= 5) this.strike = -1; }
-      else o = FRAME.pose(F, 'idle', this.t);
+      this.yaw += angleWrap(th - this.yaw) * Math.min(1, dt * 0.8); o = FRAME.pose(F, 'idle', this.t);
       if (!raid && GAME.on && (this.rest -= dt) <= 0) { if (!this.go(0)) this.rest = 120; else if (!this.trip.legs.some(L => L.kind !== 'turn' && L.len > FRAME.LEN / 2)) { this.mode = 'stand'; this.trip = null; this.rest = 600; } }   // nowhere to walk: it stays
     }
     const g = this.g, c = Math.cos(this.yaw), sn = Math.sin(this.yaw), px = hx + ux * dirx * this.s, pz = hz + uz * dirx * this.s, was = this.y;

@@ -328,6 +328,7 @@ const RAID = {
     this.t += dt; const over = this.quiet > RAID_QUIET, hot = this.t < RAID_LEN, guns = this.guns().length > 0 || GUARDS.list.length > 0 || HELIS.list.some(V => V.ph === 'cap' || V.cap) || this.subs().length > 0;
     for (const e of this.list) {
       e.t += dt;
+      if (e.held && (e.st === 'in' || e.st === 'orbit')) { for (const r of e.rot) r.rotation.y += dt * 26 * r.userData.dir; continue; }   // in the Iron Frame's swat (js/iron.js): it moves it
       if (e.st === 'in' || e.st === 'orbit' || e.st === 'out') {
         if (e.st !== 'out' && (over || (this.plan.repelled && !guns && this.t > 30) || (e.breach && this.fired && e.t > this.tB + 8))) e.st = 'out';
         this.place(e, dt);
@@ -369,9 +370,10 @@ const RAID = {
   },
   /* how the wave went, once that has been seen */
   tell() { const r = this.plan; if (!r || r.told) return; r.told = true; RADIO.say(RADIO.raidLine(r.repelled ? { type: 'repelled', salvage: r.salvage, streak: GAME.S.raid.streak } : { type: 'breach', loss: r.loss })); },
-  drop(e) { e.st = 'off'; e.g.visible = false; },
+  drop(e) { e.st = 'off'; e.held = false; e.g.visible = false; },
   kill(e) {
     if (e.st === 'dead' || e.st === 'off') return;
+    e.held = false;
     this.stats.kills++; this.blast(e.g.position, e.kind === 'drone' ? 5 : 9);
     Object.assign(e, { st: 'dead', dead: 0, vy: rand(0, 3), vx: (e.wx || 0) * 0.9 + rand(-3, 3), vz: (e.wz || 0) * 0.9 + rand(-3, 3) });   // it keeps the way it had on: it falls ahead of where it was hit, not straight down (the user, 2026-12-03)
   },

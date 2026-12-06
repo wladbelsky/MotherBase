@@ -887,8 +887,19 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   random, elsewhere a plain walk; `IRON_REACH` 4 cells at most, never past a dock (its pier and ship), never where
   no platform stands; a turn, and back the same way. The moves fit a cell exactly and hand the stride's phase on
   (`FRAME.pose(F, kind, t, ph0)` → `ph`). It goes by itself every `IRON_REST` 5–10 min, and walks in from the far
-  end when it first comes home. In a raid it stays at its stand, turns to the nearest raider, sends a missile from
-  its pod on a strong low beat (`IRON.onBeat` from `RAID.onBeat`) and swats what comes within `IRON_ARM` 62 m. Foam
+  end when it first comes home. **In a raid it hunts** (`mode: 'hunt'`; the user, 2026-12-06: it stood at its stand turning
+  on the spot, and its swats hit the air — the old blow killed whatever was nearest within 62 m of the stand, wherever the
+  fist was): for the whole raid on the screen (`RAID.phase === 'wave'`, not the sirens' `S.raid.alert`) it goes along the
+  same line, a move at a time (`huntLeg`: the half walk off its stand, then a cell — a gangway vaulted or ducked, drawn
+  each time), to the stop (`stopAt` / `stopOf`: its stand and the cells' ends, as far as `plan` allows either way) nearest
+  the raider it is after (`huntPick`: the nearest in the frame that is no jet, kept 2.5 s), turning to its way first
+  (`IRON_YAW`); a move once begun is finished; a raid begun during a walk takes over at the end of that move. Within
+  `IRON_NEAR` 45 m of it along the line it stays, faces it, and swats a drone or a helicopter that comes within
+  `IRON_GRAB` 70 m: the raider is held (`e.held` — `RAID.wave` leaves it alone, `drop` / `kill` let go) and drawn in
+  over the wind-up to where the fist comes down (`IRON_FIST`, measured off the 'strike' pose: some 26 m ahead at 25 m
+  up, 8 m at 60), and at the blow (`hit` 1.88 s) it is killed and flung ahead and down. A boat within `IRON_STOMP` 20 m
+  is trodden under; the pod's missile (`IRON.onBeat`) goes at a boat first. The raid over, it walks home and stands.
+  A breach's raider is never held (its missile must land). Sheets: `-g "iron raid"` (close on the machine). Foam
   where it wades, flame under a vault, a ring of spray where it lands. The supply ships' lane (49.5 m) passes clear
   of it (it reaches 42.5 m).
 - **Its skins** (`LOOKS.frame`, the slot `frame` in `S.look`): hull / shade / frame / glow over `FRAME_PAL`
@@ -900,7 +911,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   an early game into it) (`secretKey` in `js/ui.js`); the FLIGHTS card says nothing of the special
   contracts before the first one (Cold Trail) is on the board, and never names a secret module a later one waits
   for. The rules in `SIM` are unchanged: it is the interface that keeps quiet.
-- Not done: the machine does not leave its row, cross to another, or fight away from its stand; no arrival by barge.
+- Not done: the machine does not leave its row or cross to another (it fights from anywhere along it); no arrival by barge.
 
 ### The supply ship, the last properties, the long run (stage 10)
 - **The dock's materials come by ship.** Nothing about it is stored: `SIM.shipAt(S, cell)` reads the ship's place
@@ -1162,7 +1173,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=113`.
+  (WE's CEF caches aggressively). Current: `v=114`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

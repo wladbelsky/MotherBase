@@ -892,13 +892,24 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   fist was): for the whole raid on the screen (`RAID.phase === 'wave'`, not the sirens' `S.raid.alert`) it goes along the
   same line, a move at a time (`huntLeg`: the half walk off its stand, then a cell — a gangway vaulted or ducked, drawn
   each time), to the stop (`stopAt` / `stopOf`: its stand and the cells' ends, as far as `plan` allows either way) nearest
-  the raider it is after (`huntPick`: the nearest in the frame that is no jet, kept 2.5 s), turning to its way first
+  the raider it is after (`huntPick`, kept 2.5 s by the clock: the nearest of **its own raiders** first, else the nearest
+  in the frame that is no jet and comes within 0.8 × `IRON_GRAB` of the line; one it stood facing `IRON_STALL` 6 s
+  without a swat is let be for 10 s), turning to its way first
   (`IRON_YAW`); a move once begun is finished; a raid begun during a walk takes over at the end of that move. Within
   `IRON_NEAR` 45 m of it along the line it stays, faces it, and swats a drone or a helicopter that comes within
   `IRON_GRAB` 70 m: the raider is held (`e.held` — `RAID.wave` leaves it alone, `drop` / `kill` let go) and drawn in
   over the wind-up to where the fist comes down (`IRON_FIST`, measured off the 'strike' pose: some 26 m ahead at 25 m
   up, 8 m at 60), and at the blow (`hit` 1.88 s) it is killed and flung ahead and down. A boat within `IRON_STOMP` 20 m
-  is trodden under; the pod's missile (`IRON.onBeat`) goes at a boat first. The raid over, it walks home and stands.
+  is trodden under; the pod's missile (`IRON.onBeat`) goes at one of its own boats first, then at a boat — never at its
+  own that fly (the fist's). The raid over, it walks home and stands.
+  **Its own raiders** (`e.prey`; the user, 2026-12-07: a hundred metres out it turned on the spot again — the others
+  circle their platforms 52–108 m round, out of reach of its line, and the guns took what came near): while it hunts
+  `RAID.wave` keeps `IRON_PREY` 2 of them up (`RAID.spawnPrey`, in turn `RAID_PREY` drone, heli, drone, boat), over the
+  wave's number (`size` leaves them room in the pool). Each comes in from beyond the frame to a stop one or two from the
+  machine's (`IRON.preyAt`; its centre `e.O`, its stop `e.stop` — the machine goes straight there) and circles it at
+  28–42 m, at 0.45 of the usual pace so the machine turns faster than it goes round; a boat circles at 36–44 m and
+  closes in 1.2 m/s, under its feet in the end. `RAID.inFrame` leaves them out (and any raider held in a swat), so no
+  turret, guard, helicopter, sub or launcher fires at them; `RAID.hurt` does nothing to a held one.
   A breach's raider is never held (its missile must land). Sheets: `-g "iron raid"` (close on the machine). Foam
   where it wades, flame under a vault, a ring of spray where it lands. The supply ships' lane (49.5 m) passes clear
   of it (it reaches 42.5 m).
@@ -1173,7 +1184,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=114`.
+  (WE's CEF caches aggressively). Current: `v=115`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

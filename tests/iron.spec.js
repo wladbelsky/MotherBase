@@ -75,8 +75,8 @@ test('in a raid it walks the row to the raiders, over and under the gangways; a 
   await wp.boot(); await base(wp); await wp.run(() => { GAME.S.frame.home = true; GAME.cmd('setRaids', 'cosmetic'); }); await wp.sim(1);
   await wp.run(() => { AUD.demo = 124; }); await wp.sim(8); await wp.run(() => { if (RAID.phase !== 'wave') { RAID.cool = 0; RAID.wait = 0.1; } });
   for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
-  // one drone, circling the far rig (2, 0), that nothing else can bring down
-  const id = await wp.run(() => { RAID.size = 1; for (const e of RAID.list) if (e.st !== 'off') RAID.drop(e);
+  // one drone, circling the far rig (2, 0), that nothing else can bring down — and none of the machine's own raiders (their test is below)
+  const id = await wp.run(() => { RAID.size = 1; RAID.spawnPrey = () => null; for (const e of RAID.list) if (e.st !== 'off') RAID.drop(e);
     RAID.plan.loss = null; RAID.pend = null; const d = RAID.pool.find(e => e.kind === 'drone' && e.st === 'off');
     Object.assign(d, { st: 'orbit', T: PLATFORMS.find(P => P.i === 2 && P.j === 0), hp: 1e9, a: 0, dir: 1, r: 60, ring: 60, s: 0, t: 0, fireT: 0, smoke: 0, breach: false, tag: 'it' });
     d.g.visible = true; RAID.place(d, 0); if (!RAID.list.includes(d)) RAID.list.push(d);
@@ -98,4 +98,23 @@ test('in a raid it walks the row to the raiders, over and under the gangways; a 
   await wp.run(() => { AUD.demo = 0; RAID.end(); });
   for (n = 0; n < 400; n++) { await wp.sim(0.5); v = await see(wp); if (v.mode === 'stand') break; }
   expect([v.mode, Math.round(v.x), Math.round(v.z)]).toEqual(['stand', -76, 34]);
+});
+
+test('with the Iron Frame home a raid brings raiders of its own: they circle stops on its line within its reach, nothing else fires at them, and it brings them down', async ({ wp }) => {
+  await wp.boot(); await base(wp); await wp.run(() => { GAME.S.frame.home = true; GAME.cmd('setRaids', 'cosmetic'); }); await wp.sim(1);
+  await wp.run(() => { AUD.demo = 124; }); await wp.sim(8); await wp.run(() => { if (RAID.phase !== 'wave') { RAID.cool = 0; RAID.wait = 0.1; } });
+  for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
+  await wp.run(() => { window.__k = { swat: 0, other: 0, prey: 0 }; const kill = RAID.kill.bind(RAID); RAID.kill = x => { if (x.prey && (x.st === 'in' || x.st === 'orbit')) { window.__k.prey++; window.__k[IRON.strike >= 0 ? 'swat' : 'other']++; } kill(x); };
+    window.__hurt = []; const hurt = RAID.hurt.bind(RAID); RAID.hurt = (x, n) => { if (x.prey && n !== 4) window.__hurt.push(n); hurt(x, n); }; });   // 4: a missile (its pod's: nothing else aims at them)
+  let most = 0, spin = 0, last = null, lines = true, reach = true;
+  for (let n = 0; n < 240; n++) {
+    await wp.sim(0.5);
+    const s = await wp.run(() => { const P = RAID.prey(), B = IRON.bay(); return { n: P.length, shown: RAID.inFrame().some(e => e.prey), on: P.every(e => Math.abs(e.O.z - 34) < 0.01 && e.O.x > -400 && e.O.x < 400), ring: P.every(e => e.ring <= 44), yaw: IRON.g.rotation.y, still: IRON.mode === 'hunt' && !IRON.hunt.leg && IRON.strike < 0 }; });
+    most = Math.max(most, s.n); expect(s.shown, 'none of them among what the guns fire at').toBe(false); lines = lines && s.on; reach = reach && s.ring;
+    if (last != null && s.still) spin += Math.abs(Math.atan2(Math.sin(s.yaw - last), Math.cos(s.yaw - last))); last = s.yaw;
+  }
+  const k = await wp.run(() => window.__k);
+  expect(most, 'two at a time at most').toBe(2); expect(lines, 'each round a point on its line').toBe(true); expect(reach, 'near enough for the fist').toBe(true);
+  expect(k.swat, 'knocked down by the fist').toBeGreaterThan(0); expect(await wp.run(() => window.__hurt), 'no gun hit them').toEqual([]);
+  expect(spin / (2 * Math.PI), 'it does not turn round and round where it stands').toBeLessThan(6);
 });

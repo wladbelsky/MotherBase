@@ -10,17 +10,22 @@
      is handed over). It walks now and then by itself (IRON_REST), and in when it first comes home.
    - A raid (`mode: 'hunt'`; the user, 2026-12-06: it only turned on the spot and its swats hit the air): it goes along
      the same line, a move at a time, to the stop nearest the raider it is after (`stops`: its stand, the cells' ends),
+     **its own raiders first** (`e.prey`, RAID.spawnPrey; the user, 2026-12-07: a hundred metres out it turned on the
+     spot again — the others circle their platforms out of its reach, and the base's guns took what came near): IRON_PREY
+     of them at a time, each circling a stop on its line, near and slow enough for the fist, and nobody else fires at
+     them (RAID.inFrame leaves them out). Another raider only if it comes within reach of the line; one it stood facing
+     IRON_STALL s without a swat it lets be for a while.
      turning to where it goes first, and fights from there — a missile from the pod on a strong low beat (boats first:
      the fist is for what flies), a swat at a drone or a helicopter that comes within IRON_GRAB: the raider is held
      (`e.held`: RAID leaves it alone) and drawn in over the wind-up to where the fist comes down (IRON_FIST), knocked
      out of the air at the blow. A boat within IRON_STOMP of it is trodden under. The raid over, it walks home.
    - Its feet leave foam where they go in, a vault burns on its jets and comes down in a ring of spray.
    - Its skin: S.look.frame (LOOKS.frame) — the model is built again when it changes. */
-const IRON_OFF = 34, IRON_REACH = 4, IRON_REST = [300, 600], IRON_TURN = 3.5, IRON_GRAB = 70, IRON_STOMP = 20, IRON_NEAR = 45, IRON_YAW = 0.9;
+const IRON_OFF = 34, IRON_REACH = 4, IRON_REST = [300, 600], IRON_TURN = 3.5, IRON_GRAB = 70, IRON_STOMP = 20, IRON_NEAR = 45, IRON_YAW = 0.9, IRON_PREY = 2, IRON_STALL = 6;
 /* the swat (FRAME.pose 'strike', measured): the fist comes down through its arc at `hit` s; at h m over the sea it is
    lerp(fwd[0], fwd[1]) m ahead of the hips as h goes from low[0] to low[1], `side` m to the right; what it can reach: y[0]–y[1] */
 const IRON_FIST = { hit: 1.88, fwd: [26, 8], low: [25, 60], side: -2.5, y: [30, 58] };
-const _ip = new V3(), _iq = new V3(), _ir = new V3();
+const _ip = new V3(), _iq = new V3(), _ir = new V3(), _ih = new V3();
 const IRON = {
   g: null, F: null, skin: null, mode: 'none', t: 0, rest: 90, trip: null, hunt: null, hold: null, yaw: 0, s: 0, y: 0, air: false, strike: -1, podUp: 0, foamT: 0, seed: 1,
   bay() { return PLATFORMS.find(P => P.key === 'framebay' && P.lvl > 0 && P.stage == null) || null; },
@@ -60,7 +65,7 @@ const IRON = {
   stopAt(i) { return i === 0 ? 0 : Math.sign(i) * (FRAME.LEN / 2 + (Math.abs(i) - 1) * FRAME.LEN); },
   stopOf(s) { const a = Math.abs(s); return a < FRAME.LEN / 4 ? 0 : Math.sign(s) * (1 + Math.round((a - FRAME.LEN / 2) / FRAME.LEN)); },
   /* set out on a raid from where it is (s signed); ph: the stride's phase it is in */
-  huntOn(B, s, ph) { this.hunt = { p: this.plan(B, 1), m: this.plan(B, -1), leg: null, ph: ph || 0, e: null, look: 0 }; this.mode = 'hunt'; this.trip = null; this.s = s; },
+  huntOn(B, s, ph) { this.hunt = { p: this.plan(B, 1), m: this.plan(B, -1), leg: null, ph: ph || 0, e: null, look: 0, stall: 0, ban: new Map() }; this.mode = 'hunt'; this.trip = null; this.s = s; },
   /* the move from stop i one stop towards sgn: { kind, from, sgn, len, dur } */
   huntLeg(i, sgn) {
     const j = i + sgn, outer = Math.abs(j) > Math.abs(i) ? j : i, k = Math.abs(outer);   // the outer of the two stops: the cell between them is that side's cells[k - 2] (k 1: the half walk off the stand)
@@ -70,21 +75,34 @@ const IRON = {
   },
   /* the farthest stop either way: [lowest, highest] */
   huntSpan() { const H = this.hunt; return [-(H.m.length + 1), H.p.length + 1]; },
-  /* the raider to go after: the nearest one in the frame that is not a jet (they are the missiles' and the guns'), kept a while */
-  huntPick(px, pz, dt) {
-    const H = this.hunt; if (H.e && (H.e.st !== 'in' && H.e.st !== 'orbit')) H.e = null;
-    if (H.e && (H.look -= dt) > 0) return H.e;
-    let e = null, bd = 1e18; for (const x of RAID.inFrame()) { if (x.kind === 'jet') continue; const d = (x.g.position.x - px) ** 2 + (x.g.position.z - pz) ** 2; if (d < bd) { bd = d; e = x; } }
-    H.e = e; H.look = 2.5; return e;
+  /* a point on its line, s m from its stand (+: the row's +u way) */
+  lineAt(B, s, out) { const [ux, uz, wx, wz] = this.axes(B); return out.set(B.group.position.x + wx * IRON_OFF + ux * s, 0, B.group.position.z + wz * IRON_OFF + uz * s); },
+  /* where one of its own raiders is to circle (RAID.spawnPrey): a stop on its line one or two from the one it is at — it walks out to it, not the whole row; null with no machine */
+  preyAt() {
+    const B = this.bay(); if (!B || !this.g) return null;
+    const [lo, hi] = this.hunt ? this.huntSpan() : [-(this.plan(B, -1).length + 1), this.plan(B, 1).length + 1], here = this.stopOf(this.s);
+    let i = here; for (let n = 0; n < 6 && i === here; n++) i = clamp(here + pick([-2, -1, 1, 2]), lo, hi);
+    const p = this.lineAt(B, this.stopAt(i), _ih); return { i, x: p.x, z: p.z, B };
+  },
+  /* the raider to go after, kept a while: the nearest of its own (RAID.prey) first; else the nearest in the frame that comes within
+     reach of its line — not a jet (they are the missiles' and the guns'), not one it gave up on */
+  huntPick(B, px, pz) {
+    const H = this.hunt, ok = x => (x.st === 'in' || x.st === 'orbit') && !((H.ban.get(x) || 0) > this.t);
+    if (H.e && !ok(H.e)) H.e = null;
+    if (H.e && this.t < H.look) return H.e;   // kept a while: by the clock (it is asked only between two moves)
+    const [ux, uz, wx, wz] = this.axes(B), o = this.lineAt(B, 0, _ih), [lo, hi] = this.huntSpan(), a = this.stopAt(lo) - IRON_NEAR, b = this.stopAt(hi) + IRON_NEAR;
+    const near = L => { let e = null, bd = 1e18; for (const x of L) { const d = (x.g.position.x - px) ** 2 + (x.g.position.z - pz) ** 2; if (d < bd) { bd = d; e = x; } } return e; };
+    const e = near(RAID.prey().filter(ok)) || near(RAID.inFrame().filter(x => { if (x.kind === 'jet' || !ok(x)) return false; const dx = x.g.position.x - o.x, dz = x.g.position.z - o.z, se = dx * ux + dz * uz; return Math.abs(dx * wx + dz * wz) < IRON_GRAB * 0.8 && se > a && se < b; }));
+    if (e !== H.e) H.stall = 0; H.e = e; H.look = this.t + 2.5; return e;
   },
   /* a swat begun at e: it is held, and drawn in to where the fist comes down */
   grab(e) { this.letGo(); e.held = true; this.hold = { e, x: e.g.position.x, y: e.g.position.y, z: e.g.position.z }; this.strike = 0; },
   letGo() { if (this.hold) { this.hold.e.held = false; this.hold = null; } },
   /* where the fist meets something h m over the sea, the machine at (px, pz) facing yaw */
   fist(px, pz, yaw, h, out) { const K = IRON_FIST, f = lerp(K.fwd[0], K.fwd[1], clamp((h - K.low[0]) / (K.low[1] - K.low[0]), 0, 1)), c = Math.cos(yaw), sn = Math.sin(yaw); return out.set(px + c * f + sn * K.side, h, pz - sn * f + c * K.side); },
-  /* a strong low beat in a raid: a missile from the pod at a raider (RAID calls this) — a boat if there is one: the fist is for what flies */
+  /* a strong low beat in a raid: a missile from the pod at a raider (RAID calls this) — one of its own boats if there is one, else a boat if there is one: the fist is for what flies */
   onBeat(k) {
-    if (!this.g || !this.g.visible || k < 1.5 || this.air) return; const live = RAID.inFrame().filter(e => !e.held); if (!live.length || RAID.missiles.length > 6) return;
+    if (!this.g || !this.g.visible || k < 1.5 || this.air) return; const own = RAID.prey().filter(e => e.kind === 'boat'), live = own.length ? own : RAID.inFrame(); if (!live.length || RAID.missiles.length > 6) return;   // its own boats first; its own that fly are the fist's
     const boats = live.filter(e => e.kind === 'boat');
     this.F.pod.getWorldPosition(_ip); RAID.missile(_ip, pick(boats.length ? boats : live), null, false); this.podUp = 1.2;
     FX.flame.spawn(_ip, { s0: 3, s1: 0.6, life: 0.22, a0: 0.9, color: 0xffd9a0 }); FX.smoke.spawn(_ip, { s0: 2, s1: 9, life: 2.2, a0: 0.45, color: 0xd8dde0, v: _iq.set(0, 2, 0), drag: 0.3 });
@@ -123,9 +141,9 @@ const IRON = {
         if (L.t >= L.dur) { H.ph = FRAME.pose(F, L.kind, L.dur, H.ph).ph; this.s = L.from + L.sgn * L.len; H.leg = null; o = FRAME.pose(F, 'idle', this.t); }
         else { o = FRAME.pose(F, L.kind, L.t, H.ph); this.s = L.from + L.sgn * (L.kind === 'walk' ? o.x : o.x + FRAME.LEN / 2); this.yaw = th + (L.sgn > 0 ? 0 : Math.PI); moving = 1; }
       } else {
-        const e = raid ? this.huntPick(px0, pz0, dt) : null, [lo, hi] = this.huntSpan(), here = this.stopOf(this.s);
+        const e = raid ? this.huntPick(B, px0, pz0) : null, [lo, hi] = this.huntSpan(), here = this.stopOf(this.s);
         let go = raid ? here : 0;
-        if (e && !this.hold) { const se = (e.g.position.x - hx) * ux + (e.g.position.z - hz) * uz; if (Math.abs(se - this.s) > IRON_NEAR) go = clamp(this.stopOf(se), lo, hi); }
+        if (e && !this.hold) { if (e.prey) go = clamp(e.stop, lo, hi); else { const se = (e.g.position.x - hx) * ux + (e.g.position.z - hz) * uz; if (Math.abs(se - this.s) > IRON_NEAR) go = clamp(this.stopOf(se), lo, hi); } }   // its own: the stop it circles
         if (this.strike >= 0) {   // a swat: the raider held is drawn in to where the fist comes down, and knocked out of the air at the blow
           const was = this.strike, h = this.hold; this.strike += dt; o = FRAME.pose(F, 'strike', this.strike);
           if (h && (h.e.st === 'in' || h.e.st === 'orbit')) {
@@ -147,6 +165,7 @@ const IRON = {
           o = FRAME.pose(F, 'idle', this.t);
           const aim = e ? Math.atan2(-(e.g.position.z - pz0), e.g.position.x - px0) : th; this.yaw += clamp(angleWrap(aim - this.yaw), -IRON_YAW * dt, IRON_YAW * dt);
           if (e && e.kind !== 'boat' && !e.breach && (e.g.position.x - px0) ** 2 + (e.g.position.z - pz0) ** 2 < IRON_GRAB * IRON_GRAB && Math.abs(angleWrap(aim - this.yaw)) < 0.6) this.grab(e);
+          else if (e && !e.prey && (H.stall += dt) > IRON_STALL) { H.ban.set(e, this.t + 10); H.e = null; }   // one that keeps out of reach: let be a while, not followed round and round
           if (!raid && here === 0) { this.mode = 'stand'; this.hunt = null; this.s = 0; this.rest = rand(IRON_REST[0], IRON_REST[1]); }   // home after the raid
         }
       }

@@ -369,12 +369,12 @@ test('iron raid', async ({ wp }) => {
     GAME.sync(); S.frame.home = true; GAME.cmd('setRaids', 'cosmetic'); });
   await wp.sim(1); await wp.run(() => { AUD.demo = 124; }); await wp.sim(8); await wp.run(() => { if (RAID.phase !== 'wave') { RAID.cool = 0; RAID.wait = 0.1; } });
   for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
-  await wp.run(() => { RAID.size = 1; for (const e of RAID.list) if (e.st !== 'off') RAID.drop(e); RAID.plan.loss = null; RAID.pend = null; const d = RAID.pool.find(e => e.kind === 'drone' && e.st === 'off');
-    Object.assign(d, { st: 'orbit', T: PLATFORMS.find(P => P.i === 1 && P.j === 0), hp: 1e9, a: 0, dir: 1, r: 60, ring: 60, s: 0, t: 0, fireT: 0, smoke: 0, breach: false, tag: 'it' }); d.g.visible = true; RAID.place(d, 0); if (!RAID.list.includes(d)) RAID.list.push(d); });
+  await wp.run(() => { RAID.plan.loss = null; RAID.pend = null; });   // the raid as it comes, and the machine's own raiders (RAID.spawnPrey)
   fs.mkdirSync('test-results', { recursive: true });
-  let shot = 0, walked = false; const close = () => wp.run(() => { VIEW.k = 0.01; viewPlace(); const p = IRON.g.position; CAM_TGT.set(p.x + 6, 24, p.z); updateCamera(); });
+  let shot = 0, walked = false, wide = false; const close = () => wp.run(() => { VIEW.k = 0.01; viewPlace(); const p = IRON.g.position; CAM_TGT.set(p.x + 6, 24, p.z); updateCamera(); });
   for (let n = 0; n < 2400 && shot < 4; n++) { if (shot > 0 || walked) await close();
     await wp.sim(0.1); const s = await wp.run(() => [IRON.mode, !!(IRON.hunt && IRON.hunt.leg), IRON.strike]);
+    if (!wide && await wp.run(() => RAID.prey().filter(e => e.st === 'orbit').length === 2)) { await wp.run(() => { VIEW.k = 0.4; viewPlace(); const p = IRON.g.position; CAM_TGT.set(p.x, 20, p.z); updateCamera(); }); await wp.sim(0.05); await wp.snap('test-results/iron-prey-wide.jpg'); wide = true; }
     if (!walked && s[1]) { await wp.sim(3); await wp.snap('test-results/iron-raid-walk.jpg'); walked = true; }
     if (shot === 0 && s[2] >= 1.2) { await close(); await wp.snap('test-results/iron-raid-windup.jpg'); shot = 1; }
     if (shot === 1 && s[2] >= 1.85) { await wp.snap('test-results/iron-raid-blow.jpg'); shot = 2; }

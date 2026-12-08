@@ -381,3 +381,35 @@ test('iron raid', async ({ wp }) => {
     if (shot === 2 && s[2] >= 2.6) { await wp.snap('test-results/iron-raid-after.jpg'); shot = 4; }
   }
 });
+
+// Steam Workshop screenshots (the user, 2026-12-08): 1920×1080, with the interface — a small base grown for ten hours by the autopilot, then
+// FLIGHTS over it by day, a raid at dusk, the journal at night. → test-results/workshop-*.jpg (copy the good ones to screenshots/)
+const growBase = (hours, query) => async wp => {
+  await wp.page.setViewportSize({ width: 1920, height: 1080 });
+  await wp.boot({ query: query + '&auto=full&weather=clear' });
+  await wp.run(hours => { const S = GAME.S; for (let k = 0; k < hours * 12; k++) SIM.tick(S, 300); GAME.sync(); CFG.hudHide = 0; __t.sim(40); }, hours);   // hours in the state alone: the scene follows at the end
+};
+test('workshop flights', async ({ wp }) => {
+  await growBase(72, '?hour=15.5&az=140')(wp);   // the one big base (the user: one may stay big, the rest small)
+  await wp.run(() => { let k = 0; for (const h of GAME.S.helis) if (h.st === 'out' && k < 5) h.t = Math.min(h.t, 30 + 9 * k++); });   // a few on their way home, so some are in the air
+  await wp.sim(52); await wp.page.click('#opsBtn'); await wp.sim(1);
+  fs.mkdirSync('test-results', { recursive: true }); await wp.snap('test-results/workshop-flights.jpg');
+});
+test('workshop crew', async ({ wp }) => {
+  await growBase(10, '?hour=11&az=210&zoom=150')(wp);
+  await wp.sim(20); await wp.page.click('#crewBtn'); await wp.sim(1);
+  fs.mkdirSync('test-results', { recursive: true }); await wp.snap('test-results/workshop-crew.jpg');
+});
+test('workshop raid', async ({ wp }) => {
+  await growBase(10, '?hour=18.2&az=150&zoom=150&raids=cosmetic')(wp);
+  await wp.run(() => { AUD.demo = 128; CFG.hudHide = 0; }); await wp.sim(8); await wp.run(() => { if (RAID.phase !== 'wave') { RAID.cool = 0; RAID.wait = 0.1; } });
+  for (let k = 0; k < 40 && (await wp.run(() => RAID.phase)) !== 'wave'; k++) await wp.sim(1);
+  fs.mkdirSync('test-results', { recursive: true });
+  let best = -1e9; for (let k = 0; k < 90; k++) { await wp.sim(0.25); const n = await wp.run(() => FX.tracers.live + RAID.missiles.length * 4 + RAID.alive().length * 3 + (HELIS.list.some(V => V.ph === 'cap') ? 30 : 0)); if (k > 20 && n > best) { best = n; await wp.run(() => UI.wake()); await wp.snap('test-results/workshop-raid.jpg'); } }
+});
+test('workshop journal', async ({ wp }) => {
+  await growBase(10, '?hour=21.5&az=120&zoom=150')(wp);
+  await wp.run(() => { const S = GAME.S; SIM.chain(S, 'jungle', true).step = 2; SIM.recruit(S, 'zmeyev', []); SIM.chain(S, 'rush', true).step = 3; SIM.chain(S, 'drift', true).step = 3; SIM.chain(S, 'shell', true).step = 2; SIM.chain(S, 'flag', true).step = 1;
+    UI.open({ type: 'log', tab: 'quests' }, 150, innerHeight - 120); UI.card.q = 'shell'; UI.draw(); });
+  await wp.sim(1); fs.mkdirSync('test-results', { recursive: true }); await wp.snap('test-results/workshop-journal.jpg');
+});

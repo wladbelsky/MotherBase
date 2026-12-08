@@ -1,6 +1,6 @@
 {
 	"title": "Motherbase",
-	"description": "An idle game as a live wallpaper: an offshore base on oil platforms that grows over weeks. Isometric view, time of day follows your PC clock.",
+	"description": "An idle game as a live wallpaper: an offshore base on oil platforms that grows over weeks. Isometric view, time of day follows your PC clock.\nPlay it yourself (build, fly contracts, run the crew) or set Autopilot to Full and leave the base to grow on its own.\nPlay it in a browser: https://wladbelsky.github.io/MotherBase/",
 	"file": "index.html",
 	"ratingsex": "none",
 	"ratingviolence": "none",

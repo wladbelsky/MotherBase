@@ -36,7 +36,9 @@ const OPERATIVES = {
   byers:    { first: 'Morgan', last: 'Byers', call: 'Infinity', d: 'avi', g: 5, bio: 'nobody knows his face, only the emblem on his helmet: a loop with no end', hail: 'A pilot with a loop on his helmet comes aboard without a word: Morgan Byers reports to Aviation.' },
   braun:    { first: 'Emmet', last: 'Braun', call: 'Doc', d: 'eng', g: 5, bio: 'wild-haired inventor who got the power for his machine out of a lightning bolt', hail: 'An inventor with wild white hair unloads his crates: Emmet Braun reports to Engineering.' },
   ingram:   { first: 'Sig', last: 'Ingram', call: 'Sigint', d: 'int', g: 5, bio: 'ran the radio for a team that no longer exists; knows every frequency by heart', hail: 'The voice from the old frequency is here in person: Sig Ingram reports to Intel.' },
-  paramore: { first: 'Clara', last: 'Paramore', call: 'Medic', d: 'med', g: 5, bio: 'field doctor of the same old team; tells you the plot of a film on every call', hail: 'The doctor from the coast hospital comes aboard with a box of films: Clara Paramore reports to Medical.' }
+  paramore: { first: 'Clara', last: 'Paramore', call: 'Medic', d: 'med', g: 5, bio: 'field doctor of the same old team; tells you the plot of a film on every call', hail: 'The doctor from the coast hospital comes aboard with a box of films: Clara Paramore reports to Medical.' },
+  // Shell Game (the user, 2026-12-08, who named him): the rookie of the cleanup-plant rescue; no powers of his own
+  raikovich: { first: 'Jack', last: 'Raikovich', call: 'Reaper', d: 'sec', g: 5, bio: 'a rookie trained on simulators who went in alone and got the President out; as a boy soldier they called him the Reaper', hail: 'A silver-haired rookie in a diving suit steps off the helicopter: Jack Raikovich reports to Security.' }
 };
 /* the training ground: s a course takes by the grade held (1 → 2 … 4 → 5; the difficulty scales it), and the order people are taken in —
    the highest grades first, the lowest first, or one and the other in turn */

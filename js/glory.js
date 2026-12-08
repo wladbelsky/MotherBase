@@ -41,7 +41,8 @@ const CHAINS = {
   ace: { name: 'Infinity One', first: 3600, wait: 5400 },
   scott: { name: 'Great Scott', first: 3600, wait: 3600 },
   radio: { name: 'Old Frequency', first: 3600, wait: 3600 },
-  house: { name: 'House Call', first: 3600, wait: 3600 }
+  house: { name: 'House Call', first: 3600, wait: 3600 },
+  shell: { name: 'Shell Game', first: 3600, wait: 3600 }
 };
 /* chain: its key (none: 'wreck'); heli: the types that may fly it; need: { rating, <dept key>: level, <module key>:
    level, <chain key>: legs done }; look: [slot, id] or a list of them; team: how many of the need's department go
@@ -125,7 +126,13 @@ const SAGA = [
   { chain: 'radio', name: 'Ghost Signal',  text: 'It is a young technician, alone in a dead listening post, still running the radio for a team that is gone. Bring him in.', heli: ['light', 'medium'], min: 120, fuel: 220, chance: 0.74, money: 90000, need: { int: 4 }, team: 1, ground: true, agent: 'ingram' },
   // House Call (Medical; the same team's doctor — after Old Frequency)
   { chain: 'house', name: 'Field Dressing', text: 'Sigint says the team\'s doctor stayed at a field hospital on the coast. Fly medicine in and see if she is still there.', heli: ['medium', 'heavy'], min: 90, fuel: 170, chance: 0.84, money: 60000, need: { med: 3, radio: 2 }, team: 2 },
-  { chain: 'house', name: 'Movie Night',   text: 'She will come, but not before the last film of the night is over. Bring the whole hospital out.', heli: ['medium', 'heavy'], min: 150, fuel: 280, chance: 0.76, money: 90000, need: { med: 4 }, team: 2, ground: true, agent: 'paramore' }
+  { chain: 'house', name: 'Movie Night',   text: 'She will come, but not before the last film of the night is over. Bring the whole hospital out.', heli: ['medium', 'heavy'], min: 150, fuel: 280, chance: 0.76, money: 90000, need: { med: 4 }, team: 2, ground: true, agent: 'paramore' },
+  // Shell Game (Security; the user, 2026-12-08 — a nod to the rescue on an offshore cleanup plant in another game: the landing party put in by
+  // the underwater dock, the jump jet over the bridge between the struts, the programmer led across the oil fence, the rookie taken off a rooftop)
+  { chain: 'shell', name: 'Deep Dock',     text: 'Terrorists have taken a sea cleanup plant, and the President is aboard. Put a landing party in through its underwater dock, quietly.', heli: ['medium', 'heavy'], min: 120, fuel: 220, chance: 0.76, money: 80000, need: { sec: 4, rating: 900 }, team: 3, ground: true },
+  { chain: 'shell', name: 'Jump Jet',      text: 'A jump jet hangs over the bridge between two struts and shreds everything on it. Our landing party is pinned down. Take it out.', heli: ['attack'], min: 90, fuel: 200, chance: 0.7, money: 110000, need: { sec: 4, avi: 4 } },
+  { chain: 'shell', name: 'Oil Fence',     text: 'Only a young programmer can stop their weapon, and she is on the far side of a broken oil fence, afraid of the water and of what swims in it. Send one of ours across to lead her over.', heli: ['light', 'medium'], min: 120, fuel: 220, chance: 0.72, money: 100000, need: { int: 4 }, team: 1, ground: true },
+  { chain: 'shell', name: 'Rooftop Exfil', text: 'The plant is going under, and their giant ship has run aground in the middle of a city. The President is on a rooftop with the rookie who went in alone and did most of the work. Bring them both out.', heli: ['light', 'medium'], min: 180, fuel: 320, chance: 0.66, money: 150000, need: { sec: 5 }, agent: 'raikovich' }
 ];
 /* what a chain is about, and what it gives once flown (the journal: js/ui.js) — the first never tells the second, and never says the first
    leg's own text again (the user, 2026-12-04: the two read the same): it is the whole chain in a line */
@@ -147,7 +154,8 @@ const CHAIN_TEXT = {
   ace: ['A wall of guns that nothing gets past, and the one pilot who tries.', `special operative ${OPERATIVES.byers.first} ${OPERATIVES.byers.last} on your crew`],
   scott: ['An inventor, a stopped clock, and a storm on the way.', `special operative ${OPERATIVES.braun.first} ${OPERATIVES.braun.last} on your crew`],
   radio: ['An old radio frequency that should be silent. Somebody is still on it.', `special operative ${OPERATIVES.ingram.first} ${OPERATIVES.ingram.last} on your crew`],
-  house: ['The old team had a doctor. Find out what happened to her.', `special operative ${OPERATIVES.paramore.first} ${OPERATIVES.paramore.last} on your crew`]
+  house: ['The old team had a doctor. Find out what happened to her.', `special operative ${OPERATIVES.paramore.first} ${OPERATIVES.paramore.last} on your crew`],
+  shell: ['Terrorists hold a sea cleanup plant with the President aboard. Get him out — someone else is already inside.', `special operative ${OPERATIVES.raikovich.first} "${OPERATIVES.raikovich.call}" ${OPERATIVES.raikovich.last} on your crew`]
 };
 for (const k in CHAINS) { CHAINS[k].legs = []; CHAINS[k].about = CHAIN_TEXT[k][0]; CHAINS[k].gives = CHAIN_TEXT[k][1]; }
 /* Medals (the user, 2026-12-04): records, a row of marks each. A mark is a look's milestone (js/looks.js `need`: the look is its reward)

@@ -1266,3 +1266,17 @@ test('a special operative for every department but Security: each chain brings i
   SIM.chain(S, 'jungle', true).step = 2; expect(ratingOk(SIM.sagaMissing(S, 'radio'))).toEqual([]);
   expect(ratingOk(SIM.sagaMissing(S, 'house'))).toEqual([{ what: 'chain', id: 'radio', need: 2, have: 0 }]);
 });
+
+test('Shell Game: a landing party, the jump jet, the oil fence, the rooftop — and Jack "Reaper" Raikovich joins Security', () => {
+  const L = load(), { SIM, OPERATIVES, CHAINS, SAGA, DEPT_I } = L; wreckOnly(CHAINS);
+  expect(CHAINS.shell.legs[0], 'new legs after those that were there').toBe(CHAINS.house.legs[1] + 1);
+  const legs = CHAINS.shell.legs.map(i => SAGA[i]); expect(legs.map(l => l.name)).toEqual(['Deep Dock', 'Jump Jet', 'Oil Fence', 'Rooftop Exfil']);
+  expect(SIM.teamNeed({ kind: 'special', leg: CHAINS.shell.legs[0] }), 'the landing party is of Security').toEqual({ d: DEPT_I.sec, n: 3, must: true });
+  expect(legs[1].heli, 'the jet is a job for a gunship').toEqual(['attack']); expect(legs.map(l => l.agent || null)).toEqual([null, null, null, 'raikovich']);
+  const O = OPERATIVES.raikovich; expect([O.first, O.call, O.last, O.d, O.g, !!O.tough]).toEqual(['Jack', 'Reaper', 'Raikovich', 'sec', 5, false]); expect(CHAINS.shell.gives).toContain('Raikovich');
+  const S = quiet(SIM, 82), c = SIM.chain(S, 'shell', true); let ev = [];
+  for (let k = 0; k < 3; k++) SIM.sagaDone(S, CHAINS.shell.legs[k], ev); expect(S.staff.some(p => p.u === 'raikovich')).toBe(false);
+  SIM.sagaDone(S, CHAINS.shell.legs[3], ev = []); const p = S.staff.find(p => p.u === 'raikovich');
+  expect([c.step, SIM.chainDone(S, 'shell'), p.d, p.g]).toEqual([4, true, DEPT_I.sec, 5]); expect(ev.find(e => e.type === 'operative').key).toBe('raikovich');
+  expect(SIM.person(p)).toEqual({ first: 'Jack', last: 'Raikovich', name: 'Jack Raikovich', call: 'Reaper' }); expect(SIM.valid(S)).toBe(true);
+});

@@ -808,6 +808,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   | `scott` Great Scott | Clock Tower, Lightning Rod (a team of 2 ENG ashore), One Point Two | rating 500; Eng 3, 3, 4 | Emmet Braun, "Doc" (Engineering) | a time-travel film's inventor |
   | `radio` Old Frequency | Frequency 140.96, Ghost Signal (one of INT ashore) | Cold Jungle flown, Int 3, 4 | Sig Ingram, "Sigint" (Intel) | the jungle game's radio team |
   | `house` House Call | Field Dressing, Movie Night (2 of MED ashore) | Old Frequency flown, Med 3, 4 | Clara Paramore, "Medic" (Medical) | the same team's doctor |
+  | `shell` Shell Game (the user, 2026-12-08: the operative and the legs his) | Deep Dock (a team of 3 SEC ashore), Jump Jet (a gunship only), Oil Fence (one of INT ashore), Rooftop Exfil | rating 900; Sec 4, Sec 4 + Avi 4, Int 4, Sec 5 | Jack Raikovich, "Reaper" (Security; no powers, unlike Zmeyev) | the second game of the jungle game's series: the President held on an offshore cleanup plant, the rookie sent in alone |
 - **FLIGHTS and the radio name the special contract a helicopter is out on** (`sagaName` in `js/ops.js`).
 - **The journal** (the user, 2026-12-04; the card `log`, opened by QUESTS / MEDALS at the foot of FLIGHTS; `questsHtml`, `medalsHtml` in
   `js/ui.js`). **QUESTS**: a row a chain the player has had word of (`questSeen`: a leg flown, or one on the board or in the air);
@@ -1184,7 +1185,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=115`.
+  (WE's CEF caches aggressively). Current: `v=116`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

@@ -52,7 +52,6 @@ window.wallpaperPropertyListener = {
     if (has('interface')) { CFG.hud = p.interface.value; applyHud(); }
     if (has('resetprogress')) resetProp(p.resetprogress.value);
     if (has('savecode') && !web) SAVEIO.prop(p.savecode.value);   // a save code pasted into the property: offered on the wallpaper (js/ui.js SAVEIO)
-    if (has('saveqr') && !web) SAVEIO.qrPend = p.saveqr.value;   // a picture of a save's QR code picked in the property (js/ui.js SAVEIO)
     applySettings();
   },
   applyGeneralProperties(p) { if (p.fps !== undefined) fpsLimit = p.fps; },

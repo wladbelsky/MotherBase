@@ -125,9 +125,6 @@ const SAVEIO = {
     return this.offerAny(text);
   },
   pickImage() { if (!this.imgIn) { const i = this.imgIn = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.id = 'saveQr'; i.style.display = 'none'; i.onchange = () => { const f = i.files && i.files[0]; if (f) createImageBitmap(f).then(b => this.fromImage(b), () => RADIO.say('That picture could not be opened.')); }; document.body.appendChild(i); } this.imgIn.value = ''; this.imgIn.click(); },
-  /* Wallpaper Engine's "Save QR image" property: a picture picked there is read once (the leading screen only) */
-  qrProp(path) { path = String(path || ''); if (!path) return; let was = null; try { was = localStorage.getItem('mb.prop.saveqr'); } catch (e) { /* read again */ } if (was === path) return; try { localStorage.setItem('mb.prop.saveqr', path); } catch (e) { /* read again next time */ }
-    const im = new Image(); im.onload = () => this.fromImage(im); im.onerror = () => RADIO.say('The QR picture could not be opened.'); im.src = /^(file|https?|data|blob):/.test(path) ? path : 'file:///' + path.replace(/\\/g, '/'); }
 };
 const SELL_WAIT = 10;   // s after the last click before a new "kept in stock" is put to the game (stepping 50 → 25 goes through 0: nothing is sold on the way — the user, 2026-12-03)
 const TOUCH_SLOP = 12;   // px a finger may wander and still be a tap
@@ -335,7 +332,6 @@ const UI = {
     if (!this.on) return;
     if (SAVEIO.pend != null) SAVEIO.take();
     if (SAVEIO.link) { const t = SAVEIO.link; SAVEIO.link = null; SAVEIO.offerAny(t); }
-    if (SAVEIO.qrPend) { const p = SAVEIO.qrPend; SAVEIO.qrPend = null; SAVEIO.qrProp(p); }
     for (const k in this.sellPend) { const p = this.sellPend[k]; if (p.game !== GAME.S.created) delete this.sellPend[k];   // another game since (an import, a reset): not its mark
       else if ((p.t -= dt) <= 0) { GAME.cmd('setSell', k, p.v); delete this.sellPend[k]; if (this.card && (this.card.type === 'res' || this.card.type === 'market')) this.draw(); } }
     if (this.helloOn && this.helloStep === 'hello' && !this.awaySeen && CFG.we && !GAME.introSeen()) this.helloShow('ask');   // Wallpaper Engine known only now (its properties came after the start): the question first
@@ -527,7 +523,7 @@ const UI = {
     } else if (c.type === 'save') {   // the save out and in: files and the clipboard in a browser, the clipboard and a property in Wallpaper Engine
       const row = (act, a, b) => `<button class="row" data-act="${act}"><b>${a}</b><span class="cost">${b}</span></button>`;
       h = head('SAVE', 'export / import') + '<div class="list">' + (CFG.we ? '' : row('savefile', 'EXPORT TO A FILE', 'DOWNLOAD') + row('loadfile', 'IMPORT FROM A FILE', 'CHOOSE…')) + row('savecopy', 'COPY THE SAVE CODE', 'COPY') + (CFG.we ? '' : row('loadpaste', 'IMPORT A COPIED CODE', 'PASTE')) + row('saveqr', 'SHOW AS A QR CODE', 'SHOW') + (CFG.we ? '' : row('loadqr', 'IMPORT FROM A QR IMAGE', 'CHOOSE…')) + '</div>' +
-        `<div class="note">${CFG.we ? 'To import here: paste a save code into the wallpaper\'s “Save code” property, or pick a saved QR image in “Save QR image”, then confirm on the wallpaper.' : 'A save moves between browsers, the installed app and Wallpaper Engine as a file or as a code.'} Importing saves your current game as a backup first.</div>`;
+        `<div class="note">${CFG.we ? 'To import here: paste a save code into the wallpaper\'s “Save code” property, then confirm on the wallpaper.' : 'A save moves between browsers, the installed app and Wallpaper Engine as a file or as a code.'} Importing saves your current game as a backup first.</div>`;
     } else if (c.type === 'res') {   // oil / fuel: where it comes from, what is sold and for how much, the stock kept
       const F = SIM.flow(S), oil = c.res === 'oil', f = F[c.res], cap = SIM.cap(S)[c.res], n1 = v => v >= 100 ? fmt(v) : String(+v.toFixed(1)), row = (a, b, k) => `<div class="row heli"><b>${a}</b><span class="what">${b || ''}</span><span class="cost">${k}</span></div>`;
       h = head(oil ? 'OIL' : 'FUEL', `${fmt(S.res[c.res])} / ${fmt(cap)}`) + `<div class="sub">${oil ? 'PUMPED' : 'REFINED'}<span class="pg">+${n1(oil ? f.drawn : f.made)} / min</span></div><div class="list">`;

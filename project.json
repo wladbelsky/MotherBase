@@ -219,12 +219,6 @@
 				"type": "textinput",
 				"value": ""
 			},
-			"saveqr": {
-				"order": 92,
-				"text": "Save QR image (pick an image to import it)",
-				"type": "file",
-				"value": ""
-			},
 			"autopilot": {
 				"order": 33,
 				"text": "Autopilot (off / flights only / flights and building)",

@@ -10,6 +10,8 @@ It is entertainment in the style of a video game, not a model of anything real.
 **Play it in a browser: <https://wladbelsky.github.io/MotherBase/>** — you can also install it from there as an app
 (the browser menu: *Install* / *Add to Home Screen*, or the row in the **⚙** settings).
 
+**Wallpaper Engine: [Motherbase in the Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3852962727).**
+
 ![The base](screenshots/base.jpg)
 ![Night](screenshots/night.jpg)
 ![Paint](screenshots/paint-navy-splinter.jpg)

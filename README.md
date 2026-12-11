@@ -1,5 +1,7 @@
 # Motherbase
 
+[![tests](https://github.com/wladbelsky/MotherBase/actions/workflows/tests.yml/badge.svg)](https://github.com/wladbelsky/MotherBase/actions/workflows/tests.yml)
+
 An idle game that runs as a live wallpaper in Wallpaper Engine: an offshore base on oil platforms that grows over
 weeks. Helicopters fly contracts and bring back money, materials and people, a supply ship visits the dock, and you
 use what they earn to build new platforms. Isometric three.js scene (WebGPU, with a WebGL 2 fallback). The time of

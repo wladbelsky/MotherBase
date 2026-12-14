@@ -31,3 +31,19 @@ test('every dropdown option of a property fits Wallpaper Engine list: 18 charact
   for (const k in P) for (const o of P[k].options || []) if (o.label.length > 18) long.push(k + ': ' + o.label);
   expect(long).toEqual([]);
 });
+
+test('our JavaScript is formatted by Prettier (.prettierrc.json; a comment never sits in the middle of a line of code)', async () => {
+  const prettier = require('prettier'),
+    { execSync } = require('child_process');
+  const files = execSync('git ls-files "*.js"', { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean),
+    bad = [];
+  for (const f of files) {
+    const file = path.join(root, f),
+      info = await prettier.getFileInfo(file, { ignorePath: path.join(root, '.prettierignore') });
+    if (info.ignored) continue;
+    const options = await prettier.resolveConfig(file);
+    if (!(await prettier.check(fs.readFileSync(file, 'utf8'), { ...options, filepath: file }))) bad.push(f);
+  }
+  expect(files.length).toBeGreaterThan(40);
+  expect(bad, 'run: npx prettier --write ' + bad.join(' ')).toEqual([]);
+});

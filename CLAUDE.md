@@ -1185,7 +1185,14 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=117`.
+  (WE's CEF caches aggressively). Current: `v=118`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
-- Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
+- **Code is formatted by Prettier** (the user, 2026-12-14: the dense one-liners of the sibling projects went — a comment put
+  into the middle of a long line swallowed the code after it, some eight times in another project): `.prettierrc.json`
+  (width 120, single quotes, semicolons), `.prettierignore` (the vendored `three.min.js` and `qrcode.js`). **A comment
+  stands on a line of its own, or at the very end of a line**, never with code after it. After editing, run
+  `npx prettier --write <files>` in the Docker image (`docker run … mcr.microsoft.com/playwright:v1.63.0-noble`, as
+  `tools/test.ps1` does); `tests/repo.spec.js` fails on a file that is not formatted. The one formatting commit is in
+  `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`). No minified build: the files
+  are loaded from disk in WE. Short comments, `const` scratch vectors at module level, as before.
 - No scrolling UI and no keyboard input in Wallpaper Engine (it passes neither): what does not fit is paged there. In a browser a card too tall may scroll (`UI.fit`).

@@ -7,8 +7,10 @@
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
+    "acorn": "8.19.2",
     "esbuild": "0.28.2",
     "gifenc": "1.0.3",
+    "prettier": "3.10.3",
     "three": "0.187.0"
   }
 }

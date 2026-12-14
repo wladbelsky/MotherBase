@@ -1,0 +1,11 @@
+# vendored: never edited
+js/three.min.js
+js/qrcode.js
+node_modules/
+test-results/
+playwright-report/
+# not code
+*.json
+*.md
+*.html
+*.css

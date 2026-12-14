@@ -8,26 +8,52 @@
      paint when a model is merged (PAINT_OF: colour → 1 platform paint, 2 helicopter paint): one recompile of a
      handful of materials, no geometry touched.
    PAINT.sync(look) is called at the start of GAME.sync and does only what has changed. */
-const PAL0 = Object.assign({}, PAL), PAINT_ROLES = ['leg', 'white', 'sand', 'olive'];
+const PAL0 = Object.assign({}, PAL),
+  PAINT_ROLES = ['leg', 'white', 'sand', 'olive'];
 const PAINT = {
   on: { base: 'stock', heli: 'stock', camo: 'none', camoH: 'none' },
-  heliPaint(type) { const L = LOOKS.heli[this.on.heli]; return L && L.C != null ? L : HELI_PAINT[type]; },
+  heliPaint(type) {
+    const L = LOOKS.heli[this.on.heli];
+    return L && L.C != null ? L : HELI_PAINT[type];
+  },
   /* which colours are paint just now (read by mergeStatic as models are built) */
   roles() {
     PAINT_OF.clear();
-    const add = (c, bit) => PAINT_OF.set(c, (PAINT_OF.get(c) || 0) | bit);   // bits: a colour may be both the base's paint and the helicopters'
+    const add = (c, bit) => PAINT_OF.set(c, (PAINT_OF.get(c) || 0) | bit); // bits: a colour may be both the base's paint and the helicopters'
     for (const r of PAINT_ROLES) add(PAL[r], 1);
-    for (const t in HELI_PAINT) { const P = this.heliPaint(t); add(P.C, 2); add(P.C2, 2); }
+    for (const t in HELI_PAINT) {
+      const P = this.heliPaint(t);
+      add(P.C, 2);
+      add(P.C2, 2);
+    }
   },
   sync(look) {
-    look = look || {}; const pick = (slot, d) => (LOOKS[slot][look[slot]] ? look[slot] : d), on = this.on;
-    const base = pick('base', 'stock'), heli = pick('heli', 'stock'), camo = pick('camo', 'none'), camoH = pick('camoH', 'none');
+    look = look || {};
+    const pick = (slot, d) => (LOOKS[slot][look[slot]] ? look[slot] : d),
+      on = this.on;
+    const base = pick('base', 'stock'),
+      heli = pick('heli', 'stock'),
+      camo = pick('camo', 'none'),
+      camoH = pick('camoH', 'none');
     if (base !== on.base) {
-      on.base = base; for (const k in PAL) delete PAL[k]; Object.assign(PAL, PAL0, LOOKS.base[base].pal); this.roles();
-      for (const P of PLATFORMS) P.stale = true;                          // GAME.sync, which called this, builds them again — a few a frame (REPAINT_AT_ONCE), not the whole base in one: that froze the picture (the user, 2026-12-04)
+      on.base = base;
+      for (const k in PAL) delete PAL[k];
+      Object.assign(PAL, PAL0, LOOKS.base[base].pal);
+      this.roles();
+      for (const P of PLATFORMS) P.stale = true; // GAME.sync, which called this, builds them again — a few a frame (REPAINT_AT_ONCE), not the whole base in one: that froze the picture (the user, 2026-12-04)
     }
-    if (heli !== on.heli) { on.heli = heli; this.roles(); HELIS.repaint(); }
-    if (camo !== on.camo || camoH !== on.camoH) { on.camo = camo; on.camoH = camoH; const C = LOOKS.camo[camo], H = LOOKS.camoH[camoH]; CAMO.set(C.style ? C : null, H.style ? H : null); }
+    if (heli !== on.heli) {
+      on.heli = heli;
+      this.roles();
+      HELIS.repaint();
+    }
+    if (camo !== on.camo || camoH !== on.camoH) {
+      on.camo = camo;
+      on.camoH = camoH;
+      const C = LOOKS.camo[camo],
+        H = LOOKS.camoH[camoH];
+      CAMO.set(C.style ? C : null, H.style ? H : null);
+    }
   }
 };
 PAINT.roles();

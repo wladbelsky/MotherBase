@@ -534,8 +534,8 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   (`P.navMats`, taken out of `NAV_MATS` by `disposePlatform`). Real lights are a **fixed set** (one flare
   `PointLight`, two deck `SpotLight`s at the first platform, zero by day): the set must not change on WebGL 2;
   lights for every platform wait for the clustered lighting (`THREE.ClusteredLighting`, WebGPU).
-- The grid: cell (i, j) at x = i·`GRID`, z = j·`GRID` (76 m; decks are 40 m, gangways 36 m — the user found 56 m too cramped). `linkBase` rebuilds the
-  gangways and `BOUNDS` (the camera's target and frame height). **The dock's pier takes a side** (+z unless turned: see "A pier is turned by the player"): no gangway
+- The grid: cell (i, j) at x = i·`GRID`, z = j·`GRID` (76 m; decks are 40 m, gangways 36 m — the user found 56 m too cramped). `linkBase` brings the
+  gangways (**one still wanted, in the same paint, is kept**: `userData.key`) and `BOUNDS` up to date (the camera's target and frame height). **The dock's pier takes a side** (+z unless turned: see "A pier is turned by the player"): no gangway
   there, and that site is not offered. The command platform carries the base's first small well (`o.well`).
 - **Weather** (`CFG.weather`, default `auto`: starts clear, a new kind every 8–20 min, a storm lasts 3–6 min; `CFG.weatherInt` %). Hooks: `updateEnvironment` → `WEATHER.apply` / `capture`; `step` → `WAVE.amp = waves × WEATHER.waveMul` (capped at `WAVE_MAX` 3.2: the dock's pier, 5.5 m, stays above the crests) and `WEATHER.update`; `updatePlatform` reads `WEATHER.windK` (the flares lean) and `foamK` (spray off the legs; in a rough sea the whitecaps are put on the crests). The sea state fades over ~12 s × a few, the light in 2.5 s. The water's colour follows the wave height (`colorNode` in `buildWater`), so a swell reads under a flat sky. Moored boats are dynamic nodes `ship` and ride the waves. Weather harms nothing. The tests boot with `weather=off` unless they ask.
 - **Decks are not left bare** (the user, 2026-12-03, of the hangar's roofs and the dock): a flight deck gets its
@@ -633,6 +633,17 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
   last stands — so the colours run over the base in a fraction of a second. And what `lampPools` finds is kept by
   model in `POOLS` (key, level, seed, stage: colours change nothing in it), so no ray is cast twice. The lamps' light
   baked into the vertices (`LAMP.at` in `mergeStatic`) is still worked out at every build.
+- **A building stage does not freeze it either** (2026-12-16; measured on an RTX 5080's PC, a base of 60): `linkBase` runs at
+  every stage, upgrade and dismantling, and built all 110 gangways anew, 305–384 ms, and the next frame 31–44 ms for their
+  buffers. It now builds only those that are new: 0.4–4 ms, the next
+  frame 6–10; a stage in all 340–410 ms → 25–50.
+- **The frame limit** (`VSYNC` in `js/main.js`, Pit Wall's; the user, 2026-12-16): in Wallpaper Engine its own, as ever; in a
+  browser 60 (`?fps=N`, 0: none — it ran at the screen's rate, 164 a second), in even steps of the screen's frames where one
+  comes near enough (55 of 165 Hz; a 144 Hz screen gets 60 in steps of 2 and 3).
+- **What the sibling wallpapers gained and this one does not need** (measured 2026-12-16): `DynamicDrawUsage` (Pit Wall: three
+  sent such a buffer again in every pass) — here each goes once a frame all the same; many small buffers at 64 KB of video memory
+  each — some 2600 at 60 platforms, 690 MB the whole process at 1440p; the shadow map's unread colour in one byte would give 12 MB.
+  A frame at 60 platforms: 1.7 ms of steps, 7–9 of drawing (a third of it the shadow pass), the card under 1.
 - **The geometry count is taken after a whole blink** (tests): `renderer.info.memory.geometries` counts what has been
   drawn, and a lamp that blinks is not drawn while dark — a count after one frame hangs on the moment (this, not a
   leak, was the "one geometry a forklift left behind"; the forklift is back on the Materials store).
@@ -1172,7 +1183,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 ## Running & testing
 - Browser preview: `python -m http.server 8769` in this folder → `http://localhost:8769/` (and `/showroom.html`). URL
   parameters: `?hour=22`, `?zoom=150`, `?az=120`, `?cam=orbit` / `drift`, `?camspeed=3`, `?waves=150`, `?weather=storm` / `?wint=150`, `?bloom=0`,
-  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?prog=long`, `?auto=full` / `?doctrine=economy`, `?raids=cosmetic`, `?demo=124` (a synthetic beat: music), `?base=` / `?lvl=` (above), `?gputime=1` (GPU times for `perfReport`).
+  `?shadows=0`, `?ts=N` (time scale), `?gl=webgl2`, `?prog=long`, `?auto=full` / `?doctrine=economy`, `?raids=cosmetic`, `?demo=124` (a synthetic beat: music), `?base=` / `?lvl=` (above), `?gputime=1` (GPU times for `perfReport`), `?fps=0` (no frame limit in a browser).
 - WE: "Open from File" → `project.json`.
 - Tests: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]` (Playwright in Docker, no
   local Node; `$env:SEED = N`). The harness (`tests/support/harness.js`): seeded `Math.random`, fixed date, no
@@ -1185,7 +1196,7 @@ defence / balanced). `full` is what lets the base grow for someone who never cli
 - **A WE dropdown option is at most 18 characters** (the user, 2026-12-03: longer ones are cut off in the list); what
   it means goes into the property's own text or the README.
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`
-  (WE's CEF caches aggressively). Current: `v=118`.
+  (WE's CEF caches aggressively). Current: `v=119`.
 - Personal git identity in this repo (`wladbelsky`, set locally); remote `origin` = github.com/wladbelsky/MotherBase. Commits and pushes only when asked.
 - **Code is formatted by Prettier** (the user, 2026-12-14: the dense one-liners of the sibling projects went — a comment put
   into the middle of a long line swallowed the code after it, some eight times in another project): `.prettierrc.json`

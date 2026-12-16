@@ -411,13 +411,11 @@ function removePlatform(P) {
   disposePlatform(P);
   PLATFORMS.splice(PLATFORMS.indexOf(P), 1);
 }
-/* gangways between every two platforms a cell apart (rebuilt whole: a few small meshes); the dock's +z side stays free */
+/* gangways between every two platforms a cell apart; the dock's +z side stays free. One still wanted and in the same
+   paint is kept, only the rest are built or taken down: this runs at every building stage of every platform, and the
+   110 gangways of a base of 60 built anew froze the picture for a third of a second each time (2026-12-16) */
 function linkBase() {
-  for (const b of BRIDGES) {
-    NAV_MATS.splice(NAV_MATS.indexOf(b.userData.navMat), 1);
-    b.removeFromParent();
-    disposeTree(b);
-  }
+  const old = new Map(BRIDGES.map(b => [b.userData.key, b]));
   BRIDGES.length = 0;
   const at = (i, j) => PLATFORMS.find(p => p.i === i && p.j === j);
   for (const P of PLATFORMS) for (const gt of P.gates) if (gt) gt.visible = true;
@@ -445,12 +443,23 @@ function linkBase() {
         gb = gate(Q, -di, -dj);
       if (ga) ga.visible = false;
       if (gb) gb.visible = false; // the rail opens where the gangway lands
-      const b = buildBridge();
-      b.position.copy(P.group.position);
-      if (dj) b.rotation.y = -Math.PI / 2;
-      scene.add(b);
+      const key = [P.i, P.j, di, PAINT.on.base].join();
+      let b = old.get(key);
+      if (b) old.delete(key);
+      else {
+        b = buildBridge();
+        b.userData.key = key;
+        b.position.copy(P.group.position);
+        if (dj) b.rotation.y = -Math.PI / 2;
+        scene.add(b);
+      }
       BRIDGES.push(b);
     }
+  for (const b of old.values()) {
+    NAV_MATS.splice(NAV_MATS.indexOf(b.userData.navMat), 1);
+    b.removeFromParent();
+    disposeTree(b);
+  }
   // the extent: what the camera frames and looks at
   let x0 = Infinity,
     x1 = -Infinity,
@@ -1105,18 +1114,55 @@ function updatePlatform(dt) {
 }
 
 /* ---- main loop ---- */
-let frameDue = 0;
+/* The frame limit. In Wallpaper Engine its own (fpsLimit), due times advancing in whole intervals, so it holds on any
+   refresh rate. In a browser WEB_FPS (?fps=N, 0: none): every frame of a 165 Hz screen is more than twice the work for
+   nothing. There a step of whole screen frames is taken when it comes within 5 % over the limit and 25 % under it (even:
+   60 of 120 and 240 Hz, 55 of 165), else the limit's own step. Such a step is counted from the frame just shown, and the
+   screen's rate is the mean of the intervals near their median: a browser gives the time in tenths of a millisecond, and
+   added up that left a frame out every few seconds (Pit Wall's VSYNC, 2026-12-16). */
+const WEB_FPS = QS.has('fps') ? parseFloat(QS.get('fps')) || 0 : 60;
+const VSYNC = {
+  last: 0,
+  d: [],
+  hz: 60,
+  due: 0,
+  limit: () => (CFG.we ? fpsLimit : WEB_FPS),
+  tick(ms) {
+    const d = ms - this.last;
+    this.last = ms;
+    if (!(d > 2 && d < 50)) return;
+    this.d.push(d);
+    if (this.d.length < 90) return;
+    const s = this.d.sort((a, b) => a - b),
+      m = s[s.length >> 1],
+      near = s.filter(x => Math.abs(x - m) < m * 0.25);
+    this.hz = (1000 * near.length) / near.reduce((a, b) => a + b, 0);
+    this.d = [];
+  },
+  /* is this frame of the screen to be left out? */
+  skip(ms) {
+    const lim = this.limit();
+    if (!(lim > 0)) return false;
+    const want = 1000 / lim,
+      vs = 1000 / this.hz,
+      snap = Math.max(1, Math.round(want / vs)) * vs;
+    if (ms < this.due - (CFG.we ? 2 : vs * 0.5)) return true;
+    if (!CFG.we && snap >= want * 0.95 && snap <= want * 1.25) {
+      this.due = ms + snap;
+      return false;
+    }
+    this.due += want;
+    if (this.due <= ms) this.due = ms + want;
+    return false;
+  }
+};
 function frame(ms) {
+  VSYNC.tick(ms);
   if (paused) {
     lastMs = ms;
     return;
   }
-  if (fpsLimit > 0) {
-    // due times advance in whole intervals, so the limit holds on any refresh rate (75 / 144 Hz…)
-    if (ms < frameDue - 2) return;
-    frameDue += 1000 / fpsLimit;
-    if (frameDue <= ms) frameDue = ms + 1000 / fpsLimit;
-  }
+  if (VSYNC.skip(ms)) return;
   // simulate the real elapsed time in sub-steps of at most 50 ms: low FPS limits don't slow the world down
   const el = clamp((ms - lastMs) / 1000, 0, 0.25);
   lastMs = ms;
@@ -1178,7 +1224,7 @@ function perfReport(sec = 30) {
         backend: GPU.webgpu ? 'WebGPU' : 'WebGL 2',
         bloom: CFG.bloom,
         shadows: CFG.shadows,
-        fpsLimit,
+        fpsLimit: VSYNC.limit(),
         size: `${renderer.domElement.width}x${renderer.domElement.height}`,
         night: +ENV.night.toFixed(2),
         weather: WEATHER.kind,

@@ -233,3 +233,119 @@ test('the autopilot from a property is applied when it changes, not at every sta
   );
   expect(await wp.run(() => GAME.S.auto)).toEqual({ mode: 'full', doc: 'defence' });
 });
+
+test('a platform going up leaves the other gangways standing; one no longer wanted goes, a new scheme paints them all', async ({
+  wp
+}) => {
+  await wp.boot();
+  const r = await wp.run(() => {
+    const S = GAME.S,
+      add = (i, j, key, more) => S.cells.push(Object.assign({ i, j, key, lvl: 1, job: null }, more)),
+      keys = () => BRIDGES.map(b => b.userData.key.replace(/,\w+$/, '')).sort(),
+      build = buildBridge;
+    let made = 0;
+    buildBridge = () => {
+      made++;
+      return build();
+    };
+    /* what the last change built anew, and what stands: every gangway in the scene and lit, the gates open just there */
+    const now = () => {
+      const o = {
+        made,
+        keys: keys(),
+        sound: BRIDGES.every(b => b.parent === scene && NAV_MATS.includes(b.userData.navMat)),
+        inScene: scene.children.filter(c => c.userData.key && c.userData.navMat).length,
+        open: PLATFORMS.reduce((n, P) => n + P.gates.filter(g => g && !g.visible).length, 0)
+      };
+      made = 0;
+      return o;
+    };
+    S.ops.auto = false;
+    add(1, 0, 'storage');
+    add(0, 1, 'quarters');
+    add(1, 1, 'workshop');
+    GAME.sync();
+    const square = now(),
+      was = BRIDGES.slice(),
+      lamps = NAV_MATS.length;
+    const c = S.cells.find(c => c.i === 1 && c.j === 1);
+    c.lvl = 2;
+    GAME.sync();
+    const raised = Object.assign(now(), {
+      same: BRIDGES.every((b, k) => b === was[k]),
+      lamps: NAV_MATS.length - lamps
+    });
+    add(2, 0, 'rig');
+    GAME.sync();
+    const grown = now();
+    S.cells = S.cells.filter(c => c.i !== 2);
+    GAME.sync();
+    const gone = Object.assign(now(), { lamps: NAV_MATS.length - lamps });
+    S.look.base = 'slate';
+    for (let k = 0; k < 4; k++) GAME.sync();
+    const painted = Object.assign(now(), { same: BRIDGES.some(b => was.includes(b)), lamps: NAV_MATS.length - lamps });
+    buildBridge = build;
+    __t.sim(0.5);
+    __t.render();
+    return { square, raised, grown, gone, painted };
+  });
+  const four = ['0,0,0', '0,0,1', '0,1,1', '1,0,0'];
+  const whole = { keys: four, sound: true, inScene: 4, open: 8 };
+  expect(r.square).toEqual({ made: 4, ...whole });
+  expect(r.raised, 'a platform raised: every gangway kept').toEqual({ made: 0, ...whole, same: true, lamps: 0 });
+  expect(r.grown, 'only the new one is built').toEqual({
+    made: 1,
+    keys: ['0,0,0', '0,0,1', '0,1,1', '1,0,0', '1,0,1'],
+    sound: true,
+    inScene: 5,
+    open: 10
+  });
+  expect(r.gone, 'only its gangway goes, and its lights with it').toEqual({ made: 0, ...whole, lamps: 0 });
+  expect(r.painted, 'all of them in the new paint').toEqual({ made: 4, ...whole, same: false, lamps: 0 });
+});
+
+test('the frame limit: 60 in a browser and no frame left out; in Wallpaper Engine its own', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.run(() => {
+    /* two minutes of a screen at hz, the times as a browser gives them (tenths of a millisecond): frames a second, and the steps between them */
+    const run = (hz, we, limit) => {
+      CFG.we = we;
+      fpsLimit = limit;
+      Object.assign(VSYNC, { last: 0, d: [], hz: 60, due: 0 });
+      const steps = new Set();
+      let last = 0,
+        n = 0;
+      for (let i = 1; i <= hz * 125; i++) {
+        const ms = Math.round(((i * 1000) / hz + (Math.random() - 0.5) * 0.2) * 10) / 10;
+        VSYNC.tick(ms);
+        if (VSYNC.skip(ms)) continue;
+        if (i > hz * 5) {
+          n++;
+          steps.add(Math.round(((ms - last) * hz) / 1000));
+        }
+        last = ms;
+      }
+      return [Math.round(n / 120), [...steps].sort().join()];
+    };
+    const at = (list, we, limit) => Object.fromEntries(list.map(hz => [hz, run(hz, we, limit)]));
+    const o = {
+      web: at([60, 120, 144, 164, 165, 240], false, 0),
+      we: at([60, 165], true, 30),
+      none: run(165, true, 0)
+    };
+    CFG.we = true;
+    fpsLimit = 0;
+    return o;
+  });
+  expect(r.web).toEqual({
+    60: [60, '1'],
+    120: [60, '2'],
+    144: [60, '2,3'],
+    164: [55, '3'],
+    165: [55, '3'],
+    240: [60, '4']
+  });
+  expect(r.we[60][0]).toBe(30);
+  expect(r.we[165][0]).toBe(30);
+  expect(r.none, 'no limit set in Wallpaper Engine: every frame').toEqual([165, '1']);
+});

@@ -33,10 +33,17 @@ test('every dropdown option of a property fits Wallpaper Engine list: 18 charact
 });
 
 test('our JavaScript is formatted by Prettier (.prettierrc.json; a comment never sits in the middle of a line of code)', async () => {
+  // the files are found by walking the folders: git refuses to run in CI's container (dubious ownership)
   const prettier = require('prettier'),
-    { execSync } = require('child_process');
-  const files = execSync('git ls-files "*.js"', { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean),
+    skip = new Set(['node_modules', 'test-results', 'playwright-report', '.git']),
+    files = [],
     bad = [];
+  const walk = dir => {
+    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true }))
+      if (e.isDirectory()) skip.has(e.name) || walk(path.join(dir, e.name));
+      else if (e.name.endsWith('.js')) files.push(path.join(dir, e.name));
+  };
+  walk('.');
   for (const f of files) {
     const file = path.join(root, f),
       info = await prettier.getFileInfo(file, { ignorePath: path.join(root, '.prettierignore') });

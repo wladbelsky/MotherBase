@@ -1,326 +1,381 @@
 {
-	"title": "Motherbase",
-	"description": "An idle game as a live wallpaper: an offshore base on oil platforms that grows over weeks. Isometric view, time of day follows your PC clock.\nPlay it yourself (build, fly contracts, run the crew) or set Autopilot to Full and leave the base to grow on its own.\nPlay it in a browser: https://wladbelsky.github.io/MotherBase/",
-	"file": "index.html",
-	"ratingsex": "none",
-	"ratingviolence": "none",
-	"type": "web",
-	"version": 1,
-	"visibility": "private",
-	"workshopid": "3852962727",
-	"workshopurl": "steam://url/CommunityFilePage/3852962727",
-	"tags": [
-		"Game"
-	],
-	"general": {
-		"supportsaudioprocessing": true,
-		"properties": {
-			"schemecolor": {
-				"order": 0,
-				"text": "ui_browse_properties_scheme_color",
-				"type": "color",
-				"value": "0.11 0.35 0.51"
+	"contentrating" : "Everyone",
+	"description" : "An idle game as a live wallpaper: an offshore base on oil platforms that grows over weeks. Isometric view, time of day follows your PC clock.\n\nPlay it yourself (build, fly contracts, run the crew) or set Autopilot to Full and leave the base to grow on its own.\n\nTry it in a browser: https://wladbelsky.github.io/MotherBase/",
+	"file" : "index.html",
+	"general" : 
+	{
+		"properties" : 
+		{
+			"audiosensitivity" : 
+			{
+				"index" : 8,
+				"max" : 300,
+				"min" : 30,
+				"order" : 108,
+				"step" : 10,
+				"text" : "Audio sensitivity (%)",
+				"type" : "slider",
+				"value" : 100
 			},
-			"zoom": {
-				"order": 1,
-				"text": "Camera zoom, %",
-				"type": "slider",
-				"min": 50,
-				"max": 250,
-				"value": 100
-			},
-			"cameramode": {
-				"order": 2,
-				"text": "Camera",
-				"type": "combo",
-				"value": "static",
-				"options": [
+			"autopilot" : 
+			{
+				"index" : 16,
+				"options" : 
+				[
 					{
-						"label": "Static",
-						"value": "static"
+						"label" : "Off",
+						"value" : "off"
 					},
 					{
-						"label": "Orbit",
-						"value": "orbit"
+						"label" : "Assist: flights",
+						"value" : "assist"
 					},
 					{
-						"label": "Drift (slow sway)",
-						"value": "drift"
+						"label" : "Full: + building",
+						"value" : "full"
 					}
-				]
+				],
+				"order" : 116,
+				"text" : "Autopilot (off / flights only / flights and building)",
+				"type" : "combo",
+				"value" : "assist"
 			},
-			"cameraangle": {
-				"order": 3,
-				"text": "Camera angle, °",
-				"type": "slider",
-				"min": 0,
-				"max": 359,
-				"value": 135
+			"bloom" : 
+			{
+				"index" : 19,
+				"order" : 119,
+				"text" : "Bloom",
+				"type" : "bool",
+				"value" : true
 			},
-			"rotationspeed": {
-				"order": 4,
-				"text": "Rotation speed, °/s",
-				"type": "slider",
-				"min": 0.2,
-				"max": 10,
-				"value": 1,
-				"fraction": true,
-				"precision": 1,
-				"condition": "cameramode.value != 'static'"
+			"cameraangle" : 
+			{
+				"index" : 2,
+				"max" : 359,
+				"min" : 0,
+				"order" : 102,
+				"text" : "Camera angle, °",
+				"type" : "slider",
+				"value" : 135
 			},
-			"rotationdirection": {
-				"order": 5,
-				"text": "Rotation direction",
-				"type": "combo",
-				"value": "1",
-				"condition": "cameramode.value == 'orbit'",
-				"options": [
+			"cameramode" : 
+			{
+				"index" : 1,
+				"options" : 
+				[
 					{
-						"label": "Clockwise",
-						"value": "1"
+						"label" : "Static",
+						"value" : "static"
 					},
 					{
-						"label": "Counter-clockwise",
-						"value": "-1"
+						"label" : "Orbit",
+						"value" : "orbit"
+					},
+					{
+						"label" : "Drift (slow sway)",
+						"value" : "drift"
 					}
-				]
+				],
+				"order" : 101,
+				"text" : "Camera",
+				"type" : "combo",
+				"value" : "static"
 			},
-			"timemode": {
-				"order": 6,
-				"text": "Time of day",
-				"type": "combo",
-				"value": "real",
-				"options": [
+			"doctrine" : 
+			{
+				"index" : 17,
+				"options" : 
+				[
 					{
-						"label": "PC clock",
-						"value": "real"
+						"label" : "Balanced",
+						"value" : "balanced"
 					},
 					{
-						"label": "Fixed hour",
-						"value": "fixed"
+						"label" : "Economy",
+						"value" : "economy"
+					},
+					{
+						"label" : "Aviation",
+						"value" : "aviation"
+					},
+					{
+						"label" : "Defense",
+						"value" : "defence"
 					}
-				]
+				],
+				"order" : 117,
+				"text" : "Autopilot doctrine",
+				"type" : "combo",
+				"value" : "balanced"
 			},
-			"fixedhour": {
-				"order": 7,
-				"text": "Hour",
-				"type": "slider",
-				"min": 0,
-				"max": 23.5,
-				"value": 12,
-				"fraction": true,
-				"precision": 1,
-				"condition": "timemode.value == 'fixed'"
+			"fixedhour" : 
+			{
+				"condition" : "timemode.value == 'fixed'",
+				"fraction" : true,
+				"index" : 6,
+				"max" : 23.5,
+				"min" : 0,
+				"order" : 106,
+				"precision" : 1,
+				"text" : "Hour",
+				"type" : "slider",
+				"value" : 12
 			},
-			"waveheight": {
-				"order": 20,
-				"text": "Wave height, %",
-				"type": "slider",
-				"min": 0,
-				"max": 250,
-				"value": 100
+			"hudautohide" : 
+			{
+				"index" : 15,
+				"order" : 115,
+				"text" : "Hide the interface when the mouse is idle",
+				"type" : "bool",
+				"value" : true
 			},
-			"weather": {
-				"order": 21,
-				"text": "Weather",
-				"type": "combo",
-				"value": "auto",
-				"options": [
+			"hudscale" : 
+			{
+				"index" : 14,
+				"max" : 200,
+				"min" : 70,
+				"order" : 114,
+				"text" : "Interface size, %",
+				"type" : "slider",
+				"value" : 100
+			},
+			"interface" : 
+			{
+				"index" : 12,
+				"options" : 
+				[
 					{
-						"label": "Off",
-						"value": "off"
+						"label" : "Full",
+						"value" : "full"
 					},
 					{
-						"label": "Auto (changes)",
-						"value": "auto"
+						"label" : "Radio feed only",
+						"value" : "radio"
 					},
 					{
-						"label": "Clear",
-						"value": "clear"
-					},
-					{
-						"label": "Overcast",
-						"value": "overcast"
-					},
-					{
-						"label": "Rain",
-						"value": "rain"
-					},
-					{
-						"label": "Fog",
-						"value": "fog"
-					},
-					{
-						"label": "Storm",
-						"value": "storm"
+						"label" : "None",
+						"value" : "none"
 					}
-				]
+				],
+				"order" : 112,
+				"text" : "Interface (if None, set Autopilot to Full)",
+				"type" : "combo",
+				"value" : "full"
 			},
-			"weatherintensity": {
-				"order": 22,
-				"text": "Weather strength, %",
-				"type": "slider",
-				"min": 0,
-				"max": 200,
-				"value": 100,
-				"condition": "weather.value != 'off'"
-			},
-			"hudscale": {
-				"order": 31,
-				"text": "Interface size, %",
-				"type": "slider",
-				"min": 70,
-				"max": 200,
-				"value": 100
-			},
-			"hudautohide": {
-				"order": 32,
-				"text": "Hide the interface when the mouse is idle",
-				"type": "bool",
-				"value": true
-			},
-			"progression": {
-				"order": 30,
-				"text": "Progression (costs, build times, requirements)",
-				"type": "combo",
-				"value": "standard",
-				"options": [
+			"progression" : 
+			{
+				"index" : 13,
+				"options" : 
+				[
 					{
-						"label": "Relaxed",
-						"value": "relaxed"
+						"label" : "Relaxed",
+						"value" : "relaxed"
 					},
 					{
-						"label": "Standard",
-						"value": "standard"
+						"label" : "Standard",
+						"value" : "standard"
 					},
 					{
-						"label": "Long",
-						"value": "long"
+						"label" : "Long",
+						"value" : "long"
 					},
 					{
-						"label": "Marathon",
-						"value": "marathon"
+						"label" : "Marathon",
+						"value" : "marathon"
 					}
-				]
+				],
+				"order" : 113,
+				"text" : "Progression (costs, build times, requirements)",
+				"type" : "combo",
+				"value" : "standard"
 			},
-			"shadows": {
-				"order": 40,
-				"text": "Shadows",
-				"type": "bool",
-				"value": true
-			},
-			"bloom": {
-				"order": 41,
-				"text": "Bloom",
-				"type": "bool",
-				"value": true
-			},
-			"savecode": {
-				"order": 91,
-				"text": "Save code (paste a code here to import it)",
-				"type": "textinput",
-				"value": ""
-			},
-			"autopilot": {
-				"order": 33,
-				"text": "Autopilot (off / flights only / flights and building)",
-				"type": "combo",
-				"value": "assist",
-				"options": [
+			"raids" : 
+			{
+				"index" : 7,
+				"options" : 
+				[
 					{
-						"label": "Off",
-						"value": "off"
+						"label" : "Off",
+						"value" : "off"
 					},
 					{
-						"label": "Assist: flights",
-						"value": "assist"
+						"label" : "For show",
+						"value" : "cosmetic"
 					},
 					{
-						"label": "Full: + building",
-						"value": "full"
+						"label" : "With losses",
+						"value" : "losses"
 					}
-				]
+				],
+				"order" : 107,
+				"text" : "Music brings raids (For show: you lose nothing)",
+				"type" : "combo",
+				"value" : "losses"
 			},
-			"doctrine": {
-				"order": 34,
-				"text": "Autopilot doctrine",
-				"type": "combo",
-				"value": "balanced",
-				"options": [
+			"resetprogress" : 
+			{
+				"index" : 20,
+				"order" : 120,
+				"text" : "Reset progress (asks to confirm on the wallpaper)",
+				"type" : "bool",
+				"value" : false
+			},
+			"rotationdirection" : 
+			{
+				"condition" : "cameramode.value == 'orbit'",
+				"index" : 4,
+				"options" : 
+				[
 					{
-						"label": "Balanced",
-						"value": "balanced"
+						"label" : "Clockwise",
+						"value" : "1"
 					},
 					{
-						"label": "Economy",
-						"value": "economy"
-					},
-					{
-						"label": "Aviation",
-						"value": "aviation"
-					},
-					{
-						"label": "Defense",
-						"value": "defence"
+						"label" : "Counter-clockwise",
+						"value" : "-1"
 					}
-				]
+				],
+				"order" : 104,
+				"text" : "Rotation direction",
+				"type" : "combo",
+				"value" : "1"
 			},
-			"raids": {
-				"order": 10,
-				"text": "Music brings raids (For show: you lose nothing)",
-				"type": "combo",
-				"value": "losses",
-				"options": [
+			"rotationspeed" : 
+			{
+				"condition" : "cameramode.value != 'static'",
+				"fraction" : true,
+				"index" : 3,
+				"max" : 10,
+				"min" : 0.2,
+				"order" : 103,
+				"precision" : 1,
+				"text" : "Rotation speed, °/s",
+				"type" : "slider",
+				"value" : 1
+			},
+			"savecode" : 
+			{
+				"index" : 21,
+				"order" : 121,
+				"text" : "Save code (paste a code here to import it)",
+				"type" : "textinput",
+				"value" : ""
+			},
+			"schemecolor" : 
+			{
+				"order" : 0,
+				"text" : "ui_browse_properties_scheme_color",
+				"type" : "color",
+				"value" : "0.11 0.35 0.51"
+			},
+			"shadows" : 
+			{
+				"index" : 18,
+				"order" : 118,
+				"text" : "Shadows",
+				"type" : "bool",
+				"value" : true
+			},
+			"timemode" : 
+			{
+				"index" : 5,
+				"options" : 
+				[
 					{
-						"label": "Off",
-						"value": "off"
+						"label" : "PC clock",
+						"value" : "real"
 					},
 					{
-						"label": "For show",
-						"value": "cosmetic"
-					},
-					{
-						"label": "With losses",
-						"value": "losses"
+						"label" : "Fixed hour",
+						"value" : "fixed"
 					}
-				]
+				],
+				"order" : 105,
+				"text" : "Time of day",
+				"type" : "combo",
+				"value" : "real"
 			},
-			"audiosensitivity": {
-				"order": 12,
-				"text": "Audio sensitivity (%)",
-				"type": "slider",
-				"value": 100,
-				"min": 30,
-				"max": 300,
-				"step": 10
+			"waveheight" : 
+			{
+				"index" : 9,
+				"max" : 250,
+				"min" : 0,
+				"order" : 109,
+				"text" : "Wave height, %",
+				"type" : "slider",
+				"value" : 100
 			},
-			"interface": {
-				"order": 29,
-				"text": "Interface (if None, set Autopilot to Full)",
-				"type": "combo",
-				"value": "full",
-				"options": [
+			"weather" : 
+			{
+				"index" : 10,
+				"options" : 
+				[
 					{
-						"label": "Full",
-						"value": "full"
+						"label" : "Off",
+						"value" : "off"
 					},
 					{
-						"label": "Radio feed only",
-						"value": "radio"
+						"label" : "Auto (changes)",
+						"value" : "auto"
 					},
 					{
-						"label": "None",
-						"value": "none"
+						"label" : "Clear",
+						"value" : "clear"
+					},
+					{
+						"label" : "Overcast",
+						"value" : "overcast"
+					},
+					{
+						"label" : "Rain",
+						"value" : "rain"
+					},
+					{
+						"label" : "Fog",
+						"value" : "fog"
+					},
+					{
+						"label" : "Storm",
+						"value" : "storm"
 					}
-				]
+				],
+				"order" : 110,
+				"text" : "Weather",
+				"type" : "combo",
+				"value" : "auto"
 			},
-			"resetprogress": {
-				"order": 80,
-				"text": "Reset progress (asks to confirm on the wallpaper)",
-				"type": "bool",
-				"value": false
+			"weatherintensity" : 
+			{
+				"condition" : "weather.value != 'off'",
+				"index" : 11,
+				"max" : 200,
+				"min" : 0,
+				"order" : 111,
+				"text" : "Weather strength, %",
+				"type" : "slider",
+				"value" : 100
+			},
+			"zoom" : 
+			{
+				"index" : 0,
+				"max" : 250,
+				"min" : 50,
+				"order" : 100,
+				"text" : "Camera zoom, %",
+				"type" : "slider",
+				"value" : 100
 			}
-		}
+		},
+		"supportsaudioprocessing" : true
 	},
-	"preview": "preview.gif"
+	"preview" : "preview.gif",
+	"ratingsex" : "none",
+	"ratingviolence" : "included",
+	"tags" : [ "Game" ],
+	"title" : "Motherbase",
+	"type" : "web",
+	"version" : 2,
+	"visibility" : "public",
+	"workshopid" : "3852962727",
+	"workshopurl" : "steam://url/CommunityFilePage/3852962727"
 }
